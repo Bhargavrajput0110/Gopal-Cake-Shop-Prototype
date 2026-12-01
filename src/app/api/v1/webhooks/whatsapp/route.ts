@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { LoggerService } from '@/services/LoggerService';
-import { prisma } from '@/lib/prisma';
 
 /**
  * GET /api/v1/webhooks/whatsapp
@@ -14,11 +14,11 @@ export async function GET(req: Request) {
 
   const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
 
-  if (mode === 'subscribe' && token === verifyToken) {
+  if (mode === 'subscribe' && verifyToken && token === verifyToken) {
     LoggerService.info('[WhatsApp Webhook] Verification successful');
     return new NextResponse(challenge, { status: 200 });
   } else {
-    LoggerService.warn(`[WhatsApp Webhook] Verification failed. Token: ${token}`);
+    LoggerService.warn('[WhatsApp Webhook] Verification failed');
     return NextResponse.json({ error: 'Verification failed' }, { status: 403 });
   }
 }
@@ -29,7 +29,19 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const rawBody = await req.text();
+    const appSecret = process.env.WHATSAPP_APP_SECRET;
+    if (appSecret) {
+      const sig = req.headers.get('x-hub-signature-256') || '';
+      const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+      const a = Buffer.from(sig, 'utf8');
+      const b = Buffer.from(expected, 'utf8');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return NextResponse.json({ error: 'Invalid Meta signature' }, { status: 403 });
+      }
+    }
+
+    const body = JSON.parse(rawBody);
 
     if (body.object) {
       if (

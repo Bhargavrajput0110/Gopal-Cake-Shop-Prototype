@@ -7,6 +7,9 @@ import { z } from 'zod';
 const UpdateSettingSchema = CreateSettingSchema.partial();
 
 export const PATCH = withApiHandler(async (ctx) => {
+  if (ctx.appRole !== 'ADMIN') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const body = await ctx.req.json();
   const data = UpdateSettingSchema.parse(body);
   const id = ctx.params.id;
@@ -16,6 +19,9 @@ export const PATCH = withApiHandler(async (ctx) => {
 });
 
 export const DELETE = withApiHandler(async (ctx) => {
+  if (ctx.appRole !== 'ADMIN') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const id = ctx.params.id;
   await SettingsService.deleteSetting(id);
   return NextResponse.json({ success: true });

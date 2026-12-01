@@ -60,14 +60,31 @@ export function StaffChatWidget({ senderId, senderName, senderRole, branch, chan
   };
 
   useEffect(() => {
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 8000);
+    if (typeof document === 'undefined' || !document.hidden) {
+      fetchMessages();
+    }
+    const pollMs = isOpen ? 8000 : 25000;
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchMessages();
+    }, pollMs);
+
+    const onVisibility = () => {
+      if (!document.hidden) fetchMessages();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+
     return () => {
       clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
       if (abortRef.current) abortRef.current.abort();
     };
      
-  }, [branch, activeChannel]);
+  }, [branch, activeChannel, isOpen]);
 
   useEffect(() => {
     if (chatEndRef.current && isOpen) {

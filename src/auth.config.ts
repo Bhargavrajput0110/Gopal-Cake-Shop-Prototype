@@ -57,5 +57,5 @@ export const authConfig = {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
-  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "fallback_secret_for_development_and_staging_only_1234567890",
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || (process.env.NODE_ENV !== 'production' ? "fallback_secret_for_development_and_staging_only_1234567890" : undefined),
 } satisfies NextAuthConfig;

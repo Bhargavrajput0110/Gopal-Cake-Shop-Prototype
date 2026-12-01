@@ -1,15 +1,23 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { PaymentService } from '@/services/payment/PaymentService';
 import { RazorpayProvider } from '@/services/payment/providers/RazorpayProvider';
 import { PaymentRepository } from '@/services/payment/PaymentRepository';
 
 export async function GET(request: Request) {
   try {
-    // 1. Verify Authorization
-    const authHeader = request.headers.get('authorization');
-    const cronSecret = process.env.CRON_SECRET || 'dev_cron_secret';
-    
-    if (authHeader !== `Bearer ${cronSecret}`) {
+    // 1. Verify Authorization (fail closed when CRON_SECRET is missing)
+    const authHeader = request.headers.get('authorization') || '';
+    const cronSecret = process.env.CRON_SECRET;
+
+    if (!cronSecret) {
+      return NextResponse.json({ error: 'CRON_SECRET not configured' }, { status: 500 });
+    }
+
+    const expectedHeader = `Bearer ${cronSecret}`;
+    const a = Buffer.from(authHeader, 'utf8');
+    const b = Buffer.from(expectedHeader, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

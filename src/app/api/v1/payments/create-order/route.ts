@@ -8,7 +8,7 @@ export async function POST(req: Request) {
     const { orderId, amount, method } = await req.json();
 
     const parsedAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-    if (!orderId || typeof parsedAmount !== 'number' || isNaN(parsedAmount) || parsedAmount <= 0) {
+    if (!orderId || typeof parsedAmount !== 'number' || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       return NextResponse.json({ error: 'Missing or invalid orderId or amount' }, { status: 400 });
     }
 
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const repo = new PaymentRepository();
     const paymentService = new PaymentService(provider, repo);
 
-    const result = await paymentService.createPaymentOrder(orderId, amount, method || 'RAZORPAY');
+    const result = await paymentService.createPaymentOrder(orderId, parsedAmount, method || 'RAZORPAY');
 
     return NextResponse.json({
       success: true,

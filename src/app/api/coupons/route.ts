@@ -16,6 +16,9 @@ const createCouponSchema = z.object({
 })
 
 export const GET = withApiHandler(async (ctx) => {
+  if (!ctx.appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(ctx.appRole)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   const coupons = await prisma.coupon.findMany({
     orderBy: { createdAt: "desc" }
   })
@@ -23,13 +26,16 @@ export const GET = withApiHandler(async (ctx) => {
 })
 
 export const POST = withApiHandler(async (ctx) => {
+  if (!ctx.appRole || !['ADMIN', 'MANAGER'].includes(ctx.appRole)) {
+    return NextResponse.json({ error: 'Forbidden. Only Admin or Manager can create coupons.' }, { status: 403 })
+  }
   const body = await ctx.req.json()
   const data = createCouponSchema.parse(body)
 
   const existing = await prisma.coupon.findUnique({
     where: { code: data.code }
   })
-  
+
   if (existing) {
     return NextResponse.json({ error: "Coupon code already exists" }, { status: 400 })
   }

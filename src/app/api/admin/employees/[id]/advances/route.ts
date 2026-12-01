@@ -1,13 +1,21 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { auth } from '@/auth';
 
 // Record an advance taken by an employee
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  const role = (session?.user as any)?.role?.toUpperCase();
+  if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { id } = await context.params;
 
   try {
-    const { amount } = await request.json();
-    if (!amount || amount <= 0) {
+    const { amount: rawAmount } = await request.json();
+    const amount = Number(rawAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ success: false, error: "Invalid amount" }, { status: 400 });
     }
 

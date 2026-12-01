@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server'
 import { withApiHandler } from '@/lib/withApiHandler'
 import { CouponService } from '@/services/CouponService'
 import { CreateCouponSchema } from '@/dtos/CouponSchemas'
@@ -12,6 +13,9 @@ import { createdResponse, paginatedResponse } from '@/lib/apiUtils'
  *     summary: Create a coupon
  */
 export const GET = withApiHandler(async ({ req, appRole, branchId, requestId }) => {
+  if (!appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(appRole)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   const { searchParams } = req.nextUrl
   const page = parseInt(searchParams.get('page') || '1', 10)
   const limit = parseInt(searchParams.get('limit') || '20', 10)
@@ -21,6 +25,9 @@ export const GET = withApiHandler(async ({ req, appRole, branchId, requestId }) 
 })
 
 export const POST = withApiHandler(async ({ req, appRole, branchId, requestId }) => {
+  if (!appRole || !['ADMIN', 'MANAGER'].includes(appRole)) {
+    return NextResponse.json({ error: 'Forbidden. Only Admin or Manager can create coupons.' }, { status: 403 })
+  }
   const body = await req.json()
   const payload = CreateCouponSchema.parse(body)
 

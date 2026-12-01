@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { auth } from '@/auth';
 
 export function invalidateProductsCache() {
   (globalThis as typeof globalThis & { productsCache?: unknown }).productsCache = null;
@@ -48,6 +49,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const session = await auth();
+    const role = (session?.user as any)?.role?.toUpperCase();
+    if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const body = await req.json();
     const { data, error } = await supabaseAdmin
       .from('products')

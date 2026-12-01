@@ -43,7 +43,7 @@ export default function CheckoutPage() {
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [idempotencyKey] = useState(() => uuidv4());
+  const [idempotencyKey, setIdempotencyKey] = useState(() => uuidv4());
   // Pre-created order: populated eagerly when customer reaches Step 3
   const [preCreatedOrder, setPreCreatedOrder] = useState<{ orderId: string; trackingId: string } | null>(null);
   const [preCreateError, setPreCreateError] = useState<string | null>(null);
@@ -122,6 +122,15 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<
     "ADVANCE_50" | "ONLINE_100"
   >("ADVANCE_50");
+  const preRzpPayTypeRef = React.useRef<"ADVANCE" | "FULL" | null>(null);
+  const prevOrderFingerprintRef = React.useRef<string>("");
+
+  // Reset cached Razorpay popup if payment mode changes (e.g. 50% Advance <-> 100% Online)
+  useEffect(() => {
+    preRzpRef.current = null;
+    preRzpPayTypeRef.current = null;
+    preRzpPaymentRecordRef.current = null;
+  }, [paymentMethod]);
 
   const [branches, setBranches] = useState<any[]>([]);
   const [branchId, setBranchId] = useState<string>("");
@@ -203,6 +212,62 @@ export default function CheckoutPage() {
       .catch(console.error);
   }, []);
 
+  // Invalidate any pre-created order or pre-built Razorpay modal if cart or order inputs change
+  useEffect(() => {
+    if (items.length === 0) return;
+    const fingerprint = JSON.stringify({
+      items: items.map((i) => ({
+        id: i.productId,
+        q: i.quantity,
+        v: i.variant,
+        f: i.flavor,
+        p: i.price,
+        m: i.messageOnCake,
+        n: i.notes,
+      })),
+      deliveryType,
+      branchId,
+      deliveryCharge,
+      deliveryDistanceKm,
+      date,
+      time,
+      house: formData.house,
+      street: formData.street,
+      pin: formData.pin,
+      landmark: formData.landmark,
+      name: formData.name,
+      phone: formData.phone,
+      email: formData.email,
+    });
+    if (prevOrderFingerprintRef.current && prevOrderFingerprintRef.current !== fingerprint) {
+      setIdempotencyKey(uuidv4());
+      setPreCreatedOrder(null);
+      setPreCreateError(null);
+      preCreatePromiseRef.current = null;
+      preRzpRef.current = null;
+      preRzpPayTypeRef.current = null;
+      preRzpPaymentRecordRef.current = null;
+      preRzpTrackingIdRef.current = null;
+      preRzpOrderIdRef.current = null;
+    }
+    prevOrderFingerprintRef.current = fingerprint;
+  }, [
+    items,
+    deliveryType,
+    branchId,
+    deliveryCharge,
+    deliveryDistanceKm,
+    date,
+    time,
+    formData.house,
+    formData.street,
+    formData.pin,
+    formData.landmark,
+    formData.name,
+    formData.phone,
+    formData.email,
+  ]);
+
   const validateStep1 = () => {
     if (deliveryType === "DELIVERY") {
         if (
@@ -269,6 +334,16 @@ export default function CheckoutPage() {
       });
       return false;
     }
+    const trimmedEmail = formData.email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setToast({
+        id: Date.now().toString(),
+        title: "Invalid Email",
+        message: "Please enter a valid email address or leave it blank.",
+        variant: "warning",
+      });
+      return false;
+    }
     return true;
   };
 
@@ -282,13 +357,14 @@ export default function CheckoutPage() {
       setIsPreCreating(true);
       setPreCreateError(null);
       try {
-        const finalBranchId = "uma";
+        const selectedBranch = branches.find((b) => b.id === branchId);
+        const finalBranchId = deliveryType === "PICKUP" && branchId ? branchId : "uma";
         const checkoutPayload = {
           idempotencyKey,
-          customer: { name: formData.name, phone: formData.phone, email: formData.email },
+          customer: { name: formData.name.trim(), phone: formData.phone.trim(), email: formData.email.trim() },
           address:
             deliveryType === "PICKUP"
-              ? { house: "Store Pickup", street: "Uma Char Rasta Branch", area: "Vadodara", city: "Vadodara", pin: "390001", landmark: "Picked up by customer" }
+              ? { house: "Store Pickup", street: selectedBranch?.name || "Uma Char Rasta Branch", area: selectedBranch?.city || "Vadodara", city: selectedBranch?.city || "Vadodara", pin: "390001", landmark: "Picked up by customer" }
               : { house: formData.house, street: formData.street, area: formData.area || "Vadodara", city: formData.city, pin: formData.pin || "390001", landmark: formData.landmark },
           items: items.map((i) => ({
             productId: i.productId,
@@ -421,6 +497,7 @@ export default function CheckoutPage() {
       };
 
       preRzpRef.current = new (window as any).Razorpay(options);
+      preRzpPayTypeRef.current = payType;
       preRzpRef.current.on("payment.failed", () => setIsSubmitting(false));
       console.log("[PreInit] Razorpay modal ready ✅");
     } catch (e) {
@@ -463,13 +540,14 @@ export default function CheckoutPage() {
 
       if (isQuoteRequest) {
         // Quotes are never pre-created — go through the normal path
-        const finalBranchId = "uma";
+        const selectedBranch = branches.find((b) => b.id === branchId);
+        const finalBranchId = deliveryType === "PICKUP" && branchId ? branchId : "uma";
         const quotePayload = {
           idempotencyKey,
-          customer: { name: formData.name, phone: formData.phone, email: formData.email },
+          customer: { name: formData.name.trim(), phone: formData.phone.trim(), email: formData.email.trim() },
           address:
             deliveryType === "PICKUP"
-              ? { house: "Store Pickup", street: "Uma Char Rasta Branch", area: "Vadodara", city: "Vadodara", pin: "390001", landmark: "Picked up by customer" }
+              ? { house: "Store Pickup", street: selectedBranch?.name || "Uma Char Rasta Branch", area: selectedBranch?.city || "Vadodara", city: selectedBranch?.city || "Vadodara", pin: "390001", landmark: "Picked up by customer" }
               : { house: formData.house, street: formData.street, area: formData.area || "Vadodara", city: formData.city, pin: formData.pin || "390001", landmark: formData.landmark },
           items: items.map((i) => ({
             productId: i.productId, quantity: i.quantity, weight: parseWeightToNumber(i.variant || "", i),
@@ -524,10 +602,11 @@ export default function CheckoutPage() {
 
       if (paymentMethod === "ADVANCE_50" || paymentMethod === "ONLINE_100") {
         const paymentAmount = paymentMethod === "ADVANCE_50" ? finalGrandTotal / 2 : finalGrandTotal;
+        const desiredPayType = paymentMethod === "ADVANCE_50" ? "ADVANCE" : "FULL";
         let sdkSuccess = false;
 
-        // 1. ⚡ Best case: pre-built Razorpay instance is ready — just .open() it instantly
-        if (preRzpRef.current) {
+        // 1. ⚡ Best case: pre-built Razorpay instance matches selected payment mode — .open() it instantly
+        if (preRzpRef.current && preRzpPayTypeRef.current === desiredPayType) {
           try {
             preRzpRef.current.open();
             sdkSuccess = true;
@@ -1060,7 +1139,8 @@ export default function CheckoutPage() {
                               type="tel"
                               value={formData.phone}
                               onChange={(e) => {
-                                const val = e.target.value.replace(/\D/g, '').slice(0, 10);
+                                const digits = e.target.value.replace(/\D/g, '');
+                                const val = digits.length > 10 && digits.startsWith('91') ? digits.slice(2, 12) : digits.slice(0, 10);
                                 setFormData({ ...formData, phone: val });
                               }}
                               placeholder="10-digit number"

@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { auth } from '@/auth';
 
 export async function PATCH(req: Request) {
   try {
+    const session = await auth();
+    const role = (session?.user as any)?.role?.toUpperCase();
+    if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { reviewId, approved } = await req.json();
 
     if (!reviewId || approved === undefined) {

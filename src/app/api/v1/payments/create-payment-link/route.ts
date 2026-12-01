@@ -5,8 +5,9 @@ export async function POST(req: Request) {
   try {
     const { orderId, amount, paymentType, trackingId, customerName, customerPhone, customerEmail } = await req.json();
 
-    if (!orderId || !amount) {
-      return NextResponse.json({ error: 'Missing orderId or amount' }, { status: 400 });
+    const parsedAmount = typeof amount === 'string' ? parseFloat(amount) : Number(amount);
+    if (!orderId || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return NextResponse.json({ error: 'Missing or invalid orderId or amount' }, { status: 400 });
     }
 
     const keyId = process.env.RAZORPAY_KEY_ID;
@@ -20,16 +21,51 @@ export async function POST(req: Request) {
     if (!order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
+    if (order.status === 'CANCELLED') {
+      return NextResponse.json({ error: 'Order has been cancelled' }, { status: 400 });
+    }
 
-    // Determine correct payment type (ADVANCE vs FULL)
-    const calculatedType = amount < Number(order.totalAmount) - 0.01 ? 'ADVANCE' : 'FULL';
-    const effectiveType = (paymentType as 'ADVANCE' | 'FULL') || calculatedType;
+    const orderTotal = Number(order.totalAmount);
+    if (!Number.isFinite(orderTotal) || orderTotal <= 0) {
+      return NextResponse.json({ error: 'Order total must be finalized above ₹0 before creating a payment link' }, { status: 400 });
+    }
+
+    // Calculate paid balance and enforce 50% minimum advance & balance ceiling
+    const successfulPayments = await prisma.payment.findMany({
+      where: { orderId, status: 'SUCCESS' },
+      select: { amount: true },
+    });
+    const alreadyPaid = successfulPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const remainingBalance = Math.max(0, orderTotal - alreadyPaid);
+
+    if (remainingBalance <= 0.01) {
+      return NextResponse.json({ error: 'Order has already been paid in full' }, { status: 400 });
+    }
+
+    const minAdvance = Math.ceil(orderTotal * 0.50);
+    if (alreadyPaid <= 0.01 && parsedAmount < minAdvance - 1) {
+      return NextResponse.json(
+        { error: `Minimum 50% advance payment (₹${minAdvance}) is required.` },
+        { status: 400 }
+      );
+    }
+    if (parsedAmount > remainingBalance + 0.05) {
+      return NextResponse.json(
+        { error: `Payment amount (₹${parsedAmount}) cannot exceed remaining balance (₹${remainingBalance}).` },
+        { status: 400 }
+      );
+    }
+
+    // Server-derived payment type and authoritative trackingId
+    const calculatedType = parsedAmount < remainingBalance - 0.01 ? 'ADVANCE' : 'FULL';
+    const effectiveType = paymentType === 'ADVANCE' && calculatedType === 'ADVANCE' ? 'ADVANCE' : calculatedType;
+    const authoritativeTrackingId = order.trackingId || trackingId || order.orderNumber;
 
     // Build the base URL from the actual incoming request — this is ALWAYS correct
     // regardless of NEXTAUTH_URL value. Ensures Razorpay sends customer back to this server.
     const reqUrl = new URL(req.url);
     const baseUrl = `${reqUrl.protocol}//${reqUrl.host}`;
-    const callbackUrl = `${baseUrl}/api/v1/payments/payment-link-callback?trackingId=${trackingId}&orderId=${orderId}`;
+    const callbackUrl = `${baseUrl}/api/v1/payments/payment-link-callback?trackingId=${encodeURIComponent(authoritativeTrackingId)}&orderId=${encodeURIComponent(orderId)}`;
 
     // Create Razorpay Payment Link via REST API (no SDK script needed in browser)
     const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
@@ -40,7 +76,7 @@ export async function POST(req: Request) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        amount: Math.round(amount * 100), // paise
+        amount: Math.round(parsedAmount * 100), // paise
         currency: 'INR',
         accept_partial: false,
         description: `Order #${order.orderNumber} - Gopal Cake Shop`,
@@ -59,7 +95,7 @@ export async function POST(req: Request) {
         notes: {
           orderId,
           orderNumber: order.orderNumber,
-          trackingId,
+          trackingId: authoritativeTrackingId,
         },
       }),
     });
@@ -84,7 +120,7 @@ export async function POST(req: Request) {
       await prisma.payment.update({
         where: { id: existingPending.id },
         data: {
-          amount,
+          amount: parsedAmount,
           method: 'RAZORPAY',
           type: effectiveType,
           status: 'PENDING',
@@ -97,7 +133,7 @@ export async function POST(req: Request) {
       await prisma.payment.create({
         data: {
           orderId,
-          amount,
+          amount: parsedAmount,
           method: 'RAZORPAY',
           type: effectiveType,
           status: 'PENDING',

@@ -4,11 +4,17 @@ import { SettingsService } from '@/services/SettingsService';
 import { CreateSettingSchema } from '@/dtos/SettingsSchemas';
 
 export const GET = withApiHandler(async (ctx) => {
+  if (!ctx.appRole || !['ADMIN', 'MANAGER'].includes(ctx.appRole)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const settings = await SettingsService.listSettings();
   return NextResponse.json(settings);
 });
 
 export const POST = withApiHandler(async (ctx) => {
+  if (ctx.appRole !== 'ADMIN') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const body = await ctx.req.json();
   const data = CreateSettingSchema.parse(body);
 

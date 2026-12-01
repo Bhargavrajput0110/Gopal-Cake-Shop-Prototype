@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
+import { auth } from '@/auth';
 import { PaymentService } from '@/services/payment/PaymentService';
 import { RazorpayProvider } from '@/services/payment/providers/RazorpayProvider';
 import { PaymentRepository } from '@/services/payment/PaymentRepository';
 import { prisma } from '@/lib/prisma';
-import { Role } from '@prisma/client';
 
-export async function POST(req: Request) {
+export async function POST() {
   try {
-    // Basic auth check (if implemented in your app, adapt as necessary)
-    // const session = await getServerSession();
-    // if (!session || session.user.role !== Role.ADMIN) {
-    //   return NextResponse.json({ error: 'Unauthorized. Only Admins can sync.' }, { status: 401 });
-    // }
+    const session = await auth();
+    const role = (session?.user as any)?.role?.toUpperCase();
+    if (!session?.user || role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized. Only Admins can trigger reconciliation sync.' }, { status: 401 });
+    }
 
     // Start timer for manual sync
     const start = performance.now();

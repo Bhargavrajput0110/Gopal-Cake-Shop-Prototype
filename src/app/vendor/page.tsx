@@ -203,9 +203,23 @@ export default function VendorTasks() {
   useEffect(() => {
     if (activeVendor) {
       fetchTasks(true);
-      // Auto poll every 12 seconds for new order assignments
-      const interval = setInterval(() => fetchTasks(false), 12000);
-      return () => clearInterval(interval);
+      // Auto poll every 15 seconds only while tab is visible
+      const interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        fetchTasks(false);
+      }, 15000);
+      const onVisibility = () => {
+        if (!document.hidden) fetchTasks(false);
+      };
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibility);
+      }
+      return () => {
+        clearInterval(interval);
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVisibility);
+        }
+      };
     }
   }, [activeVendor]);
 

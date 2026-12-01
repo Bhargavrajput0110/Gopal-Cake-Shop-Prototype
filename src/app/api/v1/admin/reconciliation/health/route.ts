@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
+import { auth } from '@/auth';
 import { ReconciliationService } from '@/services/payment/ReconciliationService';
-import { Role } from '@prisma/client';
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
-    // Basic auth check (if implemented in your app, adapt as necessary)
-    // const session = await getServerSession();
-    // if (!session || (session.user.role !== Role.ADMIN && session.user.role !== Role.MANAGER)) {
-    //   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    // }
+    const session = await auth();
+    const role = (session?.user as any)?.role?.toUpperCase();
+    if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
     const report = await ReconciliationService.getHealthReport();
 

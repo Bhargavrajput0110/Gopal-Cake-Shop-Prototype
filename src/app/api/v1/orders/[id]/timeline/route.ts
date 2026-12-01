@@ -22,4 +22,4 @@ const handler = async (ctx: HandlerContext) => {
   return NextResponse.json({ success: true, data: timelineEvents })
 }
 
-export const GET = withApiHandler(handler, true)
+export const GET = withApiHandler(handler, false)

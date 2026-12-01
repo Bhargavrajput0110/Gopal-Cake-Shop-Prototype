@@ -1,11 +1,22 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { toBranchId } from '@/lib/branches';
+import { auth } from '@/auth';
+
+const STAFF_ROLES = ['ADMIN', 'MANAGER', 'SALESPERSON', 'CHEF', 'KITCHEN', 'DELIVERY'];
+const ALLOWED_CHANNELS = new Set(['all', 'kitchen', 'sales', 'delivery']);
 
 export async function GET(request: Request) {
+  const session = await auth();
+  const userRole = (session?.user as any)?.role?.toUpperCase();
+  if (!session?.user || !STAFF_ROLES.includes(userRole)) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { searchParams } = new URL(request.url);
   const branch = searchParams.get('branch');
-  const channel = searchParams.get('channel');
+  const rawChannel = searchParams.get('channel') || 'all';
+  const channel = ALLOWED_CHANNELS.has(rawChannel) ? rawChannel : 'all';
 
   try {
     let query = supabaseAdmin
@@ -41,12 +52,32 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { senderId, senderName, senderRole, branch, text, channel } = body;
-
-    if (!senderId || !senderName || !text) {
-      return NextResponse.json({ success: false, error: 'Missing required fields' }, { status: 400 });
+    const session = await auth();
+    const userRole = (session?.user as any)?.role?.toUpperCase();
+    if (!session?.user || !STAFF_ROLES.includes(userRole)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
+
+    const body = await request.json();
+    const { branch, text, channel } = body;
+
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      return NextResponse.json({ success: false, error: 'Message text is required' }, { status: 400 });
+    }
+
+    // Bind sender identity to the authenticated session instead of trusting client fields
+    const senderId = (session.user as any).id;
+    const senderName = session.user.name || 'Staff';
+    const roleMap: Record<string, string> = {
+      ADMIN: 'admin',
+      MANAGER: 'manager',
+      SALESPERSON: 'sales',
+      CHEF: 'chef',
+      KITCHEN: 'chef',
+      DELIVERY: 'driver',
+    };
+    const senderRole = roleMap[userRole] || 'sales';
+    const safeChannel = ALLOWED_CHANNELS.has(channel) ? channel : 'all';
 
     // Always store using canonical branch ID
     const canonicalBranch = branch ? toBranchId(branch) : 'khanderao';
@@ -55,9 +86,9 @@ export async function POST(request: Request) {
       senderId,
       senderName,
       senderRole,
-      content: text,  // DB column is `content`
+      content: text.trim().slice(0, 2000),  // DB column is `content`
       targetBranch: canonicalBranch,
-      targetRole: (channel && channel !== 'all') ? channel : null,
+      targetRole: (safeChannel && safeChannel !== 'all') ? safeChannel : null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };

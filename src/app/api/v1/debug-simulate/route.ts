@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { auth } from '@/auth'
 import { OrderTransitionService } from '@/services/OrderTransitionService'
 import { FinancialService } from '@/services/FinancialService'
 
@@ -234,6 +235,14 @@ async function runSimulation(orderId: string) {
 }
 
 export async function GET(req: Request) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Simulation endpoint disabled in production' }, { status: 403 })
+  }
+  const session = await auth()
+  const role = (session?.user as any)?.role?.toUpperCase()
+  if (!session?.user || role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
   try {
     const url = new URL(req.url)
     const orderId = url.searchParams.get('orderId')

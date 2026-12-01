@@ -182,10 +182,10 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
     } else {
         const basePrices: Record<string, number> = {
           "250g": 350, "500g": 600, "750g": 850, "1kg": 1100,
-          "1.5kg": 1600, "2kg": 2100, "2.5kg": 2600, "3kg": 3100,
-          "3.5kg": 3500, "4kg": 4000, "4.5kg": 4400, "5kg": 4900,
-          "5.5kg": 5300, "6kg": 5800, "6.5kg": 6300, "7kg": 6800,
-          "7.5kg": 7300, "8kg": 7800, "8.5kg": 8300, "9kg": 8300, "9.5kg": 8750, "10kg": 9200,
+          "1.5kg": 1600, "2kg": 2100, "2.5kg": 2600, "3kg": 3000,
+          "3.5kg": 3500, "4kg": 4000, "4.5kg": 4400, "5kg": 4800,
+          "5.5kg": 5250, "6kg": 5700, "6.5kg": 6150, "7kg": 6600,
+          "7.5kg": 7000, "8kg": 7450, "8.5kg": 7900, "9kg": 8300, "9.5kg": 8750, "10kg": 9200,
         };
         if (selectedWeight && basePrices[selectedWeight]) {
             const scale = basePrices[selectedWeight] / basePrices["500g"];

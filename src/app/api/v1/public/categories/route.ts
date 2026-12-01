@@ -12,5 +12,9 @@ export const GET = withApiHandler(async () => {
       categoryId: c.slug,
       status: 'active'
     }))
-  return NextResponse.json(mapped)
+  return NextResponse.json(mapped, {
+    headers: {
+      'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600'
+    }
+  })
 }, true)

@@ -21,6 +21,10 @@ export async function POST(
       return NextResponse.json({ error: 'Quote not found or has been cancelled' }, { status: 404 });
     }
 
+    if (order.type !== 'QUOTE' || !['QUOTE_SENT', 'QUOTE_DRAFT'].includes(order.status)) {
+      return NextResponse.json({ error: 'This endpoint can only finalize pending quotes' }, { status: 400 });
+    }
+
     // Determine actual payable amount
     const successfulPayments = await prisma.ledgerEntry.findMany({
       where: {
@@ -33,15 +37,24 @@ export async function POST(
     const totalAmount = Number(order.totalAmount);
     const payableAmount = Math.max(0, totalAmount - totalPaid);
 
-    if (payableAmount <= 0 && totalAmount > 0) {
-      return NextResponse.json({ error: 'Order has already been paid in full' }, { status: 400 });
+    if (totalAmount <= 0 || payableAmount <= 0) {
+      return NextResponse.json(
+        { error: totalAmount <= 0 ? 'Quote price is not finalized yet' : 'Order has already been paid in full' },
+        { status: 400 }
+      );
     }
 
-    // 2. Update delivery address if provided
-    if (deliveryAddress && deliveryAddress !== order.deliveryAddress) {
+    // 2. Update delivery address only for unpaid QUOTE_SENT quotes
+    if (
+      deliveryAddress &&
+      typeof deliveryAddress === 'string' &&
+      order.status === OrderStatus.QUOTE_SENT &&
+      totalPaid <= 0 &&
+      deliveryAddress !== order.deliveryAddress
+    ) {
       await prisma.order.update({
         where: { id: order.id },
-        data: { deliveryAddress }
+        data: { deliveryAddress: deliveryAddress.trim().slice(0, 500) }
       });
     }
 

@@ -6,8 +6,13 @@ import { errorResponse } from '@/lib/apiUtils'
 const handler = async (ctx: HandlerContext) => {
   const trackingId = ctx.params.trackingId
 
-  const order = await prisma.order.findUnique({
-    where: { trackingId },
+  const order = await prisma.order.findFirst({
+    where: {
+      OR: [
+        { trackingId },
+        { orderNumber: trackingId }
+      ]
+    },
     include: {
       items: true,
       timeline: {

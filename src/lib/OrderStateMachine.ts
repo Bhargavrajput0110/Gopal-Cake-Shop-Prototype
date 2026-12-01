@@ -79,7 +79,7 @@ export const STATE_MACHINE: TransitionConfig[] = [
   // Pickup Flow
   { action: 'complete', current: 'READY_FOR_PICKUP', next: 'COMPLETED', roles: ['SALESPERSON', 'MANAGER', 'ADMIN', 'CHEF'], allowedDeliveryTypes: ['PICKUP'] },
   
-  // Cancellation Flow - Allows Admin, Manager, and Salesperson to cancel with mandatory reason logging
+  // Cancellation Flow - Salesperson can cancel prior to kitchen making; Manager/Admin can also cancel in-kitchen/dispatch-pending orders
   {
     action: 'cancel',
     current: [
@@ -89,14 +89,22 @@ export const STATE_MACHINE: TransitionConfig[] = [
       'DRAFT',
       'NEW',
       'WAITING_FOR_CHEF',
-      'CHEF_ACCEPTED',
+      'CHEF_ACCEPTED'
+    ],
+    next: 'CANCELLED',
+    roles: ['SALESPERSON', 'MANAGER', 'ADMIN'],
+    requireReason: true
+  },
+  {
+    action: 'cancel',
+    current: [
       'MAKING',
       'DECORATING',
       'READY_FOR_PICKUP',
       'PENDING_ASSIGNMENT'
     ],
     next: 'CANCELLED',
-    roles: ['SALESPERSON', 'MANAGER', 'ADMIN'],
+    roles: ['MANAGER', 'ADMIN'],
     requireReason: true
   },
 ]
@@ -108,16 +116,23 @@ export class OrderStateMachine {
     role: AppRole,
     deliveryType: DeliveryType
   ): TransitionConfig {
-    const config = STATE_MACHINE.find(t => 
-      t.action === action && 
+    const matchingStateConfigs = STATE_MACHINE.filter(t =>
+      t.action === action &&
       (Array.isArray(t.current) ? t.current.includes(currentState) : t.current === currentState)
     )
 
-    if (!config) {
+    if (matchingStateConfigs.length === 0) {
       throw new Error(`Invalid state transition: Action '${action}' is not allowed from state '${currentState}'`)
     }
 
-    if (!config.roles.includes(role)) {
+    const config = matchingStateConfigs.find(t => t.roles.includes(role))
+    if (!config) {
+      const roleCanPerformActionElsewhere = STATE_MACHINE.some(
+        t => t.action === action && t.roles.includes(role)
+      )
+      if (roleCanPerformActionElsewhere) {
+        throw new Error(`Invalid state transition: Action '${action}' is not allowed from state '${currentState}' for role '${role}'`)
+      }
       throw new Error(`Permission denied: Role '${role}' is not allowed to perform action '${action}'`)
     }
 

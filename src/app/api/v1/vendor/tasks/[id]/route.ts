@@ -14,6 +14,15 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
   const body = await ctx.req.json();
   const { action, mediaUrl } = body;
 
+  let safeMediaUrl: string | undefined = undefined;
+  if (typeof mediaUrl === 'string' && mediaUrl.trim()) {
+    const trimmedUrl = mediaUrl.trim();
+    if (!trimmedUrl.startsWith('https://') && !trimmedUrl.startsWith('http://') && !(trimmedUrl.startsWith('/') && !trimmedUrl.startsWith('//'))) {
+      return NextResponse.json({ error: 'Invalid mediaUrl scheme' }, { status: 400 });
+    }
+    safeMediaUrl = trimmedUrl;
+  }
+
   let nextStatus = 'accepted';
   let orderItemStatus: OrderItemStatus = 'CHEF_ACCEPTED';
   let timelineAction = 'VENDOR_ACCEPTED';
@@ -33,8 +42,8 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
     nextStatus = 'ready';
     orderItemStatus = 'READY_FOR_PICKUP';
     timelineAction = 'VENDOR_READY';
-    timelineNote = mediaUrl 
-      ? `Vendor marked item ready and uploaded deliverables. URL: ${mediaUrl}` 
+    timelineNote = safeMediaUrl
+      ? `Vendor marked item ready and uploaded deliverables. URL: ${safeMediaUrl}`
       : `Vendor marked item ready for pickup.`;
   } else {
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
@@ -47,6 +56,9 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
   });
 
   if (item) {
+    if (!isStaff && item.assignedVendorId && item.assignedVendorId !== user.id) {
+      return NextResponse.json({ error: 'Forbidden: Task assigned to another vendor' }, { status: 403 });
+    }
     const updated = await prisma.$transaction(async (tx) => {
       const u = await tx.orderItem.update({
         where: { id: params.id },
@@ -116,6 +128,9 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
   });
 
   if (vendorTask) {
+    if (!isStaff && vendorTask.vendorId && vendorTask.vendorId !== user.id) {
+      return NextResponse.json({ error: 'Forbidden: Task assigned to another vendor' }, { status: 403 });
+    }
     const updatedTask = await prisma.$transaction(async (tx) => {
       const vt = await tx.vendorTask.update({
         where: { id: params.id },

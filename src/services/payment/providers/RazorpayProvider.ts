@@ -62,22 +62,32 @@ export class RazorpayProvider implements PaymentProvider {
     const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = params;
     const text = `${razorpayOrderId}|${razorpayPaymentId}`;
     
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
-    
-    if (!secret && process.env.NODE_ENV !== 'test') {
-      console.warn('⚠️ Razorpay secret is missing! Signature verification might fail.');
-    }
+    const isTestEnv = process.env.NODE_ENV === 'test';
+    const isDevSim = process.env.NODE_ENV === 'development' && !process.env.RAZORPAY_KEY_SECRET;
 
-    if (razorpaySignature === 'simulated_signature_bypass' && razorpayOrderId.startsWith('sim_order_')) {
+    if (isTestEnv && razorpaySignature === 'simulated_signature_bypass' && razorpayOrderId.startsWith('sim_order_')) {
       return true;
     }
 
+    const secret = process.env.RAZORPAY_KEY_SECRET || (isTestEnv || isDevSim ? 'dummy_secret' : '');
+    if (!secret) {
+      console.error('❌ [RazorpayProvider] RAZORPAY_KEY_SECRET is missing — rejecting signature verification.');
+      return false;
+    }
+
     const expectedSignature = crypto
-      .createHmac('sha256', secret || 'dummy_secret')
+      .createHmac('sha256', secret)
       .update(text)
       .digest('hex');
-      
-    return expectedSignature === razorpaySignature;
+
+    if (expectedSignature.length !== razorpaySignature.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(
+      Buffer.from(expectedSignature, 'utf8'),
+      Buffer.from(razorpaySignature, 'utf8')
+    );
   }
 
   async capture(params: CapturePaymentParams): Promise<boolean> {

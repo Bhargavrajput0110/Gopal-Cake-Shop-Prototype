@@ -2,25 +2,62 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import { ChefProductionItemDTO } from '@/dtos/OrderSchemas'
-import { OrderItemStatus } from '@prisma/client'
+import { toBranchId, BRANCHES } from '@/lib/branches'
+
+const BRANCH_CUID_MAP: Record<string, string> = {
+  elora: 'cmswuiiun00031su3vfrn9eq5',
+  khanderao: 'khanderao',
+  varasiya: 'cmswuiiu000021su3kv1mr41f',
+  uma: 'uma',
+}
+
+function getBranchAliases(rawId: string): string[] {
+  const canonical = toBranchId(rawId)
+  const branchObj = BRANCHES.find(b => b.id === canonical)
+  const aliases = branchObj ? branchObj.aliases : []
+  const cuid = BRANCH_CUID_MAP[canonical] || rawId
+  return Array.from(new Set([canonical, rawId, cuid, ...aliases]))
+}
 
 export async function GET(req: Request) {
   try {
     const session = await auth()
-    if (!session || !session.user || !['ADMIN', 'MANAGER', 'CHEF'].includes(session.user.role)) {
+    const role = (session?.user as any)?.role?.toUpperCase()
+    if (!session || !session.user || !['ADMIN', 'MANAGER', 'CHEF'].includes(role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // Parse query params for filtering
+    // Parse query params for filtering & pagination
     const { searchParams } = new URL(req.url)
     const filter = searchParams.get('filter') || 'ALL'
-    
+    const branchParam = searchParams.get('branch')
+    const rawLimit = parseInt(searchParams.get('limit') || '150', 10)
+    const takeLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 150, 1), 300)
+
+    const userBranchId = (session.user as any)?.branchId as string | undefined
+    const isHotBakesChef = role === 'CHEF' && session.user.name?.toLowerCase().includes('santosh')
+
     // Base Where
     const whereClause: any = {
       order: {
         status: { notIn: ['DRAFT', 'QUOTE_DRAFT', 'CANCELLED'] } // Only active operational orders
       },
       status: { notIn: ['DELIVERED', 'CANCELLED'] } // Ignore fully completed
+    }
+
+    // Branch isolation (Admins/Managers can request ?branch=all or specific branch; non-HotBakes Chefs are scoped to their branch)
+    if (isHotBakesChef) {
+      whereClause.OR = [
+        { product: { categoryId: 'cmuts899k0000ygu3pigymkyy' } },
+        { product: { category: { slug: 'hot-bakes' } } },
+        { productName: { contains: 'puff', mode: 'insensitive' } },
+        { productName: { contains: 'bake', mode: 'insensitive' } },
+        { productName: { contains: 'patties', mode: 'insensitive' } },
+      ]
+    } else if (role === 'CHEF' && userBranchId) {
+      whereClause.order.branchId = { in: getBranchAliases(userBranchId) }
+    } else if (branchParam && branchParam !== 'all') {
+      whereClause.order.branchId = { in: getBranchAliases(branchParam) }
     }
 
     // Apply Quick Filters
@@ -36,12 +73,20 @@ export async function GET(req: Request) {
 
     const items = await prisma.orderItem.findMany({
       where: whereClause,
+      take: takeLimit,
       include: {
         order: {
-          include: { customer: true }
+          select: {
+            id: true,
+            orderNumber: true,
+            isPriority: true,
+            targetDate: true,
+            branchId: true,
+            customer: { select: { id: true, totalOrders: true } }
+          }
         },
-        assignedChef: true,
-        media: true,
+        assignedChef: { select: { id: true, name: true } },
+        media: { select: { type: true, url: true } },
         kitchenNotes: {
           orderBy: { createdAt: 'desc' }
         },

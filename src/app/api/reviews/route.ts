@@ -1,16 +1,36 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { auth } from '@/auth';
 
 export async function POST(req: Request) {
   try {
-    const { orderId, productId, customerId, rating, comment } = await req.json();
+    let authenticatedUserId: string | null = null;
+    const session = await auth().catch(() => null);
+    if (session?.user?.id) {
+      authenticatedUserId = session.user.id;
+    } else {
+      const authHeader = req.headers.get('authorization');
+      const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+      if (token) {
+        const { data: authData } = await supabaseAdmin.auth.getUser(token);
+        if (authData?.user?.id) {
+          authenticatedUserId = authData.user.id;
+        }
+      }
+    }
 
-    if (!productId || !customerId || rating === undefined) {
+    if (!authenticatedUserId) {
+      return NextResponse.json({ error: 'Please sign in to submit a review' }, { status: 401 });
+    }
+
+    const { orderId, productId, rating, comment } = await req.json();
+
+    if (!productId || rating === undefined) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     const ratingNum = Number(rating);
-    if (isNaN(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+    if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
       return NextResponse.json({ error: 'Rating must be a number between 1 and 5' }, { status: 400 });
     }
 
@@ -19,9 +39,9 @@ export async function POST(req: Request) {
       .insert({
         orderId,
         productId,
-        customerId,
+        customerId: authenticatedUserId,
         rating: ratingNum,
-        comment,
+        comment: typeof comment === 'string' ? comment.slice(0, 1000) : comment,
         approved: false
       })
       .select()
@@ -41,6 +61,14 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const productId = searchParams.get('productId');
     const moderation = searchParams.get('moderation') === 'true';
+
+    if (moderation) {
+      const session = await auth();
+      const role = (session?.user as any)?.role?.toUpperCase();
+      if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+    }
 
     let query = supabaseAdmin
       .from('Review')

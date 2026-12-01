@@ -39,8 +39,10 @@ export const GET = withApiHandler(async ({ req, appRole, requestId }) => {
   return paginatedResponse(paginatedData, page, limit, total, 'Customers fetched successfully', requestId)
 })
 
-export const POST = withApiHandler(async ({ req, requestId }) => {
-  // Public or internal can create customers (e.g. self-registration or staff creating)
+export const POST = withApiHandler(async ({ req, appRole, requestId }) => {
+  if (!appRole || !['ADMIN', 'SALESPERSON', 'MANAGER'].includes(appRole)) {
+    return errorResponse('Forbidden', 'FORBIDDEN', 403, [], requestId)
+  }
   const body = await req.json()
   const payload = CreateCustomerSchema.parse(body)
 

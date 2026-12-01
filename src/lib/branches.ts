@@ -137,9 +137,55 @@ export function getBranchNumericCode(rawBranchId?: string | null): string {
   }
 }
 
-/** Generate 100% sequential order number starting from 0001 per branch (e.g. UMA-0001, KHM-0001) */
+/** Authoritative branch coordinates [lat, lng] in Vadodara for server-side distance verification */
+export const BRANCH_COORDINATES: Record<BranchId, { lat: number; lng: number }> = {
+  uma:       { lat: 22.3025,  lng: 73.2185  },
+  khanderao: { lat: 22.29745, lng: 73.20194 },
+  varasiya:  { lat: 22.3245,  lng: 73.2115  },
+  elora:     { lat: 22.3182,  lng: 73.1610  },
+};
+
+/** Compute road-adjusted distance (Haversine km * 1.3 urban routing factor) between a branch and destination coordinates. */
+export function computeBranchRoadDistanceKm(
+  rawBranchId: string | null | undefined,
+  destLat: number,
+  destLng: number
+): number {
+  const canonical = toBranchId(rawBranchId);
+  const origin = BRANCH_COORDINATES[canonical] || BRANCH_COORDINATES.uma;
+  const toRad = (deg: number) => deg * (Math.PI / 180);
+  const R = 6371;
+  const dLat = toRad(destLat - origin.lat);
+  const dLon = toRad(destLng - origin.lng);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(origin.lat)) *
+      Math.cos(toRad(destLat)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Number((R * c * 1.3).toFixed(1));
+}
+
+/** Generate 100% sequential order number starting from 0001 per branch (atomic under concurrency via Postgres advisory xact lock) */
 export async function generateSequentialOrderNumber(tx: any, rawBranchId?: string | null): Promise<string> {
   const code = getBranchNumericCode(rawBranchId);
+  if (typeof tx?.$executeRaw === 'function' && typeof tx?.$queryRaw === 'function') {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${code}))`;
+    const pattern = `^${code}-[0-9]{1,5}$`;
+    const prefixPattern = `^${code}-`;
+    const rows = await tx.$queryRaw<Array<{ max_seq: number | null }>>`
+      SELECT COALESCE(
+        MAX(CAST(regexp_replace("orderNumber", ${prefixPattern}, '') AS INTEGER)),
+        0
+      ) AS max_seq
+      FROM "Order"
+      WHERE "orderNumber" ~ ${pattern}
+    `;
+    const currentMax = Number(rows?.[0]?.max_seq ?? 0);
+    const nextSeq = (currentMax + 1).toString().padStart(4, '0');
+    return `${code}-${nextSeq}`;
+  }
   const count = await tx.order.count({
     where: {
       orderNumber: { startsWith: `${code}-` }

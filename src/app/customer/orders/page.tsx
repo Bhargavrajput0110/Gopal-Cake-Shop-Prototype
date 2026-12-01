@@ -115,9 +115,14 @@ export default function CustomerOrdersPage() {
     if (!reviewProductId) return;
     setIsSubmittingReview(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
       const res = await fetch("/api/reviews", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           orderId: reviewOrderId,
           productId: reviewProductId,
@@ -209,20 +214,25 @@ export default function CustomerOrdersPage() {
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
 
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
       const subRes = await fetch("/api/notifications/subscribe", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           customerId: user?.id,
           subscription: subscription.toJSON(),
         }),
       });
 
-      if (subRes.ok) {
+      const subData = await subRes.json().catch(() => ({}));
+      if (subRes.ok && subData.success !== false) {
         alert("Successfully enabled order updates notifications!");
       } else {
-        const errData = await subRes.json();
-        throw new Error(errData.error || "Failed to subscribe subscription on server.");
+        throw new Error(subData.message || subData.error || "Failed to subscribe subscription on server.");
       }
     } catch (err: any) {
       console.error(err);
@@ -236,7 +246,11 @@ export default function CustomerOrdersPage() {
     setFetching(true);
     setError("");
     try {
-      const res = await fetchClient<any>(`/customers/me/orders?page=${pageNumber}&limit=10`);
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
+      const res = await fetchClient<any>(`/customers/me/orders?page=${pageNumber}&limit=10`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       setOrders(res.data || []);
       if (res.meta) {
         setTotalPages(res.meta.totalPages);

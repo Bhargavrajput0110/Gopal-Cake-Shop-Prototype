@@ -204,18 +204,36 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     refetchOrders();
 
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    // Subscribe to any INSERT or UPDATE on the Order table via Supabase Realtime
-    // When any order changes in the DB, all connected POS screens refetch with debounce
+    let needsRefreshWhileHidden = false;
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden && needsRefreshWhileHidden) {
+        needsRefreshWhileHidden = false;
+        refetchOrders();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    // Subscribe to any INSERT or UPDATE on the Order table via Supabase Realtime.
+    // Jittered debounce (500-1500ms) avoids thundering-herd DB spikes when dozens of staff screens react at once,
+    // and background tabs defer refetch until visible again.
     const channel = supabase
       .channel('orders-realtime')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'Order' },
         () => {
+          if (typeof document !== 'undefined' && document.hidden) {
+            needsRefreshWhileHidden = true;
+            return;
+          }
           if (debounceTimer) clearTimeout(debounceTimer);
+          const jitterMs = 500 + Math.floor(Math.random() * 1000);
           debounceTimer = setTimeout(() => {
             refetchOrders();
-          }, 350);
+          }, jitterMs);
         }
       )
       .subscribe((status) => {
@@ -232,6 +250,9 @@ export function OrderProvider({ children }: { children: ReactNode }) {
 
     return () => {
       if (debounceTimer) clearTimeout(debounceTimer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       supabase.removeChannel(channel);
       clearInterval(interval);
     };

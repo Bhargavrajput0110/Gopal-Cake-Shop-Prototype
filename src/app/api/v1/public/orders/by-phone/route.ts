@@ -73,7 +73,15 @@ export async function GET(req: NextRequest) {
     })),
   }))
 
-  return NextResponse.json({ customerName: customer.name, orders }, {
+  const maskedCustomerName = customer.name
+    ? customer.name
+        .trim()
+        .split(/\s+/)
+        .map((part) => (part.length > 2 ? `${part.slice(0, 2)}***` : `${part[0] || ''}***`))
+        .join(' ')
+    : '';
+
+  return NextResponse.json({ customerName: maskedCustomerName, orders }, {
     headers: { 'Cache-Control': 'no-store' }
   })
 }

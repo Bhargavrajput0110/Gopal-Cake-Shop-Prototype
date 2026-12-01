@@ -118,28 +118,27 @@ export default function OrderStatusPage() {
     if (!order) return;
     setPaying(true);
 
-    const updatedAdvance = Math.ceil(order.grandTotal * 0.5);
-
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: "PATCH",
+      // Redirect customer to real server-verified Razorpay payment link
+      const quoteKey = order.orderNumber || orderId;
+      const res = await fetch(`/api/v1/public/quotes/${encodeURIComponent(quoteKey)}/checkout`, {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          status: "WAITING_FOR_CHEF", 
-          actorName: "Customer (Online Payment)",
-          advancePaid: updatedAdvance,
-          pendingBalance: order.grandTotal - updatedAdvance
-        })
+        body: JSON.stringify({
+          deliveryAddress: order.delivery?.address,
+          paymentMethod: "RAZORPAY",
+        }),
       });
       const data = await res.json();
-      if (res.ok && data.success) {
-        setOrder(data.order);
+      if (res.ok && data.paymentUrl) {
+        window.location.href = data.paymentUrl;
+        return;
       } else {
-        alert("Payment failed: " + (typeof data.error === 'string' ? data.error : data.error?.message || "Unknown error"));
+        alert("Payment failed: " + (typeof data.error === 'string' ? data.error : data.error?.message || "Could not start Razorpay checkout"));
       }
     } catch (err) {
       console.error(err);
-      alert("Error processing payment.");
+      alert("Error initializing payment.");
     } finally {
       setPaying(false);
     }

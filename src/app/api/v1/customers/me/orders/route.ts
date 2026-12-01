@@ -89,4 +89,4 @@ const handler = async (ctx: HandlerContext) => {
   })
 }
 
-export const GET = withApiHandler(handler, true)
+export const GET = withApiHandler(handler, false)

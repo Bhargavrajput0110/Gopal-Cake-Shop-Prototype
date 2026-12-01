@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@/auth';
 import { isPieceOrNonWeightItem, formatItemWeight } from '@/lib/itemUtils';
 import { PaymentMethod, PaymentType, PaymentStatus, OrderStatus } from '@prisma/client';
 
@@ -8,11 +9,26 @@ export async function PATCH(
   { params }: { params: Promise<{ orderId: string }> | { orderId: string } }
 ) {
   try {
+    // SECURITY: Direct order status & payment overrides require an authenticated staff session.
+    const session = await auth();
+    const role = (session?.user as any)?.role?.toUpperCase();
+    const STAFF_ROLES = ['ADMIN', 'MANAGER', 'SALESPERSON', 'CHEF', 'DELIVERY'];
+    if (!session?.user || !STAFF_ROLES.includes(role)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+
     const resolvedParams = await params;
     const { orderId } = resolvedParams;
 
     const body = await req.json();
     const { status, actorName, advancePaid } = body;
+
+    if (advancePaid !== undefined && advancePaid !== null && !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(role)) {
+      return NextResponse.json(
+        { success: false, error: 'Only Admin, Manager, or Salesperson can record manual payments.' },
+        { status: 403 }
+      );
+    }
 
     // Find the order
     const order = await prisma.order.findFirst({

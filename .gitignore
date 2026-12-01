@@ -70,6 +70,7 @@ count_orders.ts
 fix_all_icons.js
 fix_icons.js
 *.docx
+public/*.xlsx
 detailed_simulation_report.md
 simulation_report.md
 uma_detailed_report.md

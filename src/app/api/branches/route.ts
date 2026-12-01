@@ -9,6 +9,9 @@ export const GET = withApiHandler(async (ctx) => {
 });
 
 export const POST = withApiHandler(async (ctx) => {
+  if (ctx.appRole !== 'ADMIN') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const body = await ctx.req.json();
   const data = CreateBranchSchema.parse(body);
 

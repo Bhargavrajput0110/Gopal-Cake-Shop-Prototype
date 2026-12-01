@@ -143,6 +143,18 @@ export const GET = withApiHandler(async (ctx) => {
   `.catch(() => []);
 
   if (format === 'csv') {
+    const sanitizeCsvCell = (val: unknown): string => {
+      let s = String(val ?? '');
+      // Defend against Excel/Sheets CSV Formula Injection (CWE-1236)
+      if (/^[=+\-@\t\r]/.test(s)) {
+        s = `'${s}`;
+      }
+      if (/[",\n\r]/.test(s)) {
+        s = `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
     const csvRows = [
       ['GOPAL CAKE SHOP - BUSINESS REPORT'],
       [`Generated: ${new Date().toLocaleString()}`],
@@ -170,7 +182,7 @@ export const GET = withApiHandler(async (ctx) => {
       ...(dailyRevenue as any[]).map(r => [new Date(r.date).toLocaleDateString(), Number(r.orders), Number(r.revenue)])
     ];
     
-    const csvContent = csvRows.map(row => row.join(',')).join('\n');
+    const csvContent = csvRows.map(row => row.map(sanitizeCsvCell).join(',')).join('\n');
     return new NextResponse(csvContent, {
       headers: {
         'Content-Type': 'text/csv',

@@ -15,8 +15,8 @@ import { CustomerMediaRetentionService } from '@/services/CustomerMediaRetention
 function isAuthorized(req: Request): boolean {
   const cronSecret = process.env.CRON_SECRET
 
-  // If no secret is configured, allow all calls (development/early setup mode)
-  if (!cronSecret) return true
+  // Fail closed in production so customer media cannot be prematurely purged without CRON_SECRET
+  if (!cronSecret) return process.env.NODE_ENV !== 'production'
 
   const authHeader = req.headers.get('authorization')
   const xCronSecret = req.headers.get('x-cron-secret')

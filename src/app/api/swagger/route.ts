@@ -1,7 +1,16 @@
 import { createSwaggerSpec } from 'next-swagger-doc'
 import { NextResponse } from 'next/server'
+import { auth } from '@/auth'
 
 export const GET = async () => {
+  if (process.env.NODE_ENV === 'production') {
+    const session = await auth()
+    const role = (session?.user as any)?.role?.toUpperCase()
+    if (!session?.user || role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+  }
+
   const spec = createSwaggerSpec({
     apiFolder: 'src/app/api',
     definition: {

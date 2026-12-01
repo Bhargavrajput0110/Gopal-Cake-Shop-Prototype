@@ -7,6 +7,10 @@
     {
       "path": "/api/v1/cron/cleanup-customer-media",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/v1/cron/db-backup",
+      "schedule": "0 3 * * *"
     }
   ]
 }

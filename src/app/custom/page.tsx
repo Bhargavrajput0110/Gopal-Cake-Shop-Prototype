@@ -29,6 +29,7 @@ function CustomPageContent() {
     thumbnail: editingCartItem.image,
     isCustom: Boolean(editingCartItem.isCustom) || editingCartItem.name.toLowerCase().includes("custom"),
     isPhotoCake: Boolean(editingCartItem.isPhotoCake) || editingCartItem.name.toLowerCase().includes("photo"),
+    requiredVendors: editingCartItem.requiredVendors,
   } : customProduct;
 
   const isActuallyCustom = editingCartItem ? (product as any).isCustom : true;

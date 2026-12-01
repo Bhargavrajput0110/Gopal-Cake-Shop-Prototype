@@ -22,6 +22,7 @@
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { auth } from '@/auth'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -794,6 +795,11 @@ export async function POST(req: Request) {
   // DEV-ONLY guard
   if (process.env.NODE_ENV === 'production') {
     return NextResponse.json({ error: 'Forbidden in production' }, { status: 403 })
+  }
+  const session = await auth()
+  const role = (session?.user as any)?.role?.toUpperCase()
+  if (!session?.user || role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   const ctx: SimContext = {

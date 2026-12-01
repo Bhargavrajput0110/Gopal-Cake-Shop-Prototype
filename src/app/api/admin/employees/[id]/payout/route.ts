@@ -1,14 +1,24 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { auth } from '@/auth';
 
 // Pay monthly salary and deduct advances
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  const role = (session?.user as any)?.role?.toUpperCase();
+  if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { id } = await context.params;
 
   try {
     const { monthYear, deductionAmount } = await request.json();
     if (!monthYear) {
       return NextResponse.json({ success: false, error: "Month-Year is required" }, { status: 400 });
+    }
+    if (deductionAmount !== undefined && (!Number.isFinite(Number(deductionAmount)) || Number(deductionAmount) < 0)) {
+      return NextResponse.json({ success: false, error: "Invalid deductionAmount" }, { status: 400 });
     }
 
     const { data: employee, error: fetchError } = await supabaseAdmin

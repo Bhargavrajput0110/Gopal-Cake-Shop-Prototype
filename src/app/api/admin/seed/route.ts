@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { auth } from '@/auth';
 
 const branches = [
   { id: 'khanderao', name: 'Khanderao Market', address: 'Khanderao Market, Vadodara', contactNumber: '' },
@@ -101,6 +102,14 @@ const settings = [
 ];
 
 export async function POST() {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Seeding is disabled in production' }, { status: 403 });
+  }
+  const session = await auth();
+  const role = (session?.user as any)?.role?.toUpperCase();
+  if (!session?.user || role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const results: Record<string, string> = {};
 

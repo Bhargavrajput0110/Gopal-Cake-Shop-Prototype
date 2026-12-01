@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@/auth';
 import { isPieceOrNonWeightItem, formatItemWeight } from '@/lib/itemUtils';
 
 export async function GET(req: Request, { params }: { params: Promise<{ orderId: string }> | { orderId: string } }) {
   try {
     const resolvedParams = await params;
     const { orderId } = resolvedParams;
+    const session = await auth().catch(() => null);
+    const role = (session?.user as any)?.role?.toUpperCase();
+    const isStaff = Boolean(session?.user && ['ADMIN', 'MANAGER', 'SALESPERSON', 'CHEF', 'DELIVERY'].includes(role));
 
     // Fetch the actual order from Prisma with all relations
     const order = await prisma.order.findFirst({
@@ -37,7 +41,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ orderId:
       orderType: order.deliveryType.toLowerCase(),
       status: order.status,
       customerName: order.customer?.name || "Walk-in",
-      customerPhone: order.customer?.phone || "",
+      customerPhone: isStaff
+        ? (order.customer?.phone || "")
+        : (order.customer?.phone ? `******${order.customer.phone.slice(-4)}` : ""),
       branch: order.branch?.name || "Main Branch",
       items: order.items.map(item => ({
         name: item.productName || item.designName || "Custom Item",

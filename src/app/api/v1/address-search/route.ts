@@ -86,7 +86,7 @@ const VADODARA_DICTIONARY = [
 ]
 
 async function fetchFromGooglePlaces(query: string): Promise<AddressResult[]> {
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "AIzaSyA1j9ak9yeJsRfWA9vq5rQcDZvPayNCd2s"
+  const apiKey = process.env.GOOGLE_MAPS_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
   if (!apiKey) return []
 
   try {

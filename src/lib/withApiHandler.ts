@@ -88,12 +88,20 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
         appRole = ((session.user as any).role as string)?.toUpperCase() as Role
         branchId = (session.user as any).branchId ? toBranchId((session.user as any).branchId) : null
       } else {
-        // 2. Try Supabase Auth (used by mobile apps / external clients)
-        const { data: authData } = await supabase.auth.getUser()
+        // 2. Try Supabase Auth (cookies or Authorization: Bearer token from browser customer session)
+        const authHeader = req.headers.get('authorization');
+        const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined;
+        const { data: authData } = bearerToken
+          ? await supabase.auth.getUser(bearerToken)
+          : await supabase.auth.getUser();
         if (authData?.user) {
           user = authData.user
-          appRole = user.user_metadata?.role || null
-          branchId = user.user_metadata?.branchId ? toBranchId(user.user_metadata.branchId) : null
+          // SECURITY: Never trust user-writable user_metadata.role in non-test environments.
+          // Staff roles are resolved exclusively from DB (or server-signed app_metadata).
+          appRole = (user.app_metadata?.role as Role)
+            || (process.env.NODE_ENV === 'test' ? (user.user_metadata?.role as Role) : null)
+            || null
+          branchId = user.app_metadata?.branchId ? toBranchId(user.app_metadata.branchId) : null
         }
       }
 
@@ -112,13 +120,20 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
           })
           return errorResponse('Unauthorized', 'UNAUTHORIZED', 401, [], requestId)
         }
-        // Dev Sync: Fetch from Prisma if email, phone, or id matches
+        // Resolve staff role from PostgreSQL User record; require confirmed email/phone if matching by contact fields
         if (user.email || user.id || user.phone) {
           try {
-            const cleanPhone = user.phone ? user.phone.replace(/\D/g, '').slice(-10) : undefined;
-            const prismaUser = await prisma.user.findFirst({ 
-              where: user.email ? { email: user.email } : (cleanPhone ? { phone: { contains: cleanPhone } } : { id: user.id })
-            });
+            const isEmailConfirmed = Boolean((user as any).email_confirmed_at || (user as any).confirmed_at);
+            const isPhoneConfirmed = Boolean((user as any).phone_confirmed_at);
+            const cleanPhone = (user.phone && isPhoneConfirmed) ? user.phone.replace(/\D/g, '').slice(-10) : undefined;
+            const lookupWhere =
+              user.email && (isEmailConfirmed || process.env.NODE_ENV === 'test')
+                ? { email: user.email }
+                : cleanPhone
+                ? { phone: { contains: cleanPhone } }
+                : { id: user.id };
+
+            const prismaUser = await prisma.user.findFirst({ where: lookupWhere });
             if (prismaUser) {
               appRole = prismaUser.role as Role
               if (prismaUser.branchId) {
@@ -162,7 +177,7 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
       
       if (branchId) {
         branchId = toBranchId(branchId)
-      } else if (appRole === 'ADMIN' || appRole === 'SUPER_ADMIN') {
+      } else if ((appRole as string) === 'ADMIN' || (appRole as string) === 'SUPER_ADMIN') {
         branchId = null // Admins have global access across all branches
       } else {
         branchId = null

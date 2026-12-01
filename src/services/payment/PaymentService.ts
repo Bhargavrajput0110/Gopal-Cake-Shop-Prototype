@@ -30,20 +30,44 @@ export class PaymentService {
   }
 
   async createPaymentOrder(orderId: string, amount: number, method: any) {
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
+      throw new Error('Invalid payment amount.');
+    }
+
     const order = await prisma.order.findUnique({ where: { id: orderId } });
     if (!order) throw new Error('Order not found');
+    if (order.status === 'CANCELLED') {
+      throw new Error('Cannot accept payment for a cancelled order.');
+    }
 
     const orderTotal = Number(order.totalAmount);
+    if (!Number.isFinite(orderTotal) || orderTotal <= 0) {
+      throw new Error('Order total must be greater than zero before collecting online payment.');
+    }
+
+    const successfulPayments = await prisma.payment.findMany({
+      where: { orderId, status: PaymentStatus.SUCCESS },
+      select: { amount: true },
+    });
+    const alreadyPaid = successfulPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const remainingBalance = Math.max(0, orderTotal - alreadyPaid);
+
+    if (remainingBalance <= 0.01) {
+      throw new Error('Order has already been paid in full.');
+    }
 
     // Business Rule & Anti-Tampering:
-    // Online customer orders require a minimum 50% advance before the order can be accepted.
+    // Online customer orders require a minimum 50% advance on the first payment,
+    // and payments can never exceed the remaining unpaid balance.
     if (order.source === 'WEBSITE' || !method || method === 'RAZORPAY') {
-      const minAdvance = Math.ceil(orderTotal * 0.50);
-      if (amount < minAdvance - 1) { // 1 rupee rounding buffer
-        throw new Error(`Minimum 50% advance payment (₹${minAdvance}) is required for online orders.`);
+      if (alreadyPaid <= 0.01) {
+        const minAdvance = Math.ceil(orderTotal * 0.50);
+        if (amount < minAdvance - 1) { // 1 rupee rounding buffer
+          throw new Error(`Minimum 50% advance payment (₹${minAdvance}) is required for online orders.`);
+        }
       }
-      if (amount > orderTotal + 0.05) {
-        throw new Error(`Payment amount (₹${amount}) cannot exceed the order total (₹${orderTotal}).`);
+      if (amount > remainingBalance + 0.05) {
+        throw new Error(`Payment amount (₹${amount}) cannot exceed the remaining balance (₹${remainingBalance}).`);
       }
     }
 
@@ -90,6 +114,15 @@ export class PaymentService {
     if (!payment) throw new Error('Payment not found');
     if (payment.status === PaymentStatus.SUCCESS) return payment; // Already verified by webhook
 
+    // Prevent cross-order payment replay (e.g. paying a ₹10 Razorpay order and submitting its signature for a ₹5000 order)
+    if (payment.gatewayOrderId && payment.gatewayOrderId !== gatewayOrderId) {
+      await this.repo.updatePayment(paymentId, {
+        status: PaymentStatus.FAILED,
+        failureReason: `Gateway order mismatch (expected ${payment.gatewayOrderId}, got ${gatewayOrderId})`
+      });
+      throw new Error('Invalid gateway order reference');
+    }
+
     const isValid = this.provider.verifySignature({
       razorpayOrderId: gatewayOrderId,
       razorpayPaymentId: gatewayPaymentId,
@@ -102,6 +135,21 @@ export class PaymentService {
         failureReason: 'Signature mismatch on client verification'
       });
       throw new Error('Invalid signature');
+    }
+
+    // Defense-in-depth: if gateway supports live payment lookup, confirm captured amount matches DB expectation
+    if (typeof this.provider.fetchPayment === 'function' && !gatewayOrderId.startsWith('sim_order_')) {
+      const rpPayment = await Promise.resolve(this.provider.fetchPayment(gatewayPaymentId)).catch(() => null);
+      if (rpPayment) {
+        const expectedPaise = Math.round(Number(payment.amount) * 100);
+        const actualPaise = Number(rpPayment.amount || 0);
+        if (actualPaise < expectedPaise - 100) {
+          throw new Error(`Payment amount mismatch: expected ₹${Number(payment.amount)}, gateway reported ₹${actualPaise / 100}`);
+        }
+        if (rpPayment.order_id && rpPayment.order_id !== gatewayOrderId) {
+          throw new Error('Gateway payment does not belong to this order');
+        }
+      }
     }
 
     // Only update if it wasn't already updated by webhook in a race condition

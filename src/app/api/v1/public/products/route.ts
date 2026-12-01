@@ -25,7 +25,7 @@ const handler = async (ctx: HandlerContext) => {
   else if (sort === 'price_desc') orderBy = { basePrice: 'desc' }
   else if (sort === 'name_asc') orderBy = { name: 'asc' }
 
-  let whereClause: any = { availableForSale: true }
+  let whereClause: any = { availableForSale: true, isArchived: false }
   
   if (categoryId && categoryId !== 'All') {
     whereClause.OR = [

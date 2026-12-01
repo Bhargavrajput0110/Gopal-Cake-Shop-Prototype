@@ -3,11 +3,21 @@ import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import { TimelineEventType } from '@prisma/client'
 import { TimelineService } from '@/services/TimelineService'
+import { toBranchId } from '@/lib/branches'
+
+function sanitizeMediaUrls(urls: unknown): string[] {
+  if (!Array.isArray(urls)) return [];
+  return urls
+    .filter((u): u is string => typeof u === 'string')
+    .map(u => u.trim())
+    .filter(u => u.startsWith('https://') || u.startsWith('http://') || (u.startsWith('/') && !u.startsWith('//')));
+}
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const session = await auth()
-    if (!session || !session.user || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(session.user.role)) {
+    const role = (session?.user as any)?.role?.toUpperCase()
+    if (!session || !session.user || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -21,6 +31,12 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     
     if (!existingOrder) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
+    }
+
+    // Branch isolation: non-Admin staff can only edit orders belonging to their assigned branch
+    const userBranchId = (session.user as any)?.branchId as string | undefined
+    if (role !== 'ADMIN' && userBranchId && toBranchId(existingOrder.branchId) !== toBranchId(userBranchId)) {
+      return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 })
     }
 
     const lockedStatuses = ['CHEF_ACCEPTED','MAKING','DECORATING','READY_FOR_PICKUP','PENDING_ASSIGNMENT','ASSIGNED_TO_DRIVER','PICKED_UP','ON_THE_WAY','DELIVERED','COMPLETED','CANCELLED'];
@@ -83,8 +99,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         if (existingItem) {
           // Check for referenceImages
           const existingRefs = existingItem.media.filter(m => m.type === 'REFERENCE').map(m => m.url);
-          const newRefs = updatedItem.referenceImages || [];
-          if (JSON.stringify(existingRefs) !== JSON.stringify(newRefs)) {
+          const newRefs = sanitizeMediaUrls(updatedItem.referenceImages);
+          if (updatedItem.referenceImages !== undefined && JSON.stringify(existingRefs) !== JSON.stringify(newRefs)) {
              changes[`item_${updatedItem.id}_referenceImages`] = { old: existingRefs, new: newRefs };
              await prisma.orderItemMedia.deleteMany({
                where: { orderItemId: existingItem.id, type: 'REFERENCE' }
@@ -102,8 +118,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
           
           // Check for printImages (Stored as PRODUCTION)
           const existingPrints = existingItem.media.filter(m => m.type === 'PRODUCTION').map(m => m.url);
-          const newPrints = updatedItem.printImages || [];
-          if (JSON.stringify(existingPrints) !== JSON.stringify(newPrints)) {
+          const newPrints = sanitizeMediaUrls(updatedItem.printImages);
+          if (updatedItem.printImages !== undefined && JSON.stringify(existingPrints) !== JSON.stringify(newPrints)) {
              changes[`item_${updatedItem.id}_printImages`] = { old: existingPrints, new: newPrints };
              await prisma.orderItemMedia.deleteMany({
                where: { orderItemId: existingItem.id, type: 'PRODUCTION' }
@@ -122,8 +138,25 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       }
     }
 
-    const newTotal = updates.totalAmount !== undefined ? updates.totalAmount : updates.grandTotal;
-    const newSubtotal = updates.subtotal !== undefined ? updates.subtotal : newTotal;
+    // Only Admin or Manager can modify order financial totals during edit
+    const requestedTotal = updates.totalAmount !== undefined ? updates.totalAmount : updates.grandTotal;
+    const requestedSubtotal = updates.subtotal !== undefined ? updates.subtotal : requestedTotal;
+    const canEditFinancials = ['ADMIN', 'MANAGER'].includes(role);
+
+    if ((requestedTotal !== undefined || requestedSubtotal !== undefined) && !canEditFinancials) {
+      return NextResponse.json(
+        { error: 'Forbidden: Only Admin or Manager can modify order pricing totals' },
+        { status: 403 }
+      );
+    }
+
+    const newTotal = requestedTotal !== undefined ? Number(requestedTotal) : undefined;
+    const newSubtotal = requestedSubtotal !== undefined ? Number(requestedSubtotal) : undefined;
+
+    if ((newTotal !== undefined && (!Number.isFinite(newTotal) || newTotal < 0)) ||
+        (newSubtotal !== undefined && (!Number.isFinite(newSubtotal) || newSubtotal < 0))) {
+      return NextResponse.json({ error: 'Invalid order total or subtotal' }, { status: 400 });
+    }
 
     const updatedOrder = await prisma.order.update({
       where: { id },

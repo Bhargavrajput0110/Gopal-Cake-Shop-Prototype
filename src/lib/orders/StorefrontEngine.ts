@@ -13,9 +13,13 @@ import {
 } from '@prisma/client'
 import { OutboxService } from '@/lib/events/OutboxService'
 import { SettingsService } from '@/services/SettingsService'
-import { toBranchId, generateSequentialOrderNumber, getBranchNumericCode } from '@/lib/branches'
+import { toBranchId, generateSequentialOrderNumber, getBranchNumericCode, computeBranchRoadDistanceKm } from '@/lib/branches'
 import { DistanceFactory } from '@/services/distance/DistanceFactory'
 import { isPieceOrNonWeightItem } from '@/lib/itemUtils'
+
+const ALLOWED_CAKE_WEIGHTS = new Set([
+  0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10
+])
 
 export interface CheckoutContext {
   source: OrderSource
@@ -191,6 +195,13 @@ export class StorefrontEngine {
       );
 
       if (!product && (design || item.designId || item.productId === 'custom-cake-studio' || item.productId.startsWith('custom-') || item.productId.startsWith('b2b-') || isBarcodeOrCounterItem)) {
+         // SECURITY: On public WEBSITE non-quote orders, only DB-backed Design records are allowed;
+         // unbacked custom/counter/b2b items must never pull prices from frontend payload.
+         const isWebsiteNonQuote = context.source === OrderSource.WEBSITE && payload.type !== 'QUOTE';
+         if (isWebsiteNonQuote && !design) {
+           throw new Error(`Product ${item.productId} cannot be ordered directly online without a verified price quote.`);
+         }
+
          let autoRequiredVendors = (item as any).requiredVendors || []
          if (design?.isPhotoCake && !autoRequiredVendors.includes('VENDOR_PHOTO')) {
             autoRequiredVendors.push('VENDOR_PHOTO')
@@ -206,10 +217,14 @@ export class StorefrontEngine {
            ? 'B2B Wholesale Item'
            : 'Custom Cake';
 
+         const resolvedBasePrice = context.source === OrderSource.WEBSITE
+           ? (design?.basePrice || 0)
+           : (item.overridePrice || item.frontendPrice || design?.basePrice || 0);
+
          product = {
             id: item.productId,
             name: design?.name || item.designName || defaultItemName,
-            basePrice: item.overridePrice || item.frontendPrice || design?.basePrice || 0,
+            basePrice: resolvedBasePrice,
             weightConfig: design?.weightConfig || null,
             availableForSale: true,
             isArchived: false,
@@ -233,7 +248,7 @@ export class StorefrontEngine {
       let unitPrice = 0;
       let usedWeightConfig = false;
 
-      const isPieceItem = item.weight === 0 || isPieceOrNonWeightItem({
+      const metaPieceCheck = isPieceOrNonWeightItem({
         productName: product?.name,
         variant: (item as any).variant,
         categoryId: (product as any)?.categoryId,
@@ -241,6 +256,17 @@ export class StorefrontEngine {
         requiredVendors: (product as any)?.requiredVendors,
         sku: (product as any)?.sku,
       });
+
+      // On public WEBSITE, only true non-weight items may use piece pricing; never allow weight=0 to downgrade a weight-priced cake.
+      const isPieceItem = context.source === OrderSource.WEBSITE
+        ? metaPieceCheck
+        : (item.weight === 0 || metaPieceCheck);
+
+      if (!isPieceItem && context.source === OrderSource.WEBSITE && payload.type !== 'QUOTE') {
+        if (!Number.isFinite(item.weight) || !ALLOWED_CAKE_WEIGHTS.has(item.weight)) {
+          throw new Error(`Invalid cake weight (${item.weight} kg) for ${product.name}.`);
+        }
+      }
 
       if (isPieceItem) {
         unitPrice = Number(product.basePrice || 0);
@@ -376,7 +402,7 @@ export class StorefrontEngine {
 
     // 3. Delivery & Distance Calculation
     let deliveryCharge = 0
-    let calculatedDistanceKm: number | undefined = payload.deliveryDistanceKm;
+    let calculatedDistanceKm: number | undefined = context.source === OrderSource.WEBSITE ? undefined : payload.deliveryDistanceKm;
     let calculatedIsFarDistance: boolean = payload.isFarDistance || false;
 
     if (payload.deliveryType === DeliveryType.DELIVERY) {
@@ -384,9 +410,33 @@ export class StorefrontEngine {
       if (context.canOverrideDelivery && payload.overrideDeliveryCharge !== undefined) {
         deliveryCharge = payload.overrideDeliveryCharge
       } else {
-        // Try to calculate the real distance, then apply tiered pricing.
-        // Skip the API call if the browser already sent a valid distance (saves ~1-2s on each checkout).
-        if (calculatedDistanceKm === undefined && payload.deliveryAddress && branch.address) {
+        // Compute authoritative distance on server (never blindly trust browser distance on WEBSITE)
+        if (context.source === OrderSource.WEBSITE) {
+          let serverDistanceKm: number | undefined = undefined;
+          if (payload.deliveryAddress && branch.address) {
+            try {
+              const distanceProvider = DistanceFactory.getProvider();
+              const distanceResult = await distanceProvider.calculateDistance(branch.address, payload.deliveryAddress);
+              serverDistanceKm = distanceResult.distanceKm;
+              calculatedIsFarDistance = distanceResult.isFarDistance;
+            } catch {
+              // Google Maps provider not active — fall back to authoritative branch-to-coordinate Haversine road estimate
+            }
+          }
+          if (serverDistanceKm === undefined && typeof payload.deliveryLatitude === 'number' && typeof payload.deliveryLongitude === 'number') {
+            serverDistanceKm = computeBranchRoadDistanceKm(branch.id, payload.deliveryLatitude, payload.deliveryLongitude);
+          }
+
+          if (serverDistanceKm !== undefined) {
+            // Accept browser OSRM distance only when >= server straight/road lower-bound so it can never be lowered via Console
+            calculatedDistanceKm = payload.deliveryDistanceKm !== undefined
+              ? Math.max(payload.deliveryDistanceKm, serverDistanceKm)
+              : serverDistanceKm;
+            calculatedIsFarDistance = calculatedDistanceKm > 20;
+          } else {
+            calculatedDistanceKm = undefined;
+          }
+        } else if (calculatedDistanceKm === undefined && payload.deliveryAddress && branch.address) {
           try {
             const distanceProvider = DistanceFactory.getProvider();
             const distanceResult = await distanceProvider.calculateDistance(branch.address, payload.deliveryAddress);
@@ -394,7 +444,6 @@ export class StorefrontEngine {
             calculatedIsFarDistance = distanceResult.isFarDistance;
           } catch (error) {
             console.error('[DistanceProvider] Failed to calculate distance:', error);
-            // calculatedDistanceKm stays as undefined
           }
         }
 
@@ -408,7 +457,7 @@ export class StorefrontEngine {
           deliveryCharge = StorefrontEngine.calculateDistanceBasedDeliveryCharge(calculatedDistanceKm)
           console.log(`[DeliveryCharge] ${calculatedDistanceKm} km → ₹${deliveryCharge}`)
         } else {
-          // No distance data available — fall back to the flat setting
+          // No verified distance data available — fall back to the flat setting
           deliveryCharge = defaultDeliveryCharge
           console.warn('[DeliveryCharge] Distance unknown — using flat DELIVERY_CHARGE setting:', defaultDeliveryCharge)
         }
@@ -427,6 +476,20 @@ export class StorefrontEngine {
       const coupon = await prisma.coupon.findUnique({ where: { code: payload.couponCode } })
       if (!coupon || !coupon.isActive) {
         throw new Error('Invalid or inactive coupon code.')
+      }
+
+      const now = new Date()
+      if (coupon.validFrom && now < new Date(coupon.validFrom)) {
+        throw new Error('This coupon is not active yet.')
+      }
+      if (coupon.validUntil && now > new Date(coupon.validUntil)) {
+        throw new Error('This coupon has expired.')
+      }
+      if (coupon.applicableBranchId && toBranchId(coupon.applicableBranchId) !== toBranchId(branch.id)) {
+        throw new Error('This coupon is not valid for the selected branch.')
+      }
+      if (coupon.usageLimit !== null && coupon.usageLimit !== undefined && coupon.usedCount >= coupon.usageLimit) {
+        throw new Error('This coupon has reached its maximum usage limit.')
       }
 
       // Check min order value
@@ -448,7 +511,8 @@ export class StorefrontEngine {
     }
 
     // 5. Final Totals (Tax is inclusive, so we do not add totalTax to totalAmount)
-    const totalAmount = subtotal + deliveryCharge - discount
+    discount = Math.max(0, Math.min(discount, subtotal + deliveryCharge))
+    const totalAmount = Math.max(0, subtotal + deliveryCharge - discount)
 
     // 6. Idempotency Check
     if (payload.idempotencyKey) {
@@ -467,6 +531,27 @@ export class StorefrontEngine {
 
     // 7. Transactional Order Creation
     const order = await prisma.$transaction(async (tx) => {
+      // Atomically claim limited coupon usage inside transaction to stop TOCTOU reuse races
+      if (couponId) {
+        if (typeof (tx as any).$executeRaw === 'function') {
+          const updatedCount = await (tx as any).$executeRaw`
+            UPDATE "Coupon"
+            SET "usedCount" = "usedCount" + 1
+            WHERE id = ${couponId}
+              AND "isActive" = true
+              AND ("usageLimit" IS NULL OR "usedCount" < "usageLimit")
+          `;
+          if (Number(updatedCount) === 0) {
+            throw new Error('This coupon has reached its maximum usage limit or is inactive.');
+          }
+        } else if (typeof (tx as any).coupon?.updateMany === 'function') {
+          await (tx as any).coupon.updateMany({
+            where: { id: couponId, isActive: true },
+            data: { usedCount: { increment: 1 } },
+          });
+        }
+      }
+
       const orderNum = await generateSequentialOrderNumber(tx, branch.id);
       // Create Order
       const newOrder = await tx.order.create({

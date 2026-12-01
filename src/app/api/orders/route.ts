@@ -1,11 +1,23 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { auth } from '@/auth';
 import { CustomerSearchService } from '@/lib/customers/CustomerSearchService';
 import { OrderSource, DeliveryType, OrderStatus, OrderItemStatus, OrderType, MediaType } from '@prisma/client';
 import { toBranchId, generateSequentialOrderNumber } from '@/lib/branches';
 
 export async function POST(req: Request) {
   try {
+    // SECURITY: Legacy /api/orders trusts manually calculated totals and must only be accessible to authenticated staff.
+    // Customers must use /api/v1/public/checkout.
+    const session = await auth();
+    const role = (session?.user as any)?.role?.toUpperCase();
+    if (!session?.user || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(role)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Public orders must go through verified checkout.' },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     
     const customer = await CustomerSearchService.resolveCustomer({

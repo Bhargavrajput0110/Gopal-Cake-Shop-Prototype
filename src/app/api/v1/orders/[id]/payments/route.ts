@@ -7,6 +7,9 @@ import { OrderTransitionService } from '@/services/OrderTransitionService'
 import { toBranchId } from '@/lib/branches'
 
 export const POST = withApiHandler(async (ctx) => {
+  if (!ctx.appRole || !['ADMIN', 'MANAGER', 'SALESPERSON', 'DELIVERY'].includes(ctx.appRole)) {
+    return NextResponse.json({ success: false, error: 'Forbidden: role not authorized to collect payments' }, { status: 403 })
+  }
   const { id } = ctx.params
 
   // Parse body safely — always cast amount to Number so '2' === 2

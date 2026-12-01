@@ -288,7 +288,6 @@ export function GoogleAddressPicker(props: GoogleAddressPickerProps) {
   const [isMapOpen, setIsMapOpen] = useState(true);
   const [isDetecting, setIsDetecting] = useState(false);
   const [searchInputValue, setSearchInputValue] = useState("");
-  const API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "AIzaSyA1j9ak9yeJsRfWA9vq5rQcDZvPayNCd2s";
 
   // Calculate Distances via OSRM Driving Routes
   useEffect(() => {

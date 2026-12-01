@@ -89,15 +89,20 @@ const PROTECTED_PREFIXES = [
   '/api/v1/admin',
   '/api/v1/orders',
   '/api/v1/customers',
+  '/api/v1/debug',
+  '/api/v1/test',
+  '/api/v1/jobs',
   '/api/admin',
   '/api/branches',
   '/api/categories',
   '/api/coupons',
+  '/api/deliveries',
   '/api/messages',
   '/api/notifications',
   '/api/products',
   '/api/reviews',
   '/api/settings',
+  '/api/test',
 ];
 
 function isPublicPath(pathname: string): boolean {
@@ -121,6 +126,12 @@ const rateLimit = new Map<string, { count: number; expires: number }>();
 
 function checkRateLimit(ip: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
+  // Prevent unbounded growth on long-running processes
+  if (rateLimit.size > 5000) {
+    for (const [key, val] of rateLimit.entries()) {
+      if (val.expires < now) rateLimit.delete(key);
+    }
+  }
   const record = rateLimit.get(ip);
   if (!record || record.expires < now) {
     rateLimit.set(ip, { count: 1, expires: now + windowMs });
@@ -182,13 +193,26 @@ export default auth(function proxy(req: NextRequest) {
   // ── 1. Route Protection ────────────────────────────────────────────────────
   const baseOrigin = req.nextUrl.origin;
 
-  if (isPublicPath(pathname)) {
+  const isPublicApiException =
+    (req.method === 'GET' && (
+      pathname === '/api/products' ||
+      pathname === '/api/reviews' ||
+      pathname === '/api/notifications/vapid-public-key'
+    )) ||
+    (req.method === 'POST' && (
+      pathname === '/api/reviews' ||
+      pathname === '/api/notifications/subscribe'
+    )) ||
+    pathname === '/api/v1/customers/me' ||
+    pathname.startsWith('/api/v1/customers/me/');
+
+  if (isPublicPath(pathname) || isPublicApiException) {
     // Anti-loop: authenticated users landing on /login → redirect to role home
     if ((pathname === '/login' || pathname.startsWith('/login?')) && session?.user) {
       const role = (session.user as any)?.role;
       return NextResponse.redirect(new URL(roleHomePath(role), baseOrigin));
     }
-    // Public path — fall through to security headers & rate limiting
+    // Public path or route-handler-authenticated customer endpoint — fall through to security headers & rate limiting
   } else if (isProtectedPath(pathname)) {
     if (!session?.user) {
       if (pathname.startsWith('/api/')) {
@@ -225,9 +249,24 @@ export default auth(function proxy(req: NextRequest) {
       customPerms['inv_financials'] === true ||
       customPerms['inv_ca_monthly_report'] === true ||
       customPerms['inv_edit_delete'] === true;
-    if (pathname.startsWith('/admin/inventory')) {
+    if (pathname.startsWith('/admin/inventory') || pathname.startsWith('/api/v1/admin/inventory')) {
       if (!hasInventoryAccess) {
-        return NextResponse.redirect(new URL(roleHomePath(role), baseOrigin));
+        return pathname.startsWith('/api/')
+          ? NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+          : NextResponse.redirect(new URL(roleHomePath(role), baseOrigin));
+      }
+    } else if (pathname.startsWith('/api/admin') || pathname.startsWith('/api/v1/admin')) {
+      const hasManagerAdminApi = role === 'MANAGER' && (
+        pathname.startsWith('/api/admin/employees') ||
+        pathname.startsWith('/api/v1/admin/drivers') ||
+        pathname.startsWith('/api/v1/admin/reconciliation/health') ||
+        pathname.startsWith('/api/v1/admin/accounts') ||
+        pathname.startsWith('/api/v1/admin/reviews') ||
+        pathname.startsWith('/api/v1/admin/analytics') ||
+        pathname.startsWith('/api/v1/admin/export-report')
+      );
+      if (role !== 'ADMIN' && !hasManagerAdminApi) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else if (pathname.startsWith('/admin') && role !== 'ADMIN' && !customPerms['settings_users']) {
       return NextResponse.redirect(new URL(roleHomePath(role), baseOrigin));
@@ -271,7 +310,8 @@ export default auth(function proxy(req: NextRequest) {
   // Protect internal admin/staff dashboards against clickjacking while allowing
   // public storefront pages to load inside Google Search App, Instagram, WhatsApp, etc.
   const isProtected = isProtectedPath(pathname);
-  if (isProtected) {
+  const isPaymentFlowPage = pathname.startsWith('/checkout') || pathname.startsWith('/quote') || pathname.startsWith('/order');
+  if (isProtected || isPaymentFlowPage) {
     response.headers.set('X-Frame-Options', 'SAMEORIGIN');
   }
 
@@ -282,19 +322,25 @@ export default auth(function proxy(req: NextRequest) {
       style-src 'self' 'unsafe-inline';
       img-src 'self' blob: data: https://res.cloudinary.com https://images.unsplash.com https:;
       font-src 'self' https://fonts.gstatic.com;
-      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://images.unsplash.com https://api.cloudinary.com;
+      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://images.unsplash.com https://api.cloudinary.com;
       media-src 'self' https://res.cloudinary.com;
+      frame-src 'self';
+      object-src 'none';
+      base-uri 'self';
       frame-ancestors 'self';
     `.replace(/\s{2,}/g, ' ').trim()
     : `
       default-src 'self';
-      script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://*.google.com https://*.googleapis.com https://*.google-analytics.com;
+      script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://checkout.razorpay.com https://www.googletagmanager.com https://*.google.com https://*.googleapis.com https://*.google-analytics.com;
       style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
       img-src 'self' blob: data: https://res.cloudinary.com https://images.unsplash.com https:;
       font-src 'self' https://fonts.gstatic.com data:;
-      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://images.unsplash.com https://api.cloudinary.com https://*.google.com https://*.googleapis.com https://*.google-analytics.com;
+      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://lumberjack-cx.razorpay.com https://router.project-osrm.org https://nominatim.openstreetmap.org https://images.unsplash.com https://api.cloudinary.com https://www.googletagmanager.com https://analytics.google.com https://*.google.com https://*.googleapis.com https://*.google-analytics.com;
       media-src 'self' https://res.cloudinary.com;
-      frame-ancestors *;
+      frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com;
+      object-src 'none';
+      base-uri 'self';
+      frame-ancestors ${isPaymentFlowPage ? "'self'" : "*"};
     `.replace(/\s{2,}/g, ' ').trim();
   response.headers.set('Content-Security-Policy', csp);
 
@@ -302,18 +348,33 @@ export default auth(function proxy(req: NextRequest) {
   if (process.env.IS_PLAYWRIGHT !== 'true' && process.env.NODE_ENV !== 'development') {
     if (pathname.startsWith('/api/')) {
       if (pathname.startsWith('/api/auth') || pathname.startsWith('/login')) {
-        // Auth endpoints — strict but fair (30 req/min)
-        if (!checkRateLimit(`auth:${ip}`, 30, 60_000)) {
+        // Auth endpoints — tighten per-IP limit (15 req/min) to slow brute force
+        if (!checkRateLimit(`auth:${ip}`, 15, 60_000)) {
+          return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
+        }
+      } else if (pathname.startsWith('/api/v1/public/orders/by-phone')) {
+        // Customer phone lookup — strict per-IP limit (15 req/min) to prevent phone enumeration
+        if (!checkRateLimit(`phone:${ip}`, 15, 60_000)) {
+          return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
+        }
+      } else if (
+        pathname.startsWith('/api/v1/public/checkout') ||
+        pathname.startsWith('/api/v1/payments/create-')
+      ) {
+        // Public checkout & payment link creation — anti-abuse per-IP limit (25 req/min)
+        if (!checkRateLimit(`pay:${ip}`, 25, 60_000)) {
           return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
         }
       } else if (pathname.startsWith('/api/v1/public/')) {
-        // Public APIs — moderate (30 req/min)
-        if (!checkRateLimit(`public:${ip}`, 30, 60_000)) {
+        // Public catalog & tracking APIs — 60 req/min per IP
+        if (!checkRateLimit(`public:${ip}`, 60, 60_000)) {
           return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
         }
-      } else {
-        // Internal authenticated APIs — generous (100 req/min)
-        if (!checkRateLimit(`internal:${ip}`, 100, 60_000)) {
+      } else if (!pathname.startsWith('/api/v1/webhooks/')) {
+        // Internal authenticated APIs — key by user ID so staff sharing branch Wi-Fi don't collide at 100/min
+        const userKey = session?.user?.id ? `u:${session.user.id}` : `ip:${ip}`;
+        const internalLimit = session?.user?.id ? 300 : 120;
+        if (!checkRateLimit(`internal:${userKey}`, internalLimit, 60_000)) {
           return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
         }
       }

@@ -47,6 +47,23 @@ export class WebhookProcessor {
         
         const payment = await this.repo.getPaymentByGatewayOrderId(gatewayOrderId);
         if (payment && payment.status !== PaymentStatus.SUCCESS) {
+          const expectedPaise = Math.round(Number(payment.amount) * 100);
+          const actualPaise = Number(paymentEntity.amount || 0);
+          if (actualPaise > 0 && actualPaise < expectedPaise - 100) {
+            await prisma.auditLog.create({
+              data: {
+                action: 'PAYMENT_AMOUNT_MISMATCH',
+                reason: `Webhook captured paise (${actualPaise}) is below expected (${expectedPaise}) for ${paymentEntity.id}`,
+                actorId: null,
+                tableName: 'Payment',
+                recordId: payment.id,
+                newValue: { actualPaise, gatewayPaymentId: paymentEntity.id },
+                oldValue: { expectedPaise }
+              }
+            });
+            throw new Error(`Captured amount mismatch: expected ${expectedPaise} paise, got ${actualPaise} paise`);
+          }
+
           // Update payment status
           await this.repo.updatePayment(payment.id, {
             status: PaymentStatus.SUCCESS,
@@ -80,23 +97,37 @@ export class WebhookProcessor {
         // callback redirect failed (customer closed browser after paying)
         const plEntity = payload.payload?.payment_link?.entity;
         const paymentId = payload.payload?.payment?.entity?.id;
-        const amount = plEntity?.amount_paid / 100; // paise → rupees
+        const amount = Number(plEntity?.amount_paid || 0) / 100; // paise -> rupees
         const orderId = plEntity?.notes?.orderId;
 
         if (orderId && paymentId && amount > 0) {
-          // Mark payment record SUCCESS (idempotent)
-          await prisma.payment.updateMany({
-            where: { orderId, status: 'PENDING', provider: 'RAZORPAY' },
-            data: { gatewayPaymentId: paymentId, status: 'SUCCESS', verifiedAt: new Date() },
-          });
+          const order = await prisma.order.findUnique({ where: { id: orderId } });
+          if (order) {
+            const orderTotal = Number(order.totalAmount);
+            const minAdvance = Math.ceil(orderTotal * 0.50);
+            if (order.source === 'WEBSITE' && amount < minAdvance - 1) {
+              throw new Error(`Payment Link paid amount ₹${amount} is below required 50% advance ₹${minAdvance}`);
+            }
 
-          // Create LedgerEntry if not already created by callback
-          const existingLedger = await prisma.ledgerEntry.findUnique({
-            where: { referenceId: paymentId },
-          });
-          if (!existingLedger) {
-            const order = await prisma.order.findUnique({ where: { id: orderId } });
-            if (order) {
+            // Mark matching payment record SUCCESS (idempotent)
+            await prisma.payment.updateMany({
+              where: { orderId, status: 'PENDING', provider: 'RAZORPAY' },
+              data: { gatewayPaymentId: paymentId, status: 'SUCCESS', verifiedAt: new Date() },
+            });
+
+            if (order.status === 'DRAFT' || order.status === 'QUOTE_SENT' || order.status === 'QUOTE_DRAFT') {
+              const targetStatus = order.status === 'DRAFT' ? 'NEW' : 'WAITING_FOR_CHEF';
+              await prisma.order.update({
+                where: { id: orderId },
+                data: { status: targetStatus as any, type: 'ORDER' },
+              });
+            }
+
+            // Create LedgerEntry if not already created by callback
+            const existingLedger = await prisma.ledgerEntry.findUnique({
+              where: { referenceId: paymentId },
+            });
+            if (!existingLedger) {
               await LedgerAdapter.recordPayment(orderId, amount, 'RAZORPAY', paymentId);
               await TimelineAdapter.logPaymentSuccess(orderId, order.status, `Payment Link paid (Webhook)`);
             }

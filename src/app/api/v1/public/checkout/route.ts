@@ -5,12 +5,16 @@ import { StorefrontEngine, CheckoutContext, CheckoutPayload } from '@/lib/orders
 import { CustomerSearchService } from '@/lib/customers/CustomerSearchService'
 import { OrderSource, PaymentMethod, PaymentType, DeliveryType } from '@prisma/client'
 
+const VALID_WEBSITE_WEIGHTS = new Set([
+  0, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10
+])
+
 const CheckoutSchema = z.object({
   idempotencyKey: z.string().min(1, 'Idempotency key is required'),
   customer: z.object({
-    name: z.string().min(1, 'Name is required'),
-    phone: z.string().min(10, 'Valid phone number is required'),
-    email: z.string().email().optional().or(z.literal('')),
+    name: z.string().trim().min(1, 'Name is required'),
+    phone: z.string().trim().min(10, 'Valid phone number is required'),
+    email: z.string().trim().email().optional().or(z.literal('')),
   }),
   address: z.object({
     house: z.string(),
@@ -22,8 +26,10 @@ const CheckoutSchema = z.object({
   }),
   items: z.array(z.object({
     productId: z.string(),
-    quantity: z.number().int().min(1),
-    weight: z.number().default(1),
+    quantity: z.number().int().min(1).max(100),
+    weight: z.number().default(1).refine((w) => VALID_WEBSITE_WEIGHTS.has(w), {
+      message: 'Weight must be a valid bakery tier (0.25 kg to 10 kg)'
+    }),
     flavor: z.string().optional(),
     messageOnCake: z.string().optional(),
     notes: z.string().optional(),
@@ -41,9 +47,9 @@ const CheckoutSchema = z.object({
   branchId: z.string(),
   deliveryDate: z.string(),
   isFarDistance: z.boolean().optional(),
-  deliveryDistanceKm: z.number().optional(),
-  deliveryLatitude: z.number().optional(),
-  deliveryLongitude: z.number().optional(),
+  deliveryDistanceKm: z.number().min(0).max(100).optional(),
+  deliveryLatitude: z.number().min(-90).max(90).optional(),
+  deliveryLongitude: z.number().min(-180).max(180).optional(),
   type: z.enum(['ORDER', 'QUOTE']).optional().default('ORDER'),
 })
 

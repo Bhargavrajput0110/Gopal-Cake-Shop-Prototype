@@ -1,10 +1,19 @@
 import { NextResponse } from 'next/server';
-import { NotificationService } from '@/services/notifications/NotificationService';
+import { auth } from '@/auth';
 import { NotificationDataAggregator } from '@/services/notifications/NotificationDataAggregator';
 import { createWhatsAppProvider } from '@/services/notifications/providers/WhatsAppProvider';
 import { prisma } from '@/lib/prisma';
 
 export async function GET(req: Request) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Not Found' }, { status: 404 });
+  }
+  const session = await auth();
+  const role = (session?.user as any)?.role?.toUpperCase();
+  if (!session?.user || role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { searchParams } = new URL(req.url);
   let orderId = searchParams.get('orderId');
   const orderNumber = searchParams.get('orderNumber'); // e.g. ORD-1788792984138-027C
@@ -21,14 +30,12 @@ export async function GET(req: Request) {
 
   const results: Record<string, any> = {};
 
-  // Step 1: Check credentials
+  // Step 1: Check credentials presence without exposing token characters
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   results.credentials = {
     hasToken: !!token,
-    tokenPreview: token ? `${token.slice(0, 10)}...${token.slice(-5)}` : null,
     hasPhoneNumberId: !!phoneNumberId,
-    phoneNumberId: phoneNumberId || null,
   };
 
   const provider = createWhatsAppProvider();

@@ -5,7 +5,10 @@ import { Pool } from 'pg'
 import { withBranchIsolation } from './prisma-extension'
 import { logger } from './logger'
 
-const globalForPrisma = global as unknown as { prisma: PrismaClient }
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient
+  pgPool?: Pool
+}
 
 function createPrismaClient() {
   const connectionString = process.env.DATABASE_URL || ''
@@ -13,11 +16,21 @@ function createPrismaClient() {
 
   try {
     const isCloud = connectionString.includes('supabase.com') || connectionString.includes('render.com') || process.env.NODE_ENV === 'production'
-    
-    const pool = new Pool({ 
+    const isProd = process.env.NODE_ENV === 'production'
+    const maxConnections = Number(process.env.PG_POOL_MAX) || (isProd ? 3 : 10)
+
+    const pool = globalForPrisma.pgPool || new Pool({
       connectionString,
+      max: maxConnections,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 5_000,
+      allowExitOnIdle: isProd,
       ssl: isCloud ? { rejectUnauthorized: false } : undefined
     })
+
+    if (process.env.NODE_ENV !== 'test') {
+      globalForPrisma.pgPool = pool
+    }
     
     const schemaMatch = connectionString.match(/schema=([^&]+)/)
     const schema = schemaMatch ? schemaMatch[1] : 'public'
@@ -70,7 +83,7 @@ export const prisma = process.env.NODE_ENV === 'test'
   ? createPrismaClient() 
   : (globalForPrisma.prisma || createPrismaClient())
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
+if (process.env.NODE_ENV !== 'test') globalForPrisma.prisma = prisma
 
 export function getIsolatedPrisma(branchId: string | null, role: string | null) {
   if (!role) return prisma
