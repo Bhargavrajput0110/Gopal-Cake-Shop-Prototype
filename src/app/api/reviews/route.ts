@@ -1,58 +1,92 @@
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 import { supabaseAdmin } from '@/lib/supabase';
 import { auth } from '@/auth';
 
 export async function POST(req: Request) {
   try {
-    let authenticatedUserId: string | null = null;
+    let authenticatedUser: { id: string; email?: string | null; phone?: string | null; role?: string | null } | null = null;
     const session = await auth().catch(() => null);
     if (session?.user?.id) {
-      authenticatedUserId = session.user.id;
+      authenticatedUser = {
+        id: session.user.id,
+        email: session.user.email || null,
+        phone: (session.user as any).phone || null,
+        role: (session.user as any).role || null,
+      };
     } else {
       const authHeader = req.headers.get('authorization');
       const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
       if (token) {
         const { data: authData } = await supabaseAdmin.auth.getUser(token);
         if (authData?.user?.id) {
-          authenticatedUserId = authData.user.id;
+          authenticatedUser = {
+            id: authData.user.id,
+            email: authData.user.email || null,
+            phone: authData.user.phone || authData.user.user_metadata?.phone || null,
+            role: null,
+          };
         }
       }
     }
 
-    if (!authenticatedUserId) {
+    if (!authenticatedUser) {
       return NextResponse.json({ error: 'Please sign in to submit a review' }, { status: 401 });
     }
 
-    const { orderId, productId, rating, comment } = await req.json();
+    const { orderId, rating, comment } = await req.json();
 
-    if (!productId || rating === undefined) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    if (!orderId || rating === undefined) {
+      return NextResponse.json({ error: 'Missing required fields (orderId and rating)' }, { status: 400 });
     }
 
-    const ratingNum = Number(rating);
+    const ratingNum = Math.round(Number(rating));
     if (!Number.isFinite(ratingNum) || ratingNum < 1 || ratingNum > 5) {
       return NextResponse.json({ error: 'Rating must be a number between 1 and 5' }, { status: 400 });
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('Review')
-      .insert({
-        orderId,
-        productId,
-        customerId: authenticatedUserId,
-        rating: ratingNum,
-        comment: typeof comment === 'string' ? comment.slice(0, 1000) : comment,
-        approved: false
-      })
-      .select()
-      .single();
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { customer: true },
+    });
 
-    if (error) throw error;
+    if (!order) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
+
+    const roleUpper = authenticatedUser.role?.toUpperCase();
+    const isStaff = Boolean(roleUpper && ['ADMIN', 'MANAGER', 'SALESPERSON'].includes(roleUpper));
+    if (!isStaff) {
+      const callerPhone = (authenticatedUser.phone || '').replace(/\D/g, '').slice(-10);
+      const orderPhone = (order.customer?.phone || '').replace(/\D/g, '').slice(-10);
+      const emailMatches = Boolean(authenticatedUser.email && order.customer?.email && authenticatedUser.email === order.customer.email);
+      const phoneMatches = Boolean(callerPhone && orderPhone && callerPhone === orderPhone);
+      if (!emailMatches && !phoneMatches && order.customerId !== authenticatedUser.id) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
+    const cleanFeedback = typeof comment === 'string' ? comment.trim().slice(0, 1000) : null;
+    const data = await prisma.review.upsert({
+      where: { orderId },
+      create: {
+        orderId,
+        customerId: order.customerId,
+        rating: ratingNum,
+        feedback: cleanFeedback,
+        status: 'PENDING',
+      },
+      update: {
+        rating: ratingNum,
+        feedback: cleanFeedback,
+        status: 'PENDING',
+      },
+    });
 
     return NextResponse.json(data, { status: 201 });
   } catch (error: any) {
     console.error('Reviews POST error:', error);
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ error: error.message || 'Failed to save review' }, { status: 400 });
   }
 }
 
@@ -70,31 +104,45 @@ export async function GET(req: Request) {
       }
     }
 
-    let query = supabaseAdmin
-      .from('Review')
-      .select('*, users(name), products(name)');
-
-    if (!moderation) {
-      query = query.eq('approved', true);
-    }
-
+    const where: any = moderation ? {} : { status: 'APPROVED' };
     if (productId) {
-      query = query.eq('productId', productId);
+      where.order = { items: { some: { productId } } };
     }
 
-    const { data, error } = await query;
+    const data = await prisma.review.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        customer: { select: { name: true } },
+        order: {
+          select: {
+            items: { select: { productName: true }, take: 2 },
+          },
+        },
+      },
+    });
 
-    if (error) throw error;
-
-    const reviews = (data || []).map((r: any) => ({
-      ...r,
-      reviewerName: r.users?.name || 'Anonymous',
-      productName: r.products?.name || 'Unknown Product'
-    }));
+    const reviews = data.map((r) => {
+      const items = r.order?.items || [];
+      const productName = items.length > 0
+        ? items[0].productName + (items.length > 1 ? ' + more' : '')
+        : 'Unknown Product';
+      return {
+        id: r.id,
+        orderId: r.orderId,
+        rating: r.rating,
+        comment: r.feedback || undefined,
+        status: r.status,
+        reviewerName: r.customer?.name || 'Anonymous',
+        productName,
+        createdAt: r.createdAt,
+      };
+    });
 
     return NextResponse.json(reviews, { status: 200 });
   } catch (error: any) {
     console.error('Reviews GET error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to load reviews' }, { status: 500 });
   }
 }

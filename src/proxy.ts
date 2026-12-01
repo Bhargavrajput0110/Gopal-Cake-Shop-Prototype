@@ -324,7 +324,7 @@ export default auth(function proxy(req: NextRequest) {
       font-src 'self' https://fonts.gstatic.com;
       connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://images.unsplash.com https://api.cloudinary.com;
       media-src 'self' https://res.cloudinary.com;
-      frame-src 'self';
+      frame-src 'self' https://vercel.live;
       object-src 'none';
       base-uri 'self';
       frame-ancestors 'self';
@@ -337,7 +337,7 @@ export default auth(function proxy(req: NextRequest) {
       font-src 'self' https://fonts.gstatic.com data:;
       connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://lumberjack-cx.razorpay.com https://router.project-osrm.org https://nominatim.openstreetmap.org https://images.unsplash.com https://api.cloudinary.com https://www.googletagmanager.com https://analytics.google.com https://*.google.com https://*.googleapis.com https://*.google-analytics.com;
       media-src 'self' https://res.cloudinary.com;
-      frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com;
+      frame-src 'self' https://vercel.live https://api.razorpay.com https://checkout.razorpay.com;
       object-src 'none';
       base-uri 'self';
       frame-ancestors ${isPaymentFlowPage ? "'self'" : "*"};
