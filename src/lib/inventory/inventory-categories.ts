@@ -5,11 +5,67 @@
  * and organizes them into 4 intuitive operational sections for store/kitchen staff.
  */
 
+export type InventoryStoreSection =
+  | 'INGREDIENTS'
+  | 'READY_COUNTER'
+  | 'PARTY_SHOP'
+  | 'PACKAGING';
+
+export interface StoreSectionMeta {
+  id: InventoryStoreSection;
+  tabLabel: string;
+  title: string;
+  description: string;
+  emoji: string;
+  defaultCategory: string;
+  activeTabClass: string;
+}
+
+export const INVENTORY_STORE_SECTIONS: StoreSectionMeta[] = [
+  {
+    id: 'INGREDIENTS',
+    tabLabel: 'Raw Ingredients',
+    title: 'Kitchen & Cake Raw Ingredients',
+    description: 'Flours, dairy, butter, crushes, flavours, chocolates, fondant, colours & mixes used for baking.',
+    emoji: '🌾',
+    defaultCategory: 'Basic Baking Ingredients',
+    activeTabClass: 'bg-amber-700 text-white shadow-sm',
+  },
+  {
+    id: 'READY_COUNTER',
+    tabLabel: 'Ready & Counter',
+    title: 'Ready Counter Stock & Snacks',
+    description: 'Ready cakes, brownies, cookies, biscuits, puffs/toast/loaves & branded chocolates for direct sale.',
+    emoji: '🛍️',
+    defaultCategory: 'Ready-made Cakes & Bakery Items',
+    activeTabClass: 'bg-emerald-700 text-white shadow-sm',
+  },
+  {
+    id: 'PARTY_SHOP',
+    tabLabel: 'Party & Toppers',
+    title: 'Party Shop, Candles & Cake Toppers',
+    description: 'Number candles, balloons, poppers, crowns, sashes, toppers, ribbons, cake dolls & pillars.',
+    emoji: '🎉',
+    defaultCategory: 'Party Decoration Items',
+    activeTabClass: 'bg-purple-700 text-white shadow-sm',
+  },
+  {
+    id: 'PACKAGING',
+    tabLabel: 'Boxes & Tools',
+    title: 'Boxes, Packaging & Kitchen Tools',
+    description: 'Cake boards, cake boxes, bags, foil, nozzles, piping bags, trays & shop hygiene supplies.',
+    emoji: '📦',
+    defaultCategory: 'Cake Boards & Cake Boxes',
+    activeTabClass: 'bg-zinc-800 text-white shadow-sm',
+  },
+];
+
 export interface InventoryCategoryMeta {
   name: string;
   emoji: string;
   description: string;
   superGroupId: 'BAKING_PANTRY' | 'DECOR_TOPPERS' | 'COUNTER_PARTY' | 'PACKAGING_TOOLS';
+  storeSection: InventoryStoreSection;
 }
 
 export interface InventorySuperGroupMeta {
@@ -73,44 +129,44 @@ export const INVENTORY_SUPER_GROUPS: InventorySuperGroupMeta[] = [
 
 export const INVENTORY_CATEGORY_META: InventoryCategoryMeta[] = [
   // ── 1. Baking Pantry & Kitchen Ingredients ──
-  { name: 'Basic Baking Ingredients', emoji: '🌾', description: 'Maida, sugar, oil, ghee, baking powder, yeast & dry staples', superGroupId: 'BAKING_PANTRY' },
-  { name: 'Dairy & Cake Ingredients', emoji: '🥛', description: 'Fresh milk, whipping cream, condensed milk & cream cheese', superGroupId: 'BAKING_PANTRY' },
-  { name: 'Dairy, Butter & Cake Mixes', emoji: '🧈', description: 'Butter, cocoa powder, premixes & essence', superGroupId: 'BAKING_PANTRY' },
-  { name: 'Baking Ingredients & Additives', emoji: '🧪', description: 'Gelatin, CMC, emulsifier, bread crumbs & compound', superGroupId: 'BAKING_PANTRY' },
-  { name: 'Fruit Crushes & Spreads', emoji: '🍓', description: 'Fruit crushes, Biscoff spread & Nutella', superGroupId: 'BAKING_PANTRY' },
-  { name: 'Cake Filling & Flavours', emoji: '🍯', description: 'Pineapple slices, jams, fillings, vanilla & ganache', superGroupId: 'BAKING_PANTRY' },
-  { name: 'Cake Gels & Flavour Gels', emoji: '✨', description: 'Neutral, white, chocolate & fruit flavgels', superGroupId: 'BAKING_PANTRY' },
-  { name: 'Savoury Seasonings', emoji: '🌿', description: 'Oregano & chilli flakes for savoury items', superGroupId: 'BAKING_PANTRY' },
+  { name: 'Basic Baking Ingredients', emoji: '🌾', description: 'Maida, sugar, oil, ghee, baking powder, yeast & dry staples', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
+  { name: 'Dairy & Cake Ingredients', emoji: '🥛', description: 'Fresh milk, whipping cream, condensed milk & cream cheese', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
+  { name: 'Dairy, Butter & Cake Mixes', emoji: '🧈', description: 'Butter, cocoa powder, premixes & essence', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
+  { name: 'Baking Ingredients & Additives', emoji: '🧪', description: 'Gelatin, CMC, emulsifier, bread crumbs & compound', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
+  { name: 'Fruit Crushes & Spreads', emoji: '🍓', description: 'Fruit crushes, Biscoff spread & Nutella', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
+  { name: 'Cake Filling & Flavours', emoji: '🍯', description: 'Pineapple slices, jams, fillings, vanilla & ganache', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
+  { name: 'Cake Gels & Flavour Gels', emoji: '✨', description: 'Neutral, white, chocolate & fruit flavgels', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
+  { name: 'Savoury Seasonings', emoji: '🌿', description: 'Oregano & chilli flakes for savoury items', superGroupId: 'BAKING_PANTRY', storeSection: 'INGREDIENTS' },
 
   // ── 2. Chocolate, Fondant, Colours & Cake Decor ──
-  { name: 'Chocolate & Biscuit Toppings', emoji: '🍫', description: 'Milk/dark/white chocolate, chips, dice & wafers', superGroupId: 'DECOR_TOPPERS' },
-  { name: 'Cake Toppings & Decorations', emoji: '🌰', description: 'Sauces, dry fruits, tutti frutti & silver leaf', superGroupId: 'DECOR_TOPPERS' },
-  { name: 'Fondant & Food Colours', emoji: '🎨', description: 'Fondants, phus-phus shimmer powders, liquid colours & glitter', superGroupId: 'DECOR_TOPPERS' },
-  { name: 'Cake Decoration Materials', emoji: '🌟', description: 'Edible glue, wafer paper, gold dust, curls & decor sheets', superGroupId: 'DECOR_TOPPERS' },
-  { name: 'Cake Message Toppers', emoji: '🎂', description: 'Birthday, anniversary, engagement & wedding acrylic toppers', superGroupId: 'DECOR_TOPPERS' },
-  { name: 'Cake Support Items', emoji: '🏛️', description: 'Pillars, pipes, GI wire, spacers & thermocol dummies', superGroupId: 'DECOR_TOPPERS' },
-  { name: 'Ribbons & Decorative Lace', emoji: '🎀', description: 'Colour ribbons, golden lace & silver lace', superGroupId: 'DECOR_TOPPERS' },
-  { name: 'Cake Toys & Dolls', emoji: '🧸', description: 'Character toppers, cars, dolls & fairy figures', superGroupId: 'DECOR_TOPPERS' },
+  { name: 'Chocolate & Biscuit Toppings', emoji: '🍫', description: 'Milk/dark/white chocolate, chips, dice & wafers', superGroupId: 'DECOR_TOPPERS', storeSection: 'INGREDIENTS' },
+  { name: 'Cake Toppings & Decorations', emoji: '🌰', description: 'Sauces, dry fruits, tutti frutti & silver leaf', superGroupId: 'DECOR_TOPPERS', storeSection: 'INGREDIENTS' },
+  { name: 'Fondant & Food Colours', emoji: '🎨', description: 'Fondants, phus-phus shimmer powders, liquid colours & glitter', superGroupId: 'DECOR_TOPPERS', storeSection: 'INGREDIENTS' },
+  { name: 'Cake Decoration Materials', emoji: '🌟', description: 'Edible glue, wafer paper, gold dust, curls & decor sheets', superGroupId: 'DECOR_TOPPERS', storeSection: 'INGREDIENTS' },
+  { name: 'Cake Message Toppers', emoji: '🎂', description: 'Birthday, anniversary, engagement & wedding acrylic toppers', superGroupId: 'DECOR_TOPPERS', storeSection: 'PARTY_SHOP' },
+  { name: 'Cake Support Items', emoji: '🏛️', description: 'Pillars, pipes, GI wire, spacers & thermocol dummies', superGroupId: 'DECOR_TOPPERS', storeSection: 'PARTY_SHOP' },
+  { name: 'Ribbons & Decorative Lace', emoji: '🎀', description: 'Colour ribbons, golden lace & silver lace', superGroupId: 'DECOR_TOPPERS', storeSection: 'PARTY_SHOP' },
+  { name: 'Cake Toys & Dolls', emoji: '🧸', description: 'Character toppers, cars, dolls & fairy figures', superGroupId: 'DECOR_TOPPERS', storeSection: 'PARTY_SHOP' },
 
   // ── 3. Counter Bakes, Chocolates & Party Shop ──
-  { name: 'Ready-made Cakes & Bakery Items', emoji: '🧁', description: 'Brownies, macarons, tea cakes, mawa cakes, cupcakes & pastries', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Cookies & Biscuits (Ready to Sell)', emoji: '🍪', description: 'Nankhatai, butter/jeera cookies & flavoured cookies', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Savoury Bakery Items', emoji: '🥖', description: 'Garlic bread, French loaf, khari, toast & kulcha', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Pizza Bases', emoji: '🍕', description: '6", 8", 10" & 12" pizza bases', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Branded Chocolates & Biscuits', emoji: '🍬', description: 'Ferrero Rocher, Dairy Milk/Silk, KitKat, Oreo & snacks', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Party Decoration Items', emoji: '🎉', description: 'Party poppers, sprays, balloons, butterflies, knives & sparklers', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Number Candles', emoji: '🕯️', description: 'Colourful (₹20) & Golden (₹40) 0–9 number candles', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Birthday Caps & Crowns', emoji: '👑', description: 'Birthday caps & ₹50–₹300 crowns', superGroupId: 'COUNTER_PARTY' },
-  { name: 'Party Sashes', emoji: '🎗️', description: 'Birthday, anniversary, bride-to-be & retirement sashes', superGroupId: 'COUNTER_PARTY' },
+  { name: 'Ready-made Cakes & Bakery Items', emoji: '🧁', description: 'Brownies, macarons, tea cakes, mawa cakes, cupcakes & pastries', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
+  { name: 'Cookies & Biscuits (Ready to Sell)', emoji: '🍪', description: 'Nankhatai, butter/jeera cookies & flavoured cookies', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
+  { name: 'Savoury Bakery Items', emoji: '🥖', description: 'Garlic bread, French loaf, khari, toast & kulcha', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
+  { name: 'Pizza Bases', emoji: '🍕', description: '6", 8", 10" & 12" pizza bases', superGroupId: 'COUNTER_PARTY', storeSection: 'INGREDIENTS' },
+  { name: 'Branded Chocolates & Biscuits', emoji: '🍬', description: 'Ferrero Rocher, Dairy Milk/Silk, KitKat, Oreo & snacks', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
+  { name: 'Party Decoration Items', emoji: '🎉', description: 'Party poppers, sprays, balloons, butterflies, knives & sparklers', superGroupId: 'COUNTER_PARTY', storeSection: 'PARTY_SHOP' },
+  { name: 'Number Candles', emoji: '🕯️', description: 'Colourful (₹20) & Golden (₹40) 0–9 number candles', superGroupId: 'COUNTER_PARTY', storeSection: 'PARTY_SHOP' },
+  { name: 'Birthday Caps & Crowns', emoji: '👑', description: 'Birthday caps & ₹50–₹300 crowns', superGroupId: 'COUNTER_PARTY', storeSection: 'PARTY_SHOP' },
+  { name: 'Party Sashes', emoji: '🎗️', description: 'Birthday, anniversary, bride-to-be & retirement sashes', superGroupId: 'COUNTER_PARTY', storeSection: 'PARTY_SHOP' },
 
   // ── 4. Packaging, Kitchen Tools & Shop Supplies ──
-  { name: 'Cake Boards & Cake Boxes', emoji: '📦', description: '100g to 5kg cake boards & cake boxes', superGroupId: 'PACKAGING_TOOLS' },
-  { name: 'Gift, Cookie & Printing Packaging', emoji: '🎁', description: 'Cookie/flower/acrylic boxes, poly bags, butter/sugar sheets & ink', superGroupId: 'PACKAGING_TOOLS' },
-  { name: 'Cake & Food Packaging', emoji: '🥡', description: 'Drums, window/cupcake/pastry boxes, gloves, foil & cling film', superGroupId: 'PACKAGING_TOOLS' },
-  { name: 'Dessert & Pastry Mixes', emoji: '🍮', description: 'Tiramisu, brownie, cheesecake, mousse mixes, cups & cones', superGroupId: 'PACKAGING_TOOLS' },
-  { name: 'Cake Making Tools & Consumables', emoji: '🛠️', description: 'Piping bags, nozzles, spatulas, turntables, moulds & scales', superGroupId: 'PACKAGING_TOOLS' },
-  { name: 'Reusable Equipment & Assets', emoji: '⚙️', description: 'Hand mixer, baking trays, tins, thermometers & knives', superGroupId: 'PACKAGING_TOOLS' },
-  { name: 'Shop Consumables', emoji: '🧼', description: 'Tissues, napkins, garbage bags, cleaners, hair nets & aprons', superGroupId: 'PACKAGING_TOOLS' },
+  { name: 'Cake Boards & Cake Boxes', emoji: '📦', description: '100g to 5kg cake boards & cake boxes', superGroupId: 'PACKAGING_TOOLS', storeSection: 'PACKAGING' },
+  { name: 'Gift, Cookie & Printing Packaging', emoji: '🎁', description: 'Cookie/flower/acrylic boxes, poly bags, butter/sugar sheets & ink', superGroupId: 'PACKAGING_TOOLS', storeSection: 'PACKAGING' },
+  { name: 'Cake & Food Packaging', emoji: '🥡', description: 'Drums, window/cupcake/pastry boxes, gloves, foil & cling film', superGroupId: 'PACKAGING_TOOLS', storeSection: 'PACKAGING' },
+  { name: 'Dessert & Pastry Mixes', emoji: '🍮', description: 'Tiramisu, brownie, cheesecake, mousse mixes, cups & cones', superGroupId: 'PACKAGING_TOOLS', storeSection: 'INGREDIENTS' },
+  { name: 'Cake Making Tools & Consumables', emoji: '🛠️', description: 'Piping bags, nozzles, spatulas, turntables, moulds & scales', superGroupId: 'PACKAGING_TOOLS', storeSection: 'PACKAGING' },
+  { name: 'Reusable Equipment & Assets', emoji: '⚙️', description: 'Hand mixer, baking trays, tins, thermometers & knives', superGroupId: 'PACKAGING_TOOLS', storeSection: 'PACKAGING' },
+  { name: 'Shop Consumables', emoji: '🧼', description: 'Tissues, napkins, garbage bags, cleaners, hair nets & aprons', superGroupId: 'PACKAGING_TOOLS', storeSection: 'PACKAGING' },
 ];
 
 export const RAW_CATEGORY_MAP: Record<string, InventoryCategoryMeta> = Object.fromEntries(
@@ -143,7 +199,16 @@ export function getCategoryMeta(categoryName: string): InventoryCategoryMeta {
       emoji: '📋',
       description: 'Custom store inventory category',
       superGroupId: 'PACKAGING_TOOLS',
+      storeSection: 'PACKAGING',
     }
   );
+}
+
+export function getCategorySection(categoryName: string): InventoryStoreSection {
+  return getCategoryMeta(categoryName).storeSection;
+}
+
+export function getSectionMeta(sectionId: InventoryStoreSection): StoreSectionMeta {
+  return INVENTORY_STORE_SECTIONS.find((s) => s.id === sectionId) || INVENTORY_STORE_SECTIONS[0];
 }
 

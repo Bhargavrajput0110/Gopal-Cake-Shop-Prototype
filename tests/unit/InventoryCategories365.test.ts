@@ -5,7 +5,9 @@ import {
   RAW_CATEGORY_ORDER,
   RAW_CATEGORY_MAP,
   INVENTORY_UNITS,
+  INVENTORY_STORE_SECTIONS,
   getCategoryMeta,
+  getCategorySection,
 } from '@/lib/inventory/inventory-categories';
 import { PREP_ITEMS_9, RAW_ITEMS_356 } from '@/lib/inventory/catalog-items-365';
 
@@ -68,6 +70,25 @@ describe('Excel 365-Item Inventory Taxonomy & Catalog (@unit)', () => {
     expect(goldenCandles).toHaveLength(10);
     expect(colourfulCandles.every((c) => c.sellingPrice === 20)).toBe(true);
     expect(goldenCandles.every((c) => c.sellingPrice === 40)).toBe(true);
+  });
+
+  it('assigns every raw item into the 4 clean store sections with exact 356 coverage', () => {
+    const counts = new Map<string, number>();
+    for (const item of RAW_ITEMS_356) {
+      const sec = getCategorySection(item.category);
+      counts.set(sec, (counts.get(sec) || 0) + 1);
+    }
+    expect(INVENTORY_STORE_SECTIONS).toHaveLength(4);
+    expect(counts.get('INGREDIENTS')).toBe(132);
+    expect(counts.get('READY_COUNTER')).toBe(68);
+    expect(counts.get('PARTY_SHOP')).toBe(89);
+    expect(counts.get('PACKAGING')).toBe(67);
+    expect(
+      (counts.get('INGREDIENTS') || 0) +
+        (counts.get('READY_COUNTER') || 0) +
+        (counts.get('PARTY_SHOP') || 0) +
+        (counts.get('PACKAGING') || 0)
+    ).toBe(356);
   });
 
   it('returns safe fallback metadata for custom categories added by staff', () => {

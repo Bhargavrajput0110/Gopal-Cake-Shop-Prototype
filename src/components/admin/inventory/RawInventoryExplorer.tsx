@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SearchNormal1, Edit2, Trash, AddCircle } from "iconsax-react";
 import {
   INVENTORY_SUPER_GROUPS,
   INVENTORY_CATEGORY_META,
+  INVENTORY_STORE_SECTIONS,
   RAW_CATEGORY_ORDER,
   getCategoryMeta,
+  getCategorySection,
+  getSectionMeta,
+  type InventoryStoreSection,
 } from "@/lib/inventory/inventory-categories";
 
 export interface RawInventoryItem {
@@ -30,6 +34,8 @@ type ExplorerViewMode = "CARDS" | "SHEET";
 
 interface RawInventoryExplorerProps {
   items: RawInventoryItem[];
+  sectionScope?: InventoryStoreSection;
+  onSwitchSection?: (section: InventoryStoreSection) => void;
   prepItemsCount: number;
   canPrep: boolean;
   canRaw: boolean;
@@ -61,6 +67,8 @@ interface RawInventoryExplorerProps {
 
 export default function RawInventoryExplorer({
   items,
+  sectionScope,
+  onSwitchSection,
   prepItemsCount,
   canPrep,
   canRaw,
@@ -100,6 +108,38 @@ export default function RawInventoryExplorer({
   const [sheetDrafts, setSheetDrafts] = useState<Record<string, string>>({});
   const [savingIds, setSavingIds] = useState<Record<string, boolean>>({});
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setSelectedSubGroup("ALL");
+    setStockFilter("ALL");
+    setBrowseAllItems(false);
+    onSelectCategory("ALL");
+  }, [sectionScope]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sectionMeta = sectionScope ? getSectionMeta(sectionScope) : null;
+
+  const scopedItems = React.useMemo(() => {
+    if (!sectionScope) return items;
+    return items.filter((r) => getCategorySection(r.category) === sectionScope);
+  }, [items, sectionScope]);
+
+  const otherSectionSearchHits = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!sectionScope || !q) return [];
+    const hits: { section: typeof INVENTORY_STORE_SECTIONS[number]; count: number }[] = [];
+    for (const sec of INVENTORY_STORE_SECTIONS) {
+      if (sec.id === sectionScope) continue;
+      const count = items.filter(
+        (r) =>
+          getCategorySection(r.category) === sec.id &&
+          (r.name.toLowerCase().includes(q) ||
+            r.category.toLowerCase().includes(q) ||
+            (r.subCategory && r.subCategory.toLowerCase().includes(q)))
+      ).length;
+      if (count > 0) hits.push({ section: sec, count });
+    }
+    return hits;
+  }, [items, sectionScope, searchQuery]);
 
   const selectCategory = (cat: string) => {
     onSelectCategory(cat);
@@ -173,7 +213,7 @@ export default function RawInventoryExplorer({
       string,
       { total: number; stocked: number; lowActive: number; zeroCount: number; subGroups: Set<string> }
     > = {};
-    for (const r of items) {
+    for (const r of scopedItems) {
       const cat = r.category || "Uncategorized";
       if (!map[cat]) {
         map[cat] = { total: 0, stocked: 0, lowActive: 0, zeroCount: 0, subGroups: new Set() };
@@ -189,10 +229,10 @@ export default function RawInventoryExplorer({
       }
     }
     return map;
-  }, [items]);
+  }, [scopedItems]);
 
   const orderedCategoryCounts = React.useMemo(() => {
-    const counts: Record<string, number> = { ALL: items.length };
+    const counts: Record<string, number> = { ALL: scopedItems.length };
     for (const cat of RAW_CATEGORY_ORDER) {
       if (categoryStats[cat]) counts[cat] = categoryStats[cat].total;
     }
@@ -200,7 +240,7 @@ export default function RawInventoryExplorer({
       if (!(cat in counts)) counts[cat] = stat.total;
     }
     return counts;
-  }, [items.length, categoryStats]);
+  }, [scopedItems.length, categoryStats]);
 
   const customCategories = React.useMemo(() => {
     const standard = new Set(INVENTORY_CATEGORY_META.map((c) => c.name));
@@ -211,7 +251,7 @@ export default function RawInventoryExplorer({
     let stocked = 0;
     let zero = 0;
     let lowActive = 0;
-    for (const r of items) {
+    for (const r of scopedItems) {
       const stock = Number(r.currentStock);
       const alert = Number(r.minAlertLevel);
       if (stock > 0) {
@@ -222,28 +262,28 @@ export default function RawInventoryExplorer({
       }
     }
     return {
-      total: items.length,
+      total: scopedItems.length,
       categories: Object.keys(categoryStats).length,
       stocked,
       zero,
       lowActive,
     };
-  }, [items, categoryStats]);
+  }, [scopedItems, categoryStats]);
 
   const subGroupCounts = React.useMemo(() => {
     if (selectedCategory === "ALL") return {} as Record<string, number>;
-    const inCat = items.filter((r) => (r.category || "Uncategorized") === selectedCategory);
+    const inCat = scopedItems.filter((r) => (r.category || "Uncategorized") === selectedCategory);
     const counts: Record<string, number> = { ALL: inCat.length };
     for (const r of inCat) {
       const sg = r.subCategory?.trim() || "General";
       counts[sg] = (counts[sg] || 0) + 1;
     }
     return counts;
-  }, [items, selectedCategory]);
+  }, [scopedItems, selectedCategory]);
 
   const filteredItems = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return items.filter((r) => {
+    return scopedItems.filter((r) => {
       if (selectedCategory !== "ALL" && r.category !== selectedCategory) return false;
       if (selectedCategory !== "ALL" && selectedSubGroup !== "ALL") {
         if ((r.subCategory?.trim() || "General") !== selectedSubGroup) return false;
@@ -265,7 +305,7 @@ export default function RawInventoryExplorer({
         (r.notes && r.notes.toLowerCase().includes(q))
       );
     });
-  }, [items, selectedCategory, selectedSubGroup, showExpiredOnly, stockFilter, searchQuery, isItemExpired]);
+  }, [scopedItems, selectedCategory, selectedSubGroup, showExpiredOnly, stockFilter, searchQuery, isItemExpired]);
 
   const isShowingIndex =
     selectedCategory === "ALL" &&
@@ -316,54 +356,57 @@ export default function RawInventoryExplorer({
                 <div>
                   <h2 className="font-black text-base sm:text-lg text-foreground flex items-center gap-2">
                     <span className="w-8 h-8 rounded-xl bg-[var(--brand-deep-rose)]/10 text-[var(--brand-deep-rose)] flex items-center justify-center text-base">
-                      📦
+                      {sectionMeta?.emoji || "📦"}
                     </span>
-                    <span>Store Inventory &amp; Party Shop Explorer</span>
+                    <span>{sectionMeta?.title || "Store Inventory Explorer"}</span>
                   </h2>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Click any category below to view items, switch to <strong>Fast Sheet</strong> to enter counts quickly, or search anything instantly.
+                    {sectionMeta?.description ||
+                      "Tap any category to check or update quantities, or use Fast Sheet to count many items quickly."}
                   </p>
                 </div>
               )}
             </div>
 
             {canRaw && (
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
                 {onOpenTransferModal && !isSales && (
                   <button
                     type="button"
                     onClick={onOpenTransferModal}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-800 hover:bg-[#FAF5EE] text-foreground border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] font-bold text-xs uppercase tracking-wider shadow-xs transition-all active:scale-95"
+                    className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-800 hover:bg-[#FAF5EE] text-foreground border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] font-bold text-[11px] sm:text-xs shadow-xs transition-all active:scale-95"
                     title="Send stock from Central Warehouse (Warasiya) or between branches"
                   >
                     <span>🚚</span>
-                    <span>Send to Branch</span>
+                    <span>Send Stock</span>
                   </button>
                 )}
                 {onOpenPurchaseBill && (
                   <button
                     type="button"
                     onClick={onOpenPurchaseBill}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-800 hover:bg-[#FAF5EE] text-foreground border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] font-bold text-xs uppercase tracking-wider shadow-xs transition-all active:scale-95"
+                    className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-800 hover:bg-[#FAF5EE] text-foreground border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] font-bold text-[11px] sm:text-xs shadow-xs transition-all active:scale-95"
                     title="Enter vendor purchase bill and add items straight to any branch"
                   >
                     <span>🧾</span>
-                    <span>Purchase Bill</span>
+                    <span>Add Bill</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() =>
                     onOpenAddModal(
-                      selectedCategory !== "ALL" ? selectedCategory : undefined,
+                      selectedCategory !== "ALL"
+                        ? selectedCategory
+                        : sectionMeta?.defaultCategory,
                       selectedSubGroup !== "ALL" ? selectedSubGroup : undefined
                     )
                   }
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[var(--brand-deep-rose)]/20 transition-all active:scale-95 shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-bold text-[11px] sm:text-xs shadow-md shadow-[var(--brand-deep-rose)]/20 transition-all active:scale-95 shrink-0"
                 >
-                  <AddCircle size={17} variant="Bold" />
+                  <AddCircle size={16} variant="Bold" color="currentColor" />
                   <span>
-                    {selectedCategory !== "ALL" ? "+ Add Item Here" : "+ Add Material / Product"}
+                    {selectedCategory !== "ALL" ? "Add Here" : "New Item"}
                   </span>
                 </button>
               </div>
@@ -371,7 +414,7 @@ export default function RawInventoryExplorer({
           </div>
 
           {/* Interactive Status Pills (Filter everything with 1 tap) */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={resetToIndex}
@@ -398,7 +441,7 @@ export default function RawInventoryExplorer({
               }`}
             >
               <span>📋</span>
-              <span>All Items ({overallCounts.total})</span>
+              <span>All ({overallCounts.total})</span>
             </button>
 
             <button
@@ -429,7 +472,7 @@ export default function RawInventoryExplorer({
               title="Items with 0 stock waiting to be counted"
             >
               <span>📝</span>
-              <span>Needs Count ({overallCounts.zero})</span>
+              <span>Empty / 0 ({overallCounts.zero})</span>
             </button>
 
             {overallCounts.lowActive > 0 && (
@@ -457,11 +500,22 @@ export default function RawInventoryExplorer({
           <div className="relative flex-1 max-w-xl">
             <SearchNormal1
               size={16}
+              color="currentColor"
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <input
               type="text"
-              placeholder="Search 356 items (e.g. Maida, Biscoff, Golden Candle, 500g Box, Ribbon...)"
+              placeholder={
+                sectionScope === "INGREDIENTS"
+                  ? "Search raw ingredients (Maida, Butter, Biscoff, Cream...)"
+                  : sectionScope === "PARTY_SHOP"
+                  ? "Search candles, balloons, toppers, crowns..."
+                  : sectionScope === "PACKAGING"
+                  ? "Search boxes, cake boards, bags, piping nozzles..."
+                  : sectionScope === "READY_COUNTER"
+                  ? "Search brownies, cookies, khari, Dairy Milk..."
+                  : "Search items..."
+              }
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               className="w-full pl-10 pr-9 py-2.5 bg-white dark:bg-zinc-950 border border-[#E8D5C4] dark:border-zinc-700 rounded-2xl text-xs sm:text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[var(--brand-deep-rose)] focus:ring-2 focus:ring-[var(--brand-deep-rose)]/15 transition-all"
@@ -550,44 +604,37 @@ export default function RawInventoryExplorer({
         </div>
       </div>
 
-      {/* ── VIEW A: CLICKABLE 4-SECTION CATEGORY INDEX ── */}
+      {/* ── VIEW A: CLICKABLE CATEGORY INDEX ── */}
       {isShowingIndex ? (
-        <div className="space-y-7">
-          {/* Category #1 of 33: Kitchen Prep Stocks */}
-          {canPrep && (
+        <div className="space-y-6">
+          {/* Compact link to Prepared Kitchen Sponges & Creams only inside Raw Ingredients */}
+          {canPrep && (!sectionScope || sectionScope === "INGREDIENTS") && (
             <button
               type="button"
               onClick={onOpenPrepTab}
-              className="w-full text-left p-4 sm:p-5 rounded-3xl border border-amber-200 dark:border-amber-800/60 bg-gradient-to-r from-[#FFF9ED] via-[#FFFDF7] to-white dark:from-amber-950/30 dark:via-zinc-900 dark:to-zinc-900 hover:border-amber-400 hover:shadow-md transition-all shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+              className="w-full text-left px-4 py-3 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-gradient-to-r from-[#FFF9ED] to-white dark:from-amber-950/30 dark:to-zinc-900 hover:border-amber-400 transition-all shadow-xs flex items-center justify-between gap-2 group"
             >
-              <div className="flex items-center gap-3.5">
-                <span className="w-12 h-12 rounded-2xl bg-amber-100/90 dark:bg-amber-950/70 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-2xl shrink-0">
-                  🥣
-                </span>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-sm sm:text-base text-foreground group-hover:text-amber-800 dark:group-hover:text-amber-300 transition-colors">
-                      Cake &amp; Bun Base (Prepared in Kitchen)
-                    </span>
-                    <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-200 dark:border-amber-800">
-                      {prepItemsCount} Items
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Sponges, Burger &amp; Hotdog Buns, White Cream, Truffle Cream, Ready Truffle &amp; Swiss Cream.
-                  </p>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-lg shrink-0">🥣</span>
+                <div className="min-w-0">
+                  <span className="font-bold text-xs sm:text-sm text-foreground">
+                    Looking for ready Sponges, Buns &amp; Creams ({prepItemsCount})?
+                  </span>
                 </div>
               </div>
-              <span className="px-4 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs uppercase tracking-wider group-hover:bg-amber-700 transition-all shrink-0 self-start sm:self-center shadow-xs">
-                Open Kitchen Prep →
+              <span className="px-3 py-1 rounded-xl bg-amber-600 text-white font-bold text-[11px] shrink-0 group-hover:bg-amber-700">
+                Open Sponges &amp; Creams →
               </span>
             </button>
           )}
 
-          {/* 4 Operational Sections */}
+          {/* Scoped Operational Sections */}
           {INVENTORY_SUPER_GROUPS.map((group) => {
             const groupCats = INVENTORY_CATEGORY_META.filter(
-              (c) => c.superGroupId === group.id && (categoryStats[c.name]?.total ?? 0) > 0
+              (c) =>
+                (!sectionScope || c.storeSection === sectionScope) &&
+                c.superGroupId === group.id &&
+                (categoryStats[c.name]?.total ?? 0) > 0
             );
             if (groupCats.length === 0) return null;
 
@@ -811,20 +858,36 @@ export default function RawInventoryExplorer({
           </div>
 
           {filteredItems.length === 0 ? (
-            <div className="p-10 rounded-3xl bg-card border border-[#E8D5C4] dark:border-zinc-800 text-center space-y-3">
+            <div className="p-8 sm:p-10 rounded-3xl bg-card border border-[#E8D5C4] dark:border-zinc-800 text-center space-y-3">
               <div className="text-3xl">🔍</div>
               <div>
-                <p className="font-bold text-sm text-foreground">No items match these filters</p>
+                <p className="font-bold text-sm text-foreground">
+                  No items match in {sectionMeta?.tabLabel || "this tab"}
+                </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Try clearing your search or switching back to all categories.
+                  Try clearing your search, switching back to categories, or check other tabs below.
                 </p>
               </div>
+              {otherSectionSearchHits.length > 0 && onSwitchSection && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {otherSectionSearchHits.map(({ section, count }) => (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => onSwitchSection(section.id)}
+                      className="px-3.5 py-2 rounded-xl bg-[#FAF5EE] dark:bg-zinc-800 hover:border-[var(--brand-deep-rose)] border border-[#E8D5C4] dark:border-zinc-700 text-xs font-bold text-foreground shadow-xs"
+                    >
+                      Found {count} in {section.emoji} {section.tabLabel} →
+                    </button>
+                  ))}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={resetToIndex}
                 className="px-4 py-2 rounded-xl bg-[var(--brand-deep-rose)] text-white font-bold text-xs shadow-xs"
               >
-                Show All 32 Categories
+                Show All Categories
               </button>
             </div>
           ) : viewMode === "SHEET" ? (
@@ -1094,7 +1157,7 @@ export default function RawInventoryExplorer({
                             className="p-1.5 rounded-lg hover:bg-[#FAF5EE] dark:hover:bg-zinc-800 text-muted-foreground hover:text-foreground transition-colors"
                             title="Edit item name, category, prices & alert level"
                           >
-                            <Edit2 size={15} />
+                            <Edit2 size={15} color="currentColor" />
                           </button>
                           <button
                             type="button"
@@ -1102,7 +1165,7 @@ export default function RawInventoryExplorer({
                             className="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-muted-foreground hover:text-rose-600 transition-colors"
                             title="Delete Item"
                           >
-                            <Trash size={15} />
+                            <Trash size={15} color="currentColor" />
                           </button>
                         </div>
                       )}

@@ -30,8 +30,11 @@ import {
 import {
   INVENTORY_SUPER_GROUPS,
   INVENTORY_CATEGORY_META,
+  INVENTORY_STORE_SECTIONS,
   RAW_CATEGORY_ORDER,
-  INVENTORY_UNITS
+  INVENTORY_UNITS,
+  getCategorySection,
+  type InventoryStoreSection,
 } from "@/lib/inventory/inventory-categories";
 import RawInventoryExplorer, { type RawInventoryItem } from "@/components/admin/inventory/RawInventoryExplorer";
 import VendorPurchaseBillModal from "@/components/admin/inventory/VendorPurchaseBillModal";
@@ -160,7 +163,18 @@ export default function InventoryPage() {
   const canFinancials = hasPerm("inv_financials", ["ADMIN"]);
   const canCaReport = hasPerm("inv_ca_monthly_report", ["ADMIN"]);
 
-  const [activeTab, setActiveTab] = useState<"FINISHED_GOODS" | "HOT_BAKES" | "BROWNIE_TRAYS" | "PREP_STOCKS" | "RAW_INGREDIENTS">("FINISHED_GOODS");
+  type InventoryMainTab =
+    | "FINISHED_GOODS"
+    | "HOT_BAKES"
+    | "BROWNIE_TRAYS"
+    | "PREP_STOCKS"
+    | InventoryStoreSection;
+
+  const isStoreTab = (t: InventoryMainTab): t is InventoryStoreSection =>
+    t === "INGREDIENTS" || t === "READY_COUNTER" || t === "PARTY_SHOP" || t === "PACKAGING";
+
+  const [activeTab, setActiveTab] = useState<InventoryMainTab>("FINISHED_GOODS");
+  const [showCakeFinancials, setShowCakeFinancials] = useState(false);
 
   // Automatically select first permitted tab if Finished Cakes is restricted
   useEffect(() => {
@@ -168,7 +182,7 @@ export default function InventoryPage() {
       if (canHotBakes) setActiveTab("HOT_BAKES");
       else if (canBrownies) setActiveTab("BROWNIE_TRAYS");
       else if (canPrep) setActiveTab("PREP_STOCKS");
-      else if (canRaw) setActiveTab("RAW_INGREDIENTS");
+      else if (canRaw) setActiveTab("INGREDIENTS");
     }
   }, [canViewFinished, canHotBakes, canBrownies, canPrep, canRaw]);
 
@@ -257,10 +271,23 @@ export default function InventoryPage() {
   const [brownieTrays, setBrownieTrays] = useState<BrownieTrayItem[]>([]);
   const [brownieStats, setBrownieStats] = useState({ activeTraysCount: 0, totalPiecesAvailable: 0, totalPiecesSold: 0, totalTraysRecorded: 0 });
 
-  // Raw Ingredients
+  // Raw Ingredients & Store Items
   const [rawIngredients, setRawIngredients] = useState<RawInventoryItem[]>([]);
   const [rawStats, setRawStats] = useState({ totalItemsCount: 0, totalStockKg: 0, lowStockAlerts: 0 });
   const [selectedRawCategory, setSelectedRawCategory] = useState<string>("ALL");
+
+  const sectionCounts = React.useMemo(() => {
+    const counts: Record<InventoryStoreSection, number> = {
+      INGREDIENTS: 0,
+      READY_COUNTER: 0,
+      PARTY_SHOP: 0,
+      PACKAGING: 0,
+    };
+    for (const item of rawIngredients) {
+      counts[getCategorySection(item.category)] += 1;
+    }
+    return counts;
+  }, [rawIngredients]);
 
   // Branch & Filter Controls
   const [branches, setBranches] = useState<{ id: string; name: string; code: string }[]>([]);
@@ -474,23 +501,23 @@ export default function InventoryPage() {
       if (canHotBakes) setActiveTab("HOT_BAKES");
       else if (canBrownies) setActiveTab("BROWNIE_TRAYS");
       else if (canPrep) setActiveTab("PREP_STOCKS");
-      else if (canRaw) setActiveTab("RAW_INGREDIENTS");
+      else if (canRaw) setActiveTab("INGREDIENTS");
     } else if (activeTab === "HOT_BAKES" && !canHotBakes) {
       if (canViewFinished) setActiveTab("FINISHED_GOODS");
       else if (canBrownies) setActiveTab("BROWNIE_TRAYS");
       else if (canPrep) setActiveTab("PREP_STOCKS");
-      else if (canRaw) setActiveTab("RAW_INGREDIENTS");
+      else if (canRaw) setActiveTab("INGREDIENTS");
     } else if (activeTab === "BROWNIE_TRAYS" && !canBrownies) {
       if (canViewFinished) setActiveTab("FINISHED_GOODS");
       else if (canHotBakes) setActiveTab("HOT_BAKES");
       else if (canPrep) setActiveTab("PREP_STOCKS");
-      else if (canRaw) setActiveTab("RAW_INGREDIENTS");
+      else if (canRaw) setActiveTab("INGREDIENTS");
     } else if (activeTab === "PREP_STOCKS" && !canPrep) {
       if (canViewFinished) setActiveTab("FINISHED_GOODS");
       else if (canHotBakes) setActiveTab("HOT_BAKES");
       else if (canBrownies) setActiveTab("BROWNIE_TRAYS");
-      else if (canRaw) setActiveTab("RAW_INGREDIENTS");
-    } else if (activeTab === "RAW_INGREDIENTS" && !canRaw) {
+      else if (canRaw) setActiveTab("INGREDIENTS");
+    } else if (isStoreTab(activeTab) && !canRaw) {
       if (canViewFinished) setActiveTab("FINISHED_GOODS");
       else if (canHotBakes) setActiveTab("HOT_BAKES");
       else if (canBrownies) setActiveTab("BROWNIE_TRAYS");
@@ -1368,14 +1395,14 @@ export default function InventoryPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="p-2 bg-[var(--brand-deep-rose)]/10 text-[var(--brand-deep-rose)] rounded-xl">
-              <ScanBarcode size={22} variant="Bold" />
+              <ScanBarcode size={22} variant="Bold" color="currentColor" />
             </span>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-              Master Bakery Inventory
+              Bakery Stock &amp; Inventory
             </h1>
           </div>
           <p className="text-xs text-muted-foreground">
-            Multi-branch tracking with Day-Wise filters, Best Before / Expiry control & POS Protection.
+            Counter cakes, kitchen prep, raw baking ingredients, ready snacks, party shop &amp; packaging — neatly separated.
           </p>
         </div>
 
@@ -1385,8 +1412,8 @@ export default function InventoryPage() {
               onClick={handleOpenInward}
               className="col-span-2 sm:col-auto flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-[var(--brand-deep-rose)]/25 transition-all active:scale-95"
             >
-              <AddCircle size={18} variant="Bold" />
-              <span>Morning Inward + Print</span>
+              <AddCircle size={18} variant="Bold" color="currentColor" />
+              <span>+ Add Counter Cakes &amp; Barcode</span>
             </button>
           )}
 
@@ -1395,8 +1422,8 @@ export default function InventoryPage() {
               onClick={handleOpenHotBakes}
               className="col-span-2 sm:col-auto flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-amber-600/25 transition-all active:scale-95"
             >
-              <AddCircle size={18} variant="Bold" />
-              <span>+ Inward Fresh Puffs</span>
+              <AddCircle size={18} variant="Bold" color="currentColor" />
+              <span>+ Add Fresh Puffs</span>
             </button>
           )}
 
@@ -1405,8 +1432,8 @@ export default function InventoryPage() {
               onClick={handleOpenBrownie}
               className="col-span-2 sm:col-auto flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-2xl bg-orange-700 hover:bg-orange-800 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-orange-700/25 transition-all active:scale-95"
             >
-              <AddCircle size={18} variant="Bold" />
-              <span>+ Inward Brownie Tray</span>
+              <AddCircle size={18} variant="Bold" color="currentColor" />
+              <span>+ Add Brownie Tray</span>
             </button>
           )}
 
@@ -1415,8 +1442,8 @@ export default function InventoryPage() {
               onClick={handleOpenPrep}
               className="col-span-2 sm:col-auto flex items-center justify-center gap-2 px-4 sm:px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-indigo-600/25 transition-all active:scale-95"
             >
-              <AddCircle size={18} variant="Bold" />
-              <span>+ Add Prep Sponge / Cream</span>
+              <AddCircle size={18} variant="Bold" color="currentColor" />
+              <span>+ Add Sponge / Cream</span>
             </button>
           )}
 
@@ -1427,8 +1454,8 @@ export default function InventoryPage() {
               className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 font-bold text-xs uppercase tracking-wider border border-rose-500/20 transition-all active:scale-95"
               title="Wastage & Spoilage Reason Breakdown"
             >
-              <Danger size={16} />
-              <span className="truncate">Loss Analytics {stats.totalDamaged + stats.totalExpired > 0 ? `(${stats.totalDamaged + stats.totalExpired})` : ""}</span>
+              <Danger size={16} color="currentColor" />
+              <span className="truncate">Spoilage {stats.totalDamaged + stats.totalExpired > 0 ? `(${stats.totalDamaged + stats.totalExpired})` : ""}</span>
             </button>
           )}
 
@@ -1444,7 +1471,7 @@ export default function InventoryPage() {
               title="End-of-Day Store & Register Closing Wizard"
             >
               <span>🌙</span>
-              <span className="truncate">EOD Closing</span>
+              <span className="truncate">Day Closing</span>
             </button>
           )}
 
@@ -1458,88 +1485,103 @@ export default function InventoryPage() {
               className="col-span-2 sm:col-auto flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-indigo-600/25 transition-all active:scale-95"
               title="Generate Monthly Tax & Audit Statement for CA"
             >
-              <ArchiveBook size={16} variant="Bold" />
-              <span>Monthly CA Statement</span>
+              <ArchiveBook size={16} variant="Bold" color="currentColor" />
+              <span>CA Monthly Report</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 2. Top Level Switcher Tabs: Dedicated Component Access Sections */}
-      <div className="flex items-center gap-1.5 border-b border-border/60 pb-1 overflow-x-auto custom-scrollbar">
-        {canViewFinished && (
-          <button
-            onClick={() => setActiveTab("FINISHED_GOODS")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all ${activeTab === "FINISHED_GOODS"
-                ? "bg-[var(--brand-deep-rose)] text-white shadow-sm"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-              }`}
-          >
-            <Box size={16} variant="Bold" />
-            <span>🎂 Finished Cakes ({stats.totalInStock} in stock)</span>
-          </button>
-        )}
+      {/* 2. Top Level Switcher Tabs: All 8 Bakery Sections Visible Without Hidden Horizontal Scroll */}
+      <div className="space-y-2 border-b border-border/60 pb-3">
+        {/* Daily Counter & Kitchen Prep */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
+          {canViewFinished && (
+            <button
+              onClick={() => setActiveTab("FINISHED_GOODS")}
+              className={`flex items-center justify-center sm:justify-start gap-1.5 px-3 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all border ${activeTab === "FINISHED_GOODS"
+                  ? "bg-[var(--brand-deep-rose)] text-white border-[var(--brand-deep-rose)] shadow-sm"
+                  : "bg-card text-foreground border-border hover:bg-secondary/60"
+                }`}
+            >
+              <Box size={15} variant="Bold" color="currentColor" />
+              <span>🎂 Display Cakes ({stats.totalInStock})</span>
+            </button>
+          )}
 
-        {canHotBakes && (
-          <button
-            onClick={() => setActiveTab("HOT_BAKES")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all ${activeTab === "HOT_BAKES"
-                ? "bg-amber-600 text-white shadow-sm"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-              }`}
-          >
-            <Flash size={16} variant="Bold" />
-            <span>🥐 Hot Bakes (Puffs / Savoury)</span>
-          </button>
-        )}
+          {canHotBakes && (
+            <button
+              onClick={() => setActiveTab("HOT_BAKES")}
+              className={`flex items-center justify-center sm:justify-start gap-1.5 px-3 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all border ${activeTab === "HOT_BAKES"
+                  ? "bg-amber-600 text-white border-amber-600 shadow-sm"
+                  : "bg-card text-foreground border-border hover:bg-secondary/60"
+                }`}
+            >
+              <Flash size={15} variant="Bold" color="currentColor" />
+              <span>🥐 Fresh Puffs</span>
+            </button>
+          )}
 
-        {canBrownies && (
-          <button
-            onClick={() => setActiveTab("BROWNIE_TRAYS")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all ${activeTab === "BROWNIE_TRAYS"
-                ? "bg-orange-700 text-white shadow-sm"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-              }`}
-          >
-            <Coffee size={16} variant="Bold" />
-            <span>🍫 Brownie Trays ({brownieStats.totalPiecesAvailable} pcs left)</span>
-          </button>
-        )}
+          {canBrownies && (
+            <button
+              onClick={() => setActiveTab("BROWNIE_TRAYS")}
+              className={`flex items-center justify-center sm:justify-start gap-1.5 px-3 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all border ${activeTab === "BROWNIE_TRAYS"
+                  ? "bg-orange-700 text-white border-orange-700 shadow-sm"
+                  : "bg-card text-foreground border-border hover:bg-secondary/60"
+                }`}
+            >
+              <Coffee size={15} variant="Bold" color="currentColor" />
+              <span>🍫 Brownies ({brownieStats.totalPiecesAvailable})</span>
+            </button>
+          )}
 
-        {canPrep && (
-          <button
-            onClick={() => setActiveTab("PREP_STOCKS")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all ${activeTab === "PREP_STOCKS"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-              }`}
-          >
-            <Category size={16} variant="Bold" />
-            <span>🥣 Prep Stocks ({prepStats.totalSpongesCount} Sponges)</span>
-            {prepStats.lowStockAlerts > 0 && (
-              <span className="px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[9px] font-black">
-                {prepStats.lowStockAlerts} LOW
-              </span>
-            )}
-          </button>
-        )}
+          {canPrep && (
+            <button
+              onClick={() => setActiveTab("PREP_STOCKS")}
+              className={`flex items-center justify-center sm:justify-start gap-1.5 px-3 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all border ${activeTab === "PREP_STOCKS"
+                  ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                  : "bg-card text-foreground border-border hover:bg-secondary/60"
+                }`}
+            >
+              <Category size={15} variant="Bold" color="currentColor" />
+              <span>🥣 Sponges &amp; Creams ({prepStats.totalSpongesCount || prepItems.length})</span>
+              {prepStats.lowStockAlerts > 0 && (
+                <span className="px-1.5 py-0.5 bg-rose-500 text-white rounded-full text-[9px] font-black">
+                  {prepStats.lowStockAlerts} LOW
+                </span>
+              )}
+            </button>
+          )}
+        </div>
 
+        {/* Separated Store Material Sections (Raw Ingredients vs Ready Items vs Party Shop vs Packaging) */}
         {canRaw && (
-          <button
-            onClick={() => setActiveTab("RAW_INGREDIENTS")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider whitespace-nowrap transition-all ${activeTab === "RAW_INGREDIENTS"
-                ? "bg-zinc-800 text-white shadow-sm"
-                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-              }`}
-          >
-            <Layer size={16} variant="Bold" />
-            <span>📦 Raw &amp; Store Stock ({rawStats.totalItemsCount || rawIngredients.length} items)</span>
-          </button>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
+            {INVENTORY_STORE_SECTIONS.map((sec) => {
+              const isActive = activeTab === sec.id;
+              return (
+                <button
+                  key={sec.id}
+                  onClick={() => setActiveTab(sec.id)}
+                  className={`flex items-center justify-center sm:justify-start gap-1.5 px-3 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all border ${
+                    isActive
+                      ? `${sec.activeTabClass} border-transparent`
+                      : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4] dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]"
+                  }`}
+                >
+                  <span>{sec.emoji}</span>
+                  <span>
+                    {sec.tabLabel} ({sectionCounts[sec.id] ?? 0})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
 
-      {/* 3. Day-Wise Filters & Branch Toolbar (Hidden on Store Inventory tab since it has an integrated explorer bar) */}
-      {activeTab !== "RAW_INGREDIENTS" && (
+      {/* 3. Day-Wise Filters & Branch Toolbar (Shown on Daily Bakery tabs; Store tabs use the Explorer toolbar) */}
+      {!isStoreTab(activeTab) && (
         <div className="flex flex-col gap-3 p-3 sm:p-4 bg-card border border-border rounded-2xl shadow-xs">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
             {/* Universal Branch Selector */}
@@ -1569,7 +1611,7 @@ export default function InventoryPage() {
 
             {/* Search Box */}
             <div className="relative w-full sm:w-72">
-              <SearchNormal1 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <SearchNormal1 size={14} color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
                 placeholder="Search products, barcodes..."
@@ -1580,202 +1622,268 @@ export default function InventoryPage() {
             </div>
           </div>
 
-          {/* DAY-WISE FILTER PILLS (Relevant for daily fresh/baked stock tabs) */}
+          {/* DAY-WISE FILTER PILLS (Wrap cleanly on mobile so nothing clips) */}
           {activeTab !== "PREP_STOCKS" && (
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-          <button
-            onClick={() => {
-              setDateFilter("TODAY");
-              setCustomDate("");
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${dateFilter === "TODAY"
-                ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
-                : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
-              }`}
-          >
-            🟢 Today's Stock
-          </button>
-          <button
-            onClick={() => {
-              setDateFilter("YESTERDAY");
-              setCustomDate("");
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${dateFilter === "YESTERDAY"
-                ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
-                : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
-              }`}
-          >
-            Yesterday
-          </button>
-          <button
-            onClick={() => {
-              setDateFilter("LAST_7_DAYS");
-              setCustomDate("");
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${dateFilter === "LAST_7_DAYS"
-                ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
-                : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
-              }`}
-          >
-            Last 7 Days
-          </button>
-          {canDeadStock && (
-            <button
-              onClick={() => {
-                setDateFilter("DEAD_STOCK");
-                setCustomDate("");
-              }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 ${dateFilter === "DEAD_STOCK"
-                  ? "bg-rose-600 text-white shadow-xs font-black"
-                  : "bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 border border-rose-500/20"
-                }`}
-            >
-              <span>⚠️ Dead Stock ({stats.totalDeadStock || 0})</span>
-            </button>
-          )}
-          <button
-            onClick={() => {
-              setDateFilter("ALL");
-              setCustomDate("");
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${dateFilter === "ALL" && !customDate
-                ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
-                : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
-              }`}
-          >
-            All Time
-          </button>
+            <div className="flex items-center gap-1.5 flex-wrap py-0.5">
+              <button
+                onClick={() => {
+                  setDateFilter("TODAY");
+                  setCustomDate("");
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${dateFilter === "TODAY"
+                    ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
+                    : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
+                  }`}
+              >
+                🟢 Today
+              </button>
+              <button
+                onClick={() => {
+                  setDateFilter("YESTERDAY");
+                  setCustomDate("");
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${dateFilter === "YESTERDAY"
+                    ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
+                    : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
+                  }`}
+              >
+                Yesterday
+              </button>
+              <button
+                onClick={() => {
+                  setDateFilter("LAST_7_DAYS");
+                  setCustomDate("");
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${dateFilter === "LAST_7_DAYS"
+                    ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
+                    : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
+                  }`}
+              >
+                7 Days
+              </button>
+              {canDeadStock && (
+                <button
+                  onClick={() => {
+                    setDateFilter("DEAD_STOCK");
+                    setCustomDate("");
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1 ${dateFilter === "DEAD_STOCK"
+                      ? "bg-rose-600 text-white shadow-xs font-black"
+                      : "bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 border border-rose-500/20"
+                    }`}
+                >
+                  <span>⚠️ Dead Stock ({stats.totalDeadStock || 0})</span>
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setDateFilter("ALL");
+                  setCustomDate("");
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${dateFilter === "ALL" && !customDate
+                    ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
+                    : "bg-secondary/50 text-muted-foreground hover:text-foreground hover:bg-secondary border border-border/50"
+                  }`}
+              >
+                All Time
+              </button>
 
-          {/* Custom Date Input */}
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary/50 border border-border/60 rounded-xl shrink-0">
-            <Calendar size={14} className="text-muted-foreground" />
-            <input
-              type="date"
-              value={customDate}
-              onChange={(e) => {
-                setCustomDate(e.target.value);
-                setDateFilter("CUSTOM");
-              }}
-              className="bg-transparent text-xs font-bold text-foreground focus:outline-none cursor-pointer"
-            />
-          </div>
+              {/* Readable Custom Date Picker Pill */}
+              <label className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                dateFilter === "CUSTOM" && customDate
+                  ? "bg-[var(--brand-deep-rose)] text-white border-[var(--brand-deep-rose)]"
+                  : "bg-secondary/50 text-foreground border-border/60 hover:bg-secondary"
+              }`}>
+                <Calendar size={14} color="currentColor" />
+                <span>{customDate ? formatDateShort(customDate) : "Pick Date"}</span>
+                <input
+                  type="date"
+                  value={customDate}
+                  onChange={(e) => {
+                    setCustomDate(e.target.value);
+                    setDateFilter("CUSTOM");
+                  }}
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                />
+              </label>
 
-          {/* Expired Filter Toggle */}
-          <button
-            onClick={() => setShowExpiredOnly(!showExpiredOnly)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold border whitespace-nowrap transition-all shrink-0 flex items-center gap-1.5 ${showExpiredOnly
-                ? "bg-rose-600 text-white border-rose-600 shadow-xs"
-                : "bg-rose-500/10 text-rose-600 border-rose-200 hover:bg-rose-500/20"
-              }`}
-          >
-            <Danger size={14} variant="Bold" />
-            <span>Show Expired ({stats.totalExpired})</span>
-          </button>
-        </div>
+              {/* Expired Filter Toggle */}
+              <button
+                onClick={() => setShowExpiredOnly(!showExpiredOnly)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border whitespace-nowrap transition-all flex items-center gap-1 ${showExpiredOnly
+                    ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                    : "bg-rose-500/10 text-rose-600 border-rose-200 hover:bg-rose-500/20"
+                  }`}
+              >
+                <Danger size={14} variant="Bold" color="currentColor" />
+                <span>Expired ({stats.totalExpired})</span>
+              </button>
+            </div>
           )}
       </div>
       )}
 
-      {/* 4. Tab 1: Finished Cakes (Barcodes) */}
+      {/* 4. Tab 1: Display Cakes (Barcodes) */}
       {activeTab === "FINISHED_GOODS" && (
         <div className="space-y-4">
-          {/* Revenue & Counter Discount Realization Card (Confidential - Rishi Bhai / Granted Staff) */}
-          {canFinancials && revenueStats && (
-            <div className="p-4 rounded-3xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 shadow-xs">
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center justify-center font-black text-lg">
-                    ₹
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-200">
-                        Sales Revenue & Counter Discount Realization
-                      </span>
-                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-600 text-white uppercase tracking-wider">
-                        🔒 Confidential Financials
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Live barcode cake revenue and counter discounts given by sales staff for selected period
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3 w-full md:w-auto">
-                  <div className="bg-card/90 p-2.5 rounded-2xl border border-amber-200/50 shadow-xs">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Sales Revenue</p>
-                    <p className="text-lg font-black text-emerald-700 dark:text-emerald-400 mt-0.5">
-                      ₹{revenueStats.totalRevenue.toLocaleString("en-IN")}
-                    </p>
-                    <p className="text-[9px] text-muted-foreground font-semibold">{revenueStats.soldUnitsCount} cakes sold</p>
-                  </div>
-
-                  <div className="bg-card/90 p-2.5 rounded-2xl border border-amber-200/50 shadow-xs">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Discounts Given</p>
-                    <p className="text-lg font-black text-amber-700 dark:text-amber-400 mt-0.5">
-                      -₹{revenueStats.totalDiscountGiven.toLocaleString("en-IN")}
-                    </p>
-                    <p className="text-[9px] text-muted-foreground font-semibold">MRP ₹{revenueStats.totalOriginalValue.toLocaleString("en-IN")}</p>
-                  </div>
-
-                  <div className="bg-card/90 p-2.5 rounded-2xl border border-amber-200/50 shadow-xs">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Realization</p>
-                    <p className="text-lg font-black text-indigo-700 dark:text-indigo-400 mt-0.5">
-                      {revenueStats.realizationRate.toFixed(1)}%
-                    </p>
-                    <p className="text-[9px] text-muted-foreground font-semibold">Of original MRP</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between">
+            <div className="p-3.5 sm:p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">🟢 Today's Fresh Inward</p>
-                <p className="text-2xl font-black text-emerald-600 mt-1">{stats.todayStock} units</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Inwarded today & active</p>
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Made Today</p>
+                <p className="text-xl sm:text-2xl font-black text-emerald-600 mt-0.5">{stats.todayStock} pcs</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Added today</p>
               </div>
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                <Box size={22} variant="Bold" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                <Box size={20} variant="Bold" color="currentColor" />
               </div>
             </div>
 
-            <div className="p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between">
+            <div className="p-3.5 sm:p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total In Stock</p>
-                <p className="text-2xl font-black text-foreground mt-1">{stats.totalInStock} units</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Display counter cakes</p>
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">On Counter</p>
+                <p className="text-xl sm:text-2xl font-black text-foreground mt-0.5">{stats.totalInStock} pcs</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Ready to sell</p>
               </div>
-              <div className="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                <Flash size={22} variant="Bold" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Flash size={20} variant="Bold" color="currentColor" />
               </div>
             </div>
 
-            <div className="p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between">
+            <div className="p-3.5 sm:p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Sold Today</p>
-                <p className="text-2xl font-black text-foreground mt-1">{stats.totalSoldToday} units</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">Scanned at POS</p>
+                <p className="text-xl sm:text-2xl font-black text-indigo-600 mt-0.5">{stats.totalSoldToday} pcs</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Billed at POS</p>
               </div>
-              <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
-                <TickCircle size={22} variant="Bold" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+                <TickCircle size={20} variant="Bold" color="currentColor" />
               </div>
             </div>
 
-            <div className="p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between">
+            <div className="p-3.5 sm:p-4 rounded-3xl bg-card border border-border shadow-xs flex items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">⛔ Expired Items</p>
-                <p className="text-2xl font-black text-rose-600 mt-1">{stats.totalExpired} units</p>
-                <p className="text-[10px] text-rose-500 mt-0.5 font-bold">POS sale blocked</p>
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Expired</p>
+                <p className="text-xl sm:text-2xl font-black text-rose-600 mt-0.5">{stats.totalExpired} pcs</p>
+                <p className="text-[10px] text-rose-500 mt-0.5 font-bold">Sale blocked</p>
               </div>
-              <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
-                <Danger size={22} variant="Bold" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+                <Danger size={20} variant="Bold" color="currentColor" />
               </div>
             </div>
           </div>
+
+          {/* Collapsible Revenue & Stock Flow Summary (Keeps mobile view clean until tapped) */}
+          {((canFinancials && revenueStats) || (canDeadStock && dailyMovement)) && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowCakeFinancials((v) => !v)}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#FAF5EE] dark:bg-zinc-900 border border-[#E8D5C4] dark:border-zinc-800 flex items-center justify-between gap-2 text-xs font-bold text-foreground hover:border-[var(--brand-deep-rose)] transition-colors"
+              >
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span>📊</span>
+                  <span>Sales &amp; Stock Movement Summary</span>
+                  {canFinancials && revenueStats && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 text-[11px] font-black">
+                      Sales ₹{revenueStats.totalRevenue.toLocaleString("en-IN")}
+                    </span>
+                  )}
+                </span>
+                <span className="text-[11px] text-[var(--brand-deep-rose)] font-black">
+                  {showCakeFinancials ? "Hide ▲" : "Details ▾"}
+                </span>
+              </button>
+
+              {showCakeFinancials && (
+                <div className="space-y-3">
+                  {canFinancials && revenueStats && (
+                    <div className="p-4 rounded-3xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 shadow-xs">
+                      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-800 dark:text-amber-300 flex items-center justify-center font-black text-lg">
+                            ₹
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-200">
+                                Counter Sales &amp; Discounts
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              Total billed revenue vs counter discounts for selected dates
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2.5 w-full md:w-auto">
+                          <div className="bg-card/90 p-2.5 rounded-2xl border border-amber-200/50 shadow-xs">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">Revenue</p>
+                            <p className="text-base sm:text-lg font-black text-emerald-700 dark:text-emerald-400 mt-0.5">
+                              ₹{revenueStats.totalRevenue.toLocaleString("en-IN")}
+                            </p>
+                            <p className="text-[9px] text-muted-foreground font-semibold">{revenueStats.soldUnitsCount} sold</p>
+                          </div>
+
+                          <div className="bg-card/90 p-2.5 rounded-2xl border border-amber-200/50 shadow-xs">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">Discounts</p>
+                            <p className="text-base sm:text-lg font-black text-amber-700 dark:text-amber-400 mt-0.5">
+                              -₹{revenueStats.totalDiscountGiven.toLocaleString("en-IN")}
+                            </p>
+                            <p className="text-[9px] text-muted-foreground font-semibold">MRP ₹{revenueStats.totalOriginalValue.toLocaleString("en-IN")}</p>
+                          </div>
+
+                          <div className="bg-card/90 p-2.5 rounded-2xl border border-amber-200/50 shadow-xs">
+                            <p className="text-[10px] font-bold text-muted-foreground uppercase">Collected</p>
+                            <p className="text-base sm:text-lg font-black text-indigo-700 dark:text-indigo-400 mt-0.5">
+                              {revenueStats.realizationRate.toFixed(0)}%
+                            </p>
+                            <p className="text-[9px] text-muted-foreground font-semibold">Of MRP</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {canDeadStock && dailyMovement && (
+                    <div className="p-4 rounded-3xl bg-secondary/30 border border-border/60 shadow-xs space-y-2">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="text-xs font-black uppercase tracking-wider text-foreground">
+                          Today&apos;s Cake Flow ({selectedBranch === "ALL" ? "All Outlets" : branches.find(b => b.id === selectedBranch)?.name || "Branch"})
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 text-xs font-mono">
+                        <div className="p-2.5 bg-card rounded-2xl border border-border">
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase">Started With</p>
+                          <p className="text-base font-black text-foreground mt-0.5">{dailyMovement.openingStock} pcs</p>
+                        </div>
+
+                        <div className="p-2.5 bg-card rounded-2xl border border-border">
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase">+ Added</p>
+                          <p className="text-base font-black text-emerald-600 mt-0.5">+{dailyMovement.inwardToday} pcs</p>
+                        </div>
+
+                        <div className="p-2.5 bg-card rounded-2xl border border-border">
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase">- Sold</p>
+                          <p className="text-base font-black text-indigo-600 mt-0.5">-{dailyMovement.soldToday} pcs</p>
+                        </div>
+
+                        <div className="p-2.5 bg-card rounded-2xl border border-border">
+                          <p className="text-[10px] font-bold text-muted-foreground uppercase">- Wasted</p>
+                          <p className="text-base font-black text-rose-600 mt-0.5">-{dailyMovement.damagedToday} pcs</p>
+                        </div>
+
+                        <div className="p-2.5 bg-card rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-500/10 col-span-2 sm:col-span-1">
+                          <p className="text-[10px] font-bold text-amber-800 dark:text-amber-300 uppercase">= Left Now</p>
+                          <p className="text-base font-black text-amber-900 dark:text-amber-200 mt-0.5">{dailyMovement.closingStock} pcs</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* DEAD STOCK WARNING & CAPITAL BANNER */}
           {dateFilter === "DEAD_STOCK" && (
@@ -1786,70 +1894,16 @@ export default function InventoryPage() {
                 </div>
                 <div>
                   <h4 className="font-black text-sm text-rose-950 dark:text-rose-200">
-                    Dead Stock & Slow-Moving Inventory ({stats.totalDeadStock || 0} Units)
+                    Old / Slow Cakes ({stats.totalDeadStock || 0} pcs)
                   </h4>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Fresh cakes unsold for &gt;48 hours in counter or items past Best Before date.
+                    Cakes unsold for more than 48 hours or past Best Before date.
                   </p>
                   <div className="flex flex-wrap items-center gap-2 mt-2">
                     <span className="text-xs font-black text-rose-700 bg-rose-100 dark:bg-rose-950/60 px-2.5 py-1 rounded-xl border border-rose-300">
-                      Locked Capital: ₹{(stats.deadStockLockedCapital || 0).toLocaleString("en-IN")}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground font-semibold">
-                      ⚡ Action: Offer counter discount or write off to keep counter fresh.
+                      Value: ₹{(stats.deadStockLockedCapital || 0).toLocaleString("en-IN")}
                     </span>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* DAILY STOCK MOVEMENT REGISTER (Dead Stock & Movement Auditing) */}
-          {canDeadStock && dailyMovement && (
-            <div className="p-4 rounded-3xl bg-secondary/30 border border-border/60 shadow-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-foreground">
-                    📊 Daily Stock Movement Register
-                  </span>
-                  <span className="text-[10px] font-bold text-muted-foreground">
-                    ({selectedBranch === "ALL" ? "All Outlets & Factory" : branches.find(b => b.id === selectedBranch)?.name || "Selected Branch"})
-                  </span>
-                </div>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  Balanced Movement Formula
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1 text-xs font-mono">
-                <div className="p-2.5 bg-card rounded-2xl border border-border">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">Opening Stock</p>
-                  <p className="text-base font-black text-foreground mt-0.5">{dailyMovement.openingStock} units</p>
-                  <p className="text-[9px] text-muted-foreground">Start of day</p>
-                </div>
-
-                <div className="p-2.5 bg-card rounded-2xl border border-border">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">+ Inward Today</p>
-                  <p className="text-base font-black text-emerald-600 mt-0.5">+{dailyMovement.inwardToday} units</p>
-                  <p className="text-[9px] text-muted-foreground">Fresh production</p>
-                </div>
-
-                <div className="p-2.5 bg-card rounded-2xl border border-border">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">- Sold Today</p>
-                  <p className="text-base font-black text-indigo-600 mt-0.5">-{dailyMovement.soldToday} units</p>
-                  <p className="text-[9px] text-muted-foreground">Scanned at POS</p>
-                </div>
-
-                <div className="p-2.5 bg-card rounded-2xl border border-border">
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase">- Spoilage / Loss</p>
-                  <p className="text-base font-black text-rose-600 mt-0.5">-{dailyMovement.damagedToday} units</p>
-                  <p className="text-[9px] text-muted-foreground">Damaged / Expired</p>
-                </div>
-
-                <div className="p-2.5 bg-card rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-500/10">
-                  <p className="text-[10px] font-bold text-amber-800 dark:text-amber-300 uppercase">= Closing Stock</p>
-                  <p className="text-base font-black text-amber-900 dark:text-amber-200 mt-0.5">{dailyMovement.closingStock} units</p>
-                  <p className="text-[9px] text-muted-foreground">In counter now</p>
                 </div>
               </div>
             </div>
@@ -2513,10 +2567,12 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* 8. Tab 5: Raw Ingredients & Store Stock (Clickable Category Explorer + Fast Sheet) */}
-      {activeTab === "RAW_INGREDIENTS" && (
+      {/* 8. Tabs 5–8: Separated Store Inventory Sections (Ingredients, Ready Stock, Party Shop, Packaging & Tools) */}
+      {isStoreTab(activeTab) && (
         <RawInventoryExplorer
           items={rawIngredients}
+          sectionScope={activeTab}
+          onSwitchSection={(sec) => setActiveTab(sec)}
           prepItemsCount={prepItems.length}
           canPrep={canPrep}
           canRaw={canRaw}
