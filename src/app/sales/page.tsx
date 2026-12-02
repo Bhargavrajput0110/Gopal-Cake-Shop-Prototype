@@ -70,6 +70,9 @@ export default function SalesOverviewPage() {
           <a href="/sales/orders" className="px-6 py-3 bg-[var(--muted)] hover:bg-[var(--border)] text-[var(--muted-foreground)] rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold transition-colors border border-[var(--border)]">
             Orders List
           </a>
+          <a href="/sales/purchases" className="px-6 py-3 bg-[#FFF9ED] hover:bg-[#F7EEDB] text-[#78462A] rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold transition-colors border border-[#E8D5C4]">
+            🧾 Purchase Bill
+          </a>
           {hasChefPower && (
             <a href="/chef" className="px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-extrabold shadow-lg transition-transform hover:scale-105 flex items-center justify-center gap-2">
               <Cake className="w-4 h-4" variant="Bold" /> Kitchen KDS

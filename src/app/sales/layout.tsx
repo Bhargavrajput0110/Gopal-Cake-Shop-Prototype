@@ -1,7 +1,7 @@
 "use client"
 
 import { AppSidebar, AppTopbar, SALES_NAV_CONFIG } from "@/components/navigation"
-import { ClipboardText, Monitor, Location, Convert3DCube, Shop, Routing, Cake, TruckFast, Reserve } from "iconsax-react"
+import { ClipboardText, Monitor, Location, Convert3DCube, Shop, Routing, Cake, TruckFast, Reserve, Receipt21 } from "iconsax-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useMemo } from "react"
@@ -30,6 +30,7 @@ function SalesLayoutInner({ children }: { children: React.ReactNode }) {
       { name: "Overview", href: "/sales", icon: Shop, exact: true },
       { name: "Orders", href: "/sales/orders", icon: ClipboardText },
       { name: "POS", href: "/sales/pos", icon: Monitor },
+      { name: "Purchases", href: "/sales/purchases", icon: Receipt21 },
       { name: "Delivery", href: "/sales/delivery", icon: Location },
       { name: "Vendors", href: "/sales/vendors", icon: Routing },
       { name: "Transfers", href: "/sales/transfers", icon: Convert3DCube },

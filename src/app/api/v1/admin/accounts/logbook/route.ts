@@ -6,9 +6,8 @@ import { Prisma, RetailerTransactionType, PaymentMethod } from '@prisma/client';
 import {
   normalizeInventoryBranchId,
   normalizePurchaseBillItems,
-  formatPurchaseItemsDescription,
-  applyPurchaseItemsToBranchInventory,
-  type SyncedPurchaseItemRecord,
+  recordLedgerEntryWithInventoryTx,
+  resolveStaffDbBranch,
 } from '@/lib/inventory/purchaseBillSync';
 
 export const GET = withApiHandler(async (ctx) => {
@@ -291,160 +290,39 @@ export const POST = withApiHandler(async (ctx) => {
     return NextResponse.json({ error: 'Valid positive amount (or priced purchase items) is required' }, { status: 400 });
   }
 
-  // Resolve destination branch for purchased stock; SALESPERSON is locked to own branch
+  // Resolve destination branch for purchased stock; SALESPERSON is locked to own DB branch
   let targetBranchId = normalizeInventoryBranchId(rawInventoryBranchId);
   if (appRole === 'SALESPERSON') {
-    const staffBranch = (user as any)?.branchId || null;
-    if (staffBranch) targetBranchId = staffBranch;
+    const staffBranch = await resolveStaffDbBranch(prisma, user?.id, ctx.branchId);
+    if (!staffBranch) {
+      return NextResponse.json({ error: 'Assigned branch could not be resolved for your account' }, { status: 400 });
+    }
+    targetBranchId = staffBranch.id;
   }
 
   // Handle atomic transaction (Vendor Ledger + Inventory Stock Update + Optional Immediate Payment)
-  const result = await prisma.$transaction(async (tx) => {
-    let targetRetailerId = retailerId;
-
-    if (!targetRetailerId && newRetailerName?.trim()) {
-      // Find or create vendor/retailer
-      let found = await tx.retailer.findFirst({
-        where: {
-          OR: [
-            { name: { equals: newRetailerName.trim(), mode: 'insensitive' } },
-            ...(newRetailerPhone ? [{ phone: { equals: newRetailerPhone.trim() } }] : []),
-          ],
-        },
-      });
-
-      if (!found) {
-        const resolvedPartyType = partyType === 'RETAILER' ? 'RETAILER' : 'VENDOR';
-        found = await tx.retailer.create({
-          data: {
-            name: newRetailerName.trim(),
-            shopName: newRetailerShop?.trim() || null,
-            phone: newRetailerPhone?.trim() || null,
-            partyType: resolvedPartyType,
-            category: category?.trim() || (resolvedPartyType === 'VENDOR' ? 'Raw Ingredients' : 'Retail Store'),
-            openingBalance: 0,
-            currentBalance: 0,
-          },
-        });
-      }
-      targetRetailerId = found.id;
-    }
-
-    if (!targetRetailerId) {
-      throw new Error('Supplier / Account must be selected or specified');
-    }
-
-    const retailer = await tx.retailer.findUnique({
-      where: { id: targetRetailerId },
-    });
-
-    if (!retailer) {
-      throw new Error('Supplier / Retailer account not found');
-    }
-
-    if (normalizedItems.length > 0 && retailer.partyType === 'RETAILER') {
-      throw new Error('Vendor purchase inventory sync is only allowed on Supplier (Vendor) bills.');
-    }
-
-    // Validate destination branch if specific branch selected & stock sync active
-    let branchLabel = 'Central Warehouse';
-    if (normalizedItems.length > 0 && targetBranchId !== null) {
-      const targetBranch = await tx.branch.findUnique({
-        where: { id: targetBranchId },
-        select: { id: true, name: true, code: true },
-      });
-      if (!targetBranch) {
-        throw new Error('Selected destination branch does not exist');
-      }
-      branchLabel = `${targetBranch.name} (${targetBranch.code})`;
-    }
-
-    const currentBalance = Number(retailer.currentBalance);
-    let delta = 0;
-
-    if (type === 'BILLING') {
-      delta = numericAmount; // Bill increases balance owed
-    } else if (type === 'PAYMENT') {
-      delta = -numericAmount;
-    } else if (type === 'RETURN') {
-      delta = -numericAmount;
-    } else if (type === 'ADJUSTMENT') {
-      delta = -numericAmount;
-    }
-
-    const balanceAfterBill = Math.max(0, currentBalance + delta);
-    const entryDate = date ? new Date(date) : new Date();
-
-    // Sync purchased items into target branch inventory inside the same DB transaction
-    let syncedItems: SyncedPurchaseItemRecord[] = [];
-    let inventorySynced = false;
-    if (normalizedItems.length > 0) {
-      syncedItems = await applyPurchaseItemsToBranchInventory(tx, normalizedItems, targetBranchId);
-      inventorySynced = syncedItems.length > 0;
-    }
-
-    const autoDesc = inventorySynced
-      ? formatPurchaseItemsDescription(syncedItems, branchLabel)
-      : null;
-    const finalDescription = description?.trim()
-      ? (autoDesc ? `${description.trim()} • ${autoDesc}` : description.trim())
-      : autoDesc;
-
-    const finalBalance = type === 'BILLING' && markPaidImmediately
-      ? currentBalance
-      : balanceAfterBill;
-
-    const updatedRetailer = await tx.retailer.update({
-      where: { id: targetRetailerId },
-      data: {
-        currentBalance: finalBalance,
-      },
-    });
-
-    const createdEntry = await tx.retailerLedgerEntry.create({
-      data: {
-        retailerId: targetRetailerId,
-        date: entryDate,
-        type: type as RetailerTransactionType,
+  const result = await prisma.$transaction(
+    (tx) =>
+      recordLedgerEntryWithInventoryTx(tx, {
+        retailerId,
+        newRetailerName,
+        newRetailerShop,
+        newRetailerPhone,
+        partyType,
+        category,
+        date,
+        type,
         amount: numericAmount,
-        paymentMethod: paymentMethod ? (paymentMethod as PaymentMethod) : 'CASH',
-        referenceNo: referenceNo?.trim() || null,
-        description: finalDescription,
-        balanceAfter: balanceAfterBill,
+        paymentMethod,
+        referenceNo,
+        description,
+        targetBranchId,
+        normalizedItems,
+        markPaidImmediately,
         createdById: user?.id || null,
-        inventoryBranchId: inventorySynced ? targetBranchId : null,
-        inventorySynced,
-        purchaseItems: inventorySynced ? (syncedItems as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
-      },
-      include: {
-        retailer: {
-          select: { id: true, name: true, shopName: true, currentBalance: true, partyType: true },
-        },
-        inventoryBranch: {
-          select: { id: true, name: true, code: true },
-        },
-      },
-    });
-
-    let paymentEntry = null;
-    if (type === 'BILLING' && markPaidImmediately) {
-      paymentEntry = await tx.retailerLedgerEntry.create({
-        data: {
-          retailerId: targetRetailerId,
-          date: new Date(entryDate.getTime() + 1000),
-          type: 'PAYMENT',
-          amount: numericAmount,
-          paymentMethod: paymentMethod ? (paymentMethod as PaymentMethod) : 'CASH',
-          referenceNo: referenceNo?.trim() || null,
-          description: `Paid immediately against purchase bill${referenceNo?.trim() ? ` (${referenceNo.trim()})` : ''}`,
-          balanceAfter: finalBalance,
-          createdById: user?.id || null,
-        },
-      });
-    }
-
-    return { createdEntry, paymentEntry, updatedRetailer, syncedItems, branchLabel };
-  }, { timeout: 30000 });
+      }),
+    { timeout: 30000 }
+  );
 
   return NextResponse.json({
     success: true,

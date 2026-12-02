@@ -13,7 +13,7 @@ interface VendorOption {
   name: string;
   shopName: string | null;
   category: string | null;
-  currentBalance: number;
+  currentBalance?: number | null;
 }
 
 interface BranchOption {
@@ -31,6 +31,9 @@ interface VendorPurchaseBillModalProps {
   defaultBranchId?: string;
   isSales?: boolean;
   lockedBranchName?: string;
+  submitUrl?: string;
+  externalVendors?: VendorOption[];
+  hideVendorBalance?: boolean;
 }
 
 export default function VendorPurchaseBillModal({
@@ -42,6 +45,9 @@ export default function VendorPurchaseBillModal({
   defaultBranchId = "CENTRAL",
   isSales = false,
   lockedBranchName,
+  submitUrl = "/api/v1/admin/accounts/logbook",
+  externalVendors,
+  hideVendorBalance = false,
 }: VendorPurchaseBillModalProps) {
   const [vendors, setVendors] = useState<VendorOption[]>([]);
   const [loadingVendors, setLoadingVendors] = useState(false);
@@ -72,6 +78,12 @@ export default function VendorPurchaseBillModal({
     setErrorMsg(null);
     setTargetBranchId(defaultBranchId === "ALL" ? "CENTRAL" : defaultBranchId || "CENTRAL");
 
+    if (externalVendors) {
+      setVendors(externalVendors);
+      if (externalVendors.length === 0) setIsNewVendor(true);
+      return;
+    }
+
     let active = true;
     const loadVendors = async () => {
       try {
@@ -92,7 +104,7 @@ export default function VendorPurchaseBillModal({
     return () => {
       active = false;
     };
-  }, [open, defaultBranchId]);
+  }, [open, defaultBranchId, externalVendors]);
 
   const itemsTotal = useMemo(
     () =>
@@ -150,7 +162,7 @@ export default function VendorPurchaseBillModal({
 
     try {
       setSubmitting(true);
-      const res = await fetch("/api/v1/admin/accounts/logbook", {
+      const res = await fetch(submitUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -261,8 +273,10 @@ export default function VendorPurchaseBillModal({
                 </option>
                 {vendors.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.shopName || v.name} {v.category ? `(${v.category})` : ""} — We Owe: ₹
-                    {Number(v.currentBalance).toLocaleString("en-IN")}
+                    {v.shopName || v.name} {v.category ? `(${v.category})` : ""}
+                    {!hideVendorBalance && v.currentBalance !== null && v.currentBalance !== undefined
+                      ? ` — We Owe: ₹${Number(v.currentBalance).toLocaleString("en-IN")}`
+                      : ""}
                   </option>
                 ))}
               </select>

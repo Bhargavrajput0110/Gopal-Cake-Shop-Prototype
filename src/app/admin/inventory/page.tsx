@@ -35,6 +35,7 @@ import {
 } from "@/lib/inventory/inventory-categories";
 import RawInventoryExplorer, { type RawInventoryItem } from "@/components/admin/inventory/RawInventoryExplorer";
 import VendorPurchaseBillModal from "@/components/admin/inventory/VendorPurchaseBillModal";
+import RawStockTransferModal from "@/components/admin/inventory/RawStockTransferModal";
 
 interface InventoryBatch {
   id: string;
@@ -267,6 +268,7 @@ export default function InventoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [showPurchaseBillModal, setShowPurchaseBillModal] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
   const [purchaseToast, setPurchaseToast] = useState<string | null>(null);
 
   // Best before date calculation helpers
@@ -507,6 +509,8 @@ export default function InventoryPage() {
         setShowBrownieModal(false);
         setShowPrepModal(false);
         setShowRawModal(false);
+        setShowPurchaseBillModal(false);
+        setShowTransferModal(false);
         setShowWastageModal(false);
         setDamageTarget(null);
         setEditTarget(null);
@@ -2531,6 +2535,7 @@ export default function InventoryPage() {
           onSelectCategory={setSelectedRawCategory}
           onOpenPrepTab={() => setActiveTab("PREP_STOCKS")}
           onOpenPurchaseBill={canRaw ? () => setShowPurchaseBillModal(true) : undefined}
+          onOpenTransferModal={canRaw && !isSales ? () => setShowTransferModal(true) : undefined}
           onOpenAddModal={handleOpenRaw}
           onOpenEditModal={(item) =>
             setEditTarget({
@@ -2598,6 +2603,19 @@ export default function InventoryPage() {
         defaultBranchId={selectedBranch === "ALL" ? "CENTRAL" : selectedBranch}
         isSales={isSales}
         lockedBranchName={branches.find((b) => b.id === (userBranchId || selectedBranch))?.name}
+      />
+
+      <RawStockTransferModal
+        open={showTransferModal}
+        onClose={() => setShowTransferModal(false)}
+        onTransferred={async (summaryMessage) => {
+          setPurchaseToast(summaryMessage);
+          setTimeout(() => setPurchaseToast(null), 5500);
+          await fetchInventory();
+        }}
+        catalogItems={rawIngredients}
+        branches={branches}
+        defaultFromBranchId={selectedBranch === "ALL" ? "CENTRAL" : selectedBranch}
       />
 
       {/* MODAL 1: Finished Cakes Inward (Barcodes & Best Before) */}

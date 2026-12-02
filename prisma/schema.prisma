@@ -49,6 +49,7 @@ model User {
   branch                 Branch?                 @relation("StaffBranch", fields: [branchId], references: [id])
   vendorTasks            VendorTask[]            @relation("VendorTasks")
   retailerLedgers        RetailerLedgerEntry[]   @relation("RetailerLedgerCreatedBy")
+  rawTransfers           RawStockTransfer[]      @relation("RawTransferActor")
 }
 
 model Customer {
@@ -90,9 +91,11 @@ model Branch {
   inventoryBatches  InventoryBatch[] @relation("BranchInventoryBatches")
   inventoryUnits    InventoryUnit[]  @relation("BranchInventoryUnits")
   rawIngredients    RawIngredient[]  @relation("BranchRawIngredients")
-  prepStocks        PrepStock[]           @relation("BranchPrepStocks")
-  brownieTrays      BrownieTray[]         @relation("BranchBrownieTrays")
-  purchaseLedgers   RetailerLedgerEntry[] @relation("BranchPurchaseLedgers")
+  prepStocks           PrepStock[]           @relation("BranchPrepStocks")
+  brownieTrays         BrownieTray[]         @relation("BranchBrownieTrays")
+  purchaseLedgers      RetailerLedgerEntry[] @relation("BranchPurchaseLedgers")
+  outgoingRawTransfers RawStockTransfer[]    @relation("RawTransferFrom")
+  incomingRawTransfers RawStockTransfer[]    @relation("RawTransferTo")
 }
 
 model Order {
@@ -1026,6 +1029,27 @@ model BrownieTray {
   @@index([status])
   @@index([trayCode])
 }
+
+model RawStockTransfer {
+  id              String   @id @default(cuid())
+  fromBranchId    String?
+  toBranchId      String?
+  items           Json
+  totalItemsCount Int      @default(1)
+  totalValue      Decimal  @default(0)
+  notes           String?
+  transferredById String?
+  createdAt       DateTime @default(now())
+
+  fromBranch      Branch?  @relation("RawTransferFrom", fields: [fromBranchId], references: [id])
+  toBranch        Branch?  @relation("RawTransferTo", fields: [toBranchId], references: [id])
+  transferredBy   User?    @relation("RawTransferActor", fields: [transferredById], references: [id])
+
+  @@index([fromBranchId])
+  @@index([toBranchId])
+  @@index([createdAt])
+}
+
 
 
 

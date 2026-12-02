@@ -1,4 +1,75 @@
 import { Prisma } from '@prisma/client';
+import { BRANCHES } from '@/lib/branches';
+
+export interface DbBranchSummary {
+  id: string;
+  name: string;
+  code: string;
+}
+
+/**
+ * Resolves any branch identifier (DB CUID, Branch.code like B_UMA, or slug/alias like 'uma')
+ * against actual rows in Postgres `Branch`. Returns null if no match is found.
+ */
+export function matchBranchFromList(
+  branches: DbBranchSummary[],
+  rawBranchRef?: string | null
+): DbBranchSummary | null {
+  if (!rawBranchRef) return null;
+  const trimmed = rawBranchRef.trim();
+  if (!trimmed || trimmed === 'CENTRAL' || trimmed === 'ALL' || trimmed === 'WAREHOUSE') {
+    return null;
+  }
+
+  const lower = trimmed.toLowerCase();
+  const exact = branches.find(
+    (b) => b.id === trimmed || b.code.toLowerCase() === lower || b.name.toLowerCase() === lower
+  );
+  if (exact) return exact;
+
+  // Match canonical BRANCHES aliases -> DB Branch (by CUID alias, code, or name)
+  const spec = BRANCHES.find(
+    (b) =>
+      b.id === lower ||
+      b.displayName.toLowerCase() === lower ||
+      b.shortName.toLowerCase() === lower ||
+      b.aliases.some((a) => a.toLowerCase() === lower)
+  );
+
+  if (!spec) return null;
+
+  return (
+    branches.find(
+      (b) =>
+        spec.aliases.some((a) => a.toLowerCase() === b.id.toLowerCase() || a.toLowerCase() === b.code.toLowerCase()) ||
+        b.name.toLowerCase().includes(spec.shortName.toLowerCase()) ||
+        (spec.id === 'elora' && b.name.toLowerCase().includes('elora')) ||
+        (spec.id === 'varasiya' && (b.name.toLowerCase().includes('varas') || b.name.toLowerCase().includes('waras')))
+    ) || null
+  );
+}
+
+export async function resolveStaffDbBranch(
+  tx: Pick<Prisma.TransactionClient, 'branch' | 'user'>,
+  userId?: string | null,
+  fallbackBranchRef?: string | null
+): Promise<DbBranchSummary | null> {
+  const activeBranches = await tx.branch.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, code: true },
+  });
+
+  if (userId) {
+    const dbUser = await tx.user.findUnique({
+      where: { id: userId },
+      select: { branchId: true },
+    });
+    const matchedFromUser = matchBranchFromList(activeBranches, dbUser?.branchId);
+    if (matchedFromUser) return matchedFromUser;
+  }
+
+  return matchBranchFromList(activeBranches, fallbackBranchRef);
+}
 
 export interface PurchaseBillLineInput {
   rawIngredientId?: string | null;
@@ -232,5 +303,168 @@ export async function reversePurchaseItemsFromInventory(
   }
 
   return reversedCount;
+}
+
+export interface RecordLedgerEntryWithInventoryParams {
+  retailerId?: string | null;
+  newRetailerName?: string | null;
+  newRetailerShop?: string | null;
+  newRetailerPhone?: string | null;
+  partyType?: string | null;
+  category?: string | null;
+  date?: string | Date | null;
+  type: 'BILLING' | 'PAYMENT' | 'RETURN' | 'ADJUSTMENT';
+  amount: number;
+  paymentMethod?: string | null;
+  referenceNo?: string | null;
+  description?: string | null;
+  targetBranchId: string | null;
+  normalizedItems: PurchaseBillLineInput[];
+  markPaidImmediately?: boolean;
+  createdById?: string | null;
+}
+
+export async function recordLedgerEntryWithInventoryTx(
+  tx: Prisma.TransactionClient,
+  params: RecordLedgerEntryWithInventoryParams
+) {
+  let targetRetailerId = params.retailerId || null;
+
+  if (!targetRetailerId && params.newRetailerName?.trim()) {
+    const cleanPhone = params.newRetailerPhone?.trim() || null;
+    let found = await tx.retailer.findFirst({
+      where: {
+        OR: [
+          { name: { equals: params.newRetailerName.trim(), mode: 'insensitive' } },
+          ...(cleanPhone ? [{ phone: { equals: cleanPhone } }] : []),
+        ],
+      },
+    });
+
+    if (!found) {
+      const resolvedPartyType = params.partyType === 'RETAILER' ? 'RETAILER' : 'VENDOR';
+      found = await tx.retailer.create({
+        data: {
+          name: params.newRetailerName.trim(),
+          shopName: params.newRetailerShop?.trim() || null,
+          phone: cleanPhone,
+          partyType: resolvedPartyType,
+          category:
+            params.category?.trim() ||
+            (resolvedPartyType === 'VENDOR' ? 'Raw Ingredients' : 'Retail Store'),
+          openingBalance: 0,
+          currentBalance: 0,
+        },
+      });
+    }
+    targetRetailerId = found.id;
+  }
+
+  if (!targetRetailerId) {
+    throw new Error('Supplier / Account must be selected or specified');
+  }
+
+  const retailer = await tx.retailer.findUnique({
+    where: { id: targetRetailerId },
+  });
+
+  if (!retailer) {
+    throw new Error('Supplier / Retailer account not found');
+  }
+
+  if (params.normalizedItems.length > 0 && retailer.partyType === 'RETAILER') {
+    throw new Error('Vendor purchase inventory sync is only allowed on Supplier (Vendor) bills.');
+  }
+
+  let branchLabel = 'Central Warehouse';
+  if (params.normalizedItems.length > 0 && params.targetBranchId !== null) {
+    const targetBranch = await tx.branch.findUnique({
+      where: { id: params.targetBranchId },
+      select: { id: true, name: true, code: true },
+    });
+    if (!targetBranch) {
+      throw new Error('Selected destination branch does not exist');
+    }
+    branchLabel = `${targetBranch.name} (${targetBranch.code})`;
+  }
+
+  const currentBalance = Number(retailer.currentBalance);
+  const delta = params.type === 'BILLING' ? params.amount : -params.amount;
+  const balanceAfterBill = Math.max(0, currentBalance + delta);
+  const entryDate = params.date ? new Date(params.date) : new Date();
+
+  let syncedItems: SyncedPurchaseItemRecord[] = [];
+  let inventorySynced = false;
+  if (params.normalizedItems.length > 0) {
+    syncedItems = await applyPurchaseItemsToBranchInventory(
+      tx,
+      params.normalizedItems,
+      params.targetBranchId
+    );
+    inventorySynced = syncedItems.length > 0;
+  }
+
+  const autoDesc = inventorySynced
+    ? formatPurchaseItemsDescription(syncedItems, branchLabel)
+    : null;
+  const finalDescription = params.description?.trim()
+    ? autoDesc
+      ? `${params.description.trim()} • ${autoDesc}`
+      : params.description.trim()
+    : autoDesc;
+
+  const finalBalance =
+    params.type === 'BILLING' && params.markPaidImmediately ? currentBalance : balanceAfterBill;
+
+  const updatedRetailer = await tx.retailer.update({
+    where: { id: targetRetailerId },
+    data: { currentBalance: finalBalance },
+  });
+
+  const resolvedMethod = (params.paymentMethod || 'CASH') as any;
+
+  const createdEntry = await tx.retailerLedgerEntry.create({
+    data: {
+      retailerId: targetRetailerId,
+      date: entryDate,
+      type: params.type as any,
+      amount: params.amount,
+      paymentMethod: resolvedMethod,
+      referenceNo: params.referenceNo?.trim() || null,
+      description: finalDescription,
+      balanceAfter: balanceAfterBill,
+      createdById: params.createdById || null,
+      inventoryBranchId: inventorySynced ? params.targetBranchId : null,
+      inventorySynced,
+      purchaseItems: inventorySynced ? (syncedItems as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+    },
+    include: {
+      retailer: {
+        select: { id: true, name: true, shopName: true, currentBalance: true, partyType: true },
+      },
+      inventoryBranch: {
+        select: { id: true, name: true, code: true },
+      },
+    },
+  });
+
+  let paymentEntry = null;
+  if (params.type === 'BILLING' && params.markPaidImmediately) {
+    paymentEntry = await tx.retailerLedgerEntry.create({
+      data: {
+        retailerId: targetRetailerId,
+        date: new Date(entryDate.getTime() + 1000),
+        type: 'PAYMENT',
+        amount: params.amount,
+        paymentMethod: resolvedMethod,
+        referenceNo: params.referenceNo?.trim() || null,
+        description: `Paid immediately against purchase bill${params.referenceNo?.trim() ? ` (${params.referenceNo.trim()})` : ''}`,
+        balanceAfter: finalBalance,
+        createdById: params.createdById || null,
+      },
+    });
+  }
+
+  return { createdEntry, paymentEntry, updatedRetailer, syncedItems, branchLabel };
 }
 

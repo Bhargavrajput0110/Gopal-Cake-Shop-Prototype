@@ -48,6 +48,7 @@ interface RawInventoryExplorerProps {
   onSelectCategory: (cat: string) => void;
   onOpenPrepTab: () => void;
   onOpenPurchaseBill?: () => void;
+  onOpenTransferModal?: () => void;
   onOpenAddModal: (defaultCategory?: string, defaultSubGroup?: string) => void;
   onOpenEditModal: (item: RawInventoryItem) => void;
   onDeleteItem: (id: string, name: string) => void;
@@ -78,6 +79,7 @@ export default function RawInventoryExplorer({
   onSelectCategory,
   onOpenPrepTab,
   onOpenPurchaseBill,
+  onOpenTransferModal,
   onOpenAddModal,
   onOpenEditModal,
   onDeleteItem,
@@ -327,6 +329,17 @@ export default function RawInventoryExplorer({
 
             {canRaw && (
               <div className="flex items-center gap-2 flex-wrap shrink-0">
+                {onOpenTransferModal && !isSales && (
+                  <button
+                    type="button"
+                    onClick={onOpenTransferModal}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-800 hover:bg-[#FAF5EE] text-foreground border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] font-bold text-xs uppercase tracking-wider shadow-xs transition-all active:scale-95"
+                    title="Send stock from Central Warehouse (Warasiya) or between branches"
+                  >
+                    <span>🚚</span>
+                    <span>Send to Branch</span>
+                  </button>
+                )}
                 {onOpenPurchaseBill && (
                   <button
                     type="button"
