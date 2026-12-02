@@ -92,7 +92,22 @@ export async function POST(req: NextRequest) {
     if (!allowed) return NextResponse.json({ success: false, error: 'Forbidden: Raw Ingredients access not permitted.' }, { status: 403 });
 
     const body = await req.json();
-    const { name, category, currentStock, unit, minAlertLevel, costPerUnit, branchId: rawBranchId, notes, bestBeforeDate, shelfLifeDays, action = 'CREATE_OR_UPDATE' } = body;
+    const {
+      name,
+      category,
+      subCategory,
+      variantLabel,
+      sellingPrice,
+      currentStock,
+      unit,
+      minAlertLevel,
+      costPerUnit,
+      branchId: rawBranchId,
+      notes,
+      bestBeforeDate,
+      shelfLifeDays,
+      action = 'CREATE_OR_UPDATE'
+    } = body;
 
     const branchId = effectiveBranchId(rawBranchId, role, session);
 
@@ -160,6 +175,9 @@ export async function POST(req: NextRequest) {
         where: { id: existing.id },
         data: {
           category: category || existing.category,
+          subCategory: subCategory !== undefined ? (subCategory || null) : existing.subCategory,
+          variantLabel: variantLabel !== undefined ? (variantLabel || null) : existing.variantLabel,
+          sellingPrice: sellingPrice !== undefined ? (sellingPrice !== null && sellingPrice !== '' ? Number(sellingPrice) : null) : existing.sellingPrice,
           currentStock: currentStock !== undefined ? Number(currentStock) : existing.currentStock,
           unit: unit || existing.unit,
           minAlertLevel: minAlertLevel !== undefined ? Number(minAlertLevel) : existing.minAlertLevel,
@@ -173,7 +191,10 @@ export async function POST(req: NextRequest) {
       ingredient = await prisma.rawIngredient.create({
         data: {
           name: name.trim(),
-          category: category || 'Dairy',
+          category: category || 'Basic Baking Ingredients',
+          subCategory: subCategory || null,
+          variantLabel: variantLabel || null,
+          sellingPrice: sellingPrice !== undefined && sellingPrice !== null && sellingPrice !== '' ? Number(sellingPrice) : null,
           currentStock: Number(currentStock) || 0,
           unit: unit || 'kg',
           minAlertLevel: Number(minAlertLevel) || 5,
@@ -209,13 +230,16 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { id, name, category, currentStock, unit, minAlertLevel, costPerUnit, bestBeforeDate, notes } = body;
+    const { id, name, category, subCategory, variantLabel, sellingPrice, currentStock, unit, minAlertLevel, costPerUnit, bestBeforeDate, notes } = body;
 
     if (!id) return NextResponse.json({ success: false, error: 'Ingredient ID required' }, { status: 400 });
 
     const dataToUpdate: any = {};
     if (name !== undefined) dataToUpdate.name = name.trim();
     if (category !== undefined) dataToUpdate.category = category;
+    if (subCategory !== undefined) dataToUpdate.subCategory = subCategory || null;
+    if (variantLabel !== undefined) dataToUpdate.variantLabel = variantLabel || null;
+    if (sellingPrice !== undefined) dataToUpdate.sellingPrice = sellingPrice !== null && sellingPrice !== '' ? Number(sellingPrice) : null;
     if (currentStock !== undefined) dataToUpdate.currentStock = Number(currentStock);
     if (unit !== undefined) dataToUpdate.unit = unit;
     if (minAlertLevel !== undefined) dataToUpdate.minAlertLevel = Number(minAlertLevel);

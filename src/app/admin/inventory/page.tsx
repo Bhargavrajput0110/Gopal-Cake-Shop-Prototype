@@ -27,6 +27,13 @@ import {
   ArchiveBook,
   TrendUp
 } from "iconsax-react";
+import {
+  INVENTORY_SUPER_GROUPS,
+  INVENTORY_CATEGORY_META,
+  RAW_CATEGORY_ORDER,
+  INVENTORY_UNITS,
+  getCategoryMeta
+} from "@/lib/inventory/inventory-categories";
 
 interface InventoryBatch {
   id: string;
@@ -96,10 +103,13 @@ interface RawIngredient {
   id: string;
   name: string;
   category: string;
+  subCategory?: string | null;
+  variantLabel?: string | null;
   currentStock: number;
   unit: string;
   minAlertLevel: number;
   costPerUnit: number;
+  sellingPrice?: number | null;
   notes?: string | null;
   bestBeforeDate?: string | null;
   branch?: { id: string; name: string; code: string } | null;
@@ -249,6 +259,9 @@ export default function InventoryPage() {
   const [rawIngredients, setRawIngredients] = useState<RawIngredient[]>([]);
   const [rawStats, setRawStats] = useState({ totalItemsCount: 0, totalStockKg: 0, lowStockAlerts: 0 });
   const [selectedRawCategory, setSelectedRawCategory] = useState<string>("ALL");
+  const [selectedRawSubGroup, setSelectedRawSubGroup] = useState<string>("ALL");
+  const [showAllRawFlat, setShowAllRawFlat] = useState<boolean>(false);
+  const [showLowStockOnly, setShowLowStockOnly] = useState<boolean>(false);
 
   // Branch & Filter Controls
   const [branches, setBranches] = useState<{ id: string; name: string; code: string }[]>([]);
@@ -308,11 +321,14 @@ export default function InventoryPage() {
   const [showRawModal, setShowRawModal] = useState(false);
   const [rawBranch, setRawBranch] = useState("ALL");
   const [rawName, setRawName] = useState("");
-  const [rawCategory, setRawCategory] = useState("Dairy");
-  const [rawStockVal, setRawStockVal] = useState(50);
-  const [rawUnitVal, setRawUnitVal] = useState("kg");
-  const [rawMinAlertVal, setRawMinAlertVal] = useState(15);
-  const [rawCostVal, setRawCostVal] = useState(100);
+  const [rawCategory, setRawCategory] = useState("Basic Baking Ingredients");
+  const [rawSubCategory, setRawSubCategory] = useState("General");
+  const [rawVariantLabel, setRawVariantLabel] = useState("");
+  const [rawStockVal, setRawStockVal] = useState(0);
+  const [rawUnitVal, setRawUnitVal] = useState("pcs");
+  const [rawMinAlertVal, setRawMinAlertVal] = useState(2);
+  const [rawCostVal, setRawCostVal] = useState(0);
+  const [rawSellingPrice, setRawSellingPrice] = useState("");
   const [rawBestBefore, setRawBestBefore] = useState<string>(getFutureDateStr(30));
 
   // 6. Universal Edit / Modify Modal State
@@ -321,7 +337,9 @@ export default function InventoryPage() {
     id: string;
     title: string;
     price?: number;
+    sellingPrice?: number | "";
     qty?: number;
+    minAlertLevel?: number;
     weight?: string;
     flavor?: string;
     status?: string;
@@ -329,6 +347,8 @@ export default function InventoryPage() {
     notes?: string;
     unit?: string;
     category?: string;
+    subCategory?: string;
+    variantLabel?: string;
   } | null>(null);
 
   // Thermal Barcode Print Preview Modal
@@ -532,10 +552,22 @@ export default function InventoryPage() {
     setShowPrepModal(true);
   };
 
+  const handleSelectRawCategory = (cat: string) => {
+    setSelectedRawCategory(cat);
+    setSelectedRawSubGroup("ALL");
+  };
+
   const handleOpenRaw = () => {
     if (isSales && userBranchId) setRawBranch(userBranchId);
     else if (selectedBranch !== "ALL") setRawBranch(selectedBranch);
     else setRawBranch("ALL");
+    setRawName("");
+    setRawCategory(selectedRawCategory !== "ALL" ? selectedRawCategory : "Basic Baking Ingredients");
+    setRawSubCategory(
+      selectedRawCategory !== "ALL" && selectedRawSubGroup !== "ALL" ? selectedRawSubGroup : "General"
+    );
+    setRawVariantLabel("");
+    setRawSellingPrice("");
     setShowRawModal(true);
   };
 
@@ -755,10 +787,13 @@ export default function InventoryPage() {
         body: JSON.stringify({
           name: rawName.trim(),
           category: rawCategory,
+          subCategory: rawSubCategory.trim() || null,
+          variantLabel: rawVariantLabel.trim() || null,
           currentStock: rawStockVal,
           unit: rawUnitVal,
           minAlertLevel: rawMinAlertVal,
           costPerUnit: rawCostVal,
+          sellingPrice: rawSellingPrice.trim() !== "" ? Number(rawSellingPrice) : null,
           branchId: rawBranch !== "ALL" ? rawBranch : null,
           bestBeforeDate: rawBestBefore
         })
@@ -900,9 +935,17 @@ export default function InventoryPage() {
           body: JSON.stringify({
             id: editTarget.id,
             name: editTarget.title,
+            category: editTarget.category,
+            subCategory: editTarget.subCategory?.trim() || null,
+            variantLabel: editTarget.variantLabel?.trim() || null,
             currentStock: editTarget.qty,
+            minAlertLevel: editTarget.minAlertLevel,
             unit: editTarget.unit,
             costPerUnit: editTarget.price,
+            sellingPrice:
+              editTarget.sellingPrice === "" || editTarget.sellingPrice === undefined
+                ? null
+                : Number(editTarget.sellingPrice),
             notes: editTarget.notes,
             bestBeforeDate: editTarget.bestBeforeDate || null
           })
@@ -1158,14 +1201,57 @@ export default function InventoryPage() {
     return counts;
   }, [prepItems]);
 
-  const rawCategoryCounts = React.useMemo(() => {
-    const counts: Record<string, number> = { ALL: rawIngredients.length };
+  const rawCategorySummary = React.useMemo(() => {
+    const map: Record<string, { total: number; stocked: number; lowActive: number; zeroCount: number; subGroups: Set<string> }> = {};
     for (const r of rawIngredients) {
       const cat = r.category || "Uncategorized";
-      counts[cat] = (counts[cat] || 0) + 1;
+      if (!map[cat]) {
+        map[cat] = { total: 0, stocked: 0, lowActive: 0, zeroCount: 0, subGroups: new Set() };
+      }
+      const stock = Number(r.currentStock);
+      const alert = Number(r.minAlertLevel);
+      map[cat].total += 1;
+      if (stock > 0) map[cat].stocked += 1;
+      else map[cat].zeroCount += 1;
+      if (stock > 0 && stock <= alert) map[cat].lowActive += 1;
+      if (r.subCategory && r.subCategory !== "General") {
+        map[cat].subGroups.add(r.subCategory);
+      }
+    }
+    return map;
+  }, [rawIngredients]);
+
+  const rawCategoryCounts = React.useMemo(() => {
+    const counts: Record<string, number> = { ALL: rawIngredients.length };
+    for (const cat of RAW_CATEGORY_ORDER) {
+      if (rawCategorySummary[cat]) counts[cat] = rawCategorySummary[cat].total;
+    }
+    for (const [cat, stat] of Object.entries(rawCategorySummary)) {
+      if (!(cat in counts)) counts[cat] = stat.total;
     }
     return counts;
-  }, [rawIngredients]);
+  }, [rawIngredients.length, rawCategorySummary]);
+
+  const rawSubGroupCounts = React.useMemo(() => {
+    if (selectedRawCategory === "ALL") return {} as Record<string, number>;
+    const inCat = rawIngredients.filter((r) => (r.category || "Uncategorized") === selectedRawCategory);
+    const counts: Record<string, number> = { ALL: inCat.length };
+    for (const r of inCat) {
+      const sg = r.subCategory?.trim() || "General";
+      counts[sg] = (counts[sg] || 0) + 1;
+    }
+    return counts;
+  }, [rawIngredients, selectedRawCategory]);
+
+  const customRawCategories = React.useMemo(() => {
+    const standardSet = new Set(INVENTORY_CATEGORY_META.map((c) => c.name));
+    return Object.keys(rawCategorySummary).filter((cat) => !standardSet.has(cat));
+  }, [rawCategorySummary]);
+
+  const activeLowRawCount = React.useMemo(
+    () => rawIngredients.filter((r) => Number(r.currentStock) > 0 && Number(r.currentStock) <= Number(r.minAlertLevel)).length,
+    [rawIngredients]
+  );
 
   const filteredPrep = prepItems.filter((p) => {
     if (selectedPrepCategory !== "ALL" && p.category !== selectedPrepCategory) return false;
@@ -1184,12 +1270,18 @@ export default function InventoryPage() {
 
   const filteredRaw = rawIngredients.filter((r) => {
     if (selectedRawCategory !== "ALL" && r.category !== selectedRawCategory) return false;
+    if (selectedRawCategory !== "ALL" && selectedRawSubGroup !== "ALL") {
+      if ((r.subCategory?.trim() || "General") !== selectedRawSubGroup) return false;
+    }
     if (showExpiredOnly && !isItemExpired(r.bestBeforeDate)) return false;
+    if (showLowStockOnly && Number(r.currentStock) > Number(r.minAlertLevel)) return false;
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
       r.name.toLowerCase().includes(q) ||
       r.category.toLowerCase().includes(q) ||
+      (r.subCategory && r.subCategory.toLowerCase().includes(q)) ||
+      (r.variantLabel && r.variantLabel.toLowerCase().includes(q)) ||
       (r.notes && r.notes.toLowerCase().includes(q))
     );
   });
@@ -2459,201 +2551,597 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {/* 8. Tab 5: Raw Ingredients & Store Stock */}
-      {activeTab === "RAW_INGREDIENTS" && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-3xl bg-zinc-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
-            <div>
-              <h3 className="font-black text-sm flex items-center gap-1.5">
-                <Layer size={18} variant="Bold" />
-                <span>Raw Materials, Packaging, Ready Bakes &amp; Party Stock</span>
-              </h3>
-              <p className="text-xs text-zinc-300 mt-0.5">
-                Tracks ingredients, fondants, colours, packaging boxes/boards, ready bakes, toppers &amp; party supplies.
-              </p>
-            </div>
-            <button
-              onClick={handleOpenRaw}
-              className="px-4 py-2 bg-white text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm hover:bg-zinc-100 shrink-0"
-            >
-              + Add Material / Product
-            </button>
-          </div>
+      {/* 8. Tab 5: Raw Ingredients & Store Stock (Clickable Category Explorer + Items) */}
+      {activeTab === "RAW_INGREDIENTS" && (() => {
+        const isShowingIndex =
+          selectedRawCategory === "ALL" &&
+          !showAllRawFlat &&
+          !searchQuery.trim() &&
+          !showLowStockOnly &&
+          !showExpiredOnly;
+        const selectedMeta = selectedRawCategory !== "ALL" ? getCategoryMeta(selectedRawCategory) : null;
+        const selectedCatStats = selectedRawCategory !== "ALL" ? rawCategorySummary[selectedRawCategory] : null;
+        const subGroupEntries = Object.entries(rawSubGroupCounts).filter(([k]) => k !== "ALL");
+        const showSubGroupPills =
+          selectedRawCategory !== "ALL" &&
+          (subGroupEntries.length > 1 || (subGroupEntries.length === 1 && subGroupEntries[0][0] !== "General"));
 
-          {/* Raw & Store Category Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            {Object.entries(rawCategoryCounts).map(([cat, count]) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedRawCategory(cat)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 border ${
-                  selectedRawCategory === cat
-                    ? "bg-zinc-800 text-white border-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 shadow-xs"
-                    : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
-                }`}
-              >
-                {cat === "ALL" ? "All Items" : cat} ({count})
-              </button>
-            ))}
-          </div>
+        return (
+          <div className="space-y-4">
+            {/* Top Header Bar */}
+            <div className="p-4 rounded-3xl bg-zinc-900 dark:bg-zinc-800/90 border border-zinc-700/60 text-white flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-md">
+              <div className="space-y-1">
+                {selectedMeta ? (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectRawCategory("ALL")}
+                      className="px-2.5 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-all flex items-center gap-1"
+                    >
+                      <span>← All Categories</span>
+                    </button>
+                    <h3 className="font-black text-base flex items-center gap-1.5">
+                      <span>{selectedMeta.emoji}</span>
+                      <span>{selectedMeta.name}</span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15">
+                        {selectedCatStats?.total ?? filteredRaw.length} items
+                      </span>
+                    </h3>
+                  </div>
+                ) : (
+                  <h3 className="font-black text-sm flex items-center gap-1.5">
+                    <Layer size={18} variant="Bold" />
+                    <span>All Store Inventory — Clickable Categories ({rawIngredients.length} Items)</span>
+                  </h3>
+                )}
+                <p className="text-xs text-zinc-300">
+                  {selectedMeta
+                    ? selectedMeta.description
+                    : "Tap any category card below to browse baking supplies, toppings, decorations, ready bakes, packaging & tools."}
+                </p>
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredRaw.map((item) => {
-              const isLow = Number(item.currentStock) <= Number(item.minAlertLevel);
-              const expired = isItemExpired(item.bestBeforeDate);
-
-              return (
-                <div
-                  key={item.id}
-                  className={`p-4 rounded-3xl border shadow-xs space-y-3 ${expired
-                      ? "bg-rose-50/60 dark:bg-rose-950/20 border-rose-300"
-                      : isLow
-                        ? "bg-rose-500/5 border-rose-200"
-                        : "bg-card border-border"
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <div className="inline-flex rounded-xl bg-white/10 p-0.5 border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectRawCategory("ALL");
+                      setShowAllRawFlat(false);
+                      setShowLowStockOnly(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                      isShowingIndex ? "bg-white text-zinc-900 shadow-xs" : "text-zinc-200 hover:text-white"
                     }`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-zinc-500/10 text-zinc-700 dark:text-zinc-300">
-                          {item.category}
-                        </span>
-                        {item.notes && (
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                            {item.notes}
-                          </span>
-                        )}
-                        {item.bestBeforeDate && (
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${expired ? "bg-rose-600 text-white" : "bg-secondary text-muted-foreground"
-                            }`}>
-                            {expired ? "⛔ EXPIRED" : `Best Before: ${formatDateShort(item.bestBeforeDate)}`}
-                          </span>
-                        )}
-                      </div>
-                      <h4 className="font-bold text-sm text-foreground mt-1.5">{item.name}</h4>
-                      <p className="text-[10px] text-muted-foreground">
-                        Location: <strong>{item.branch ? item.branch.name : "Central Warehouse"}</strong>
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      {canEditDelete && (
-                        <>
-                          <button
-                            onClick={() => setEditTarget({
-                              type: "RAW",
-                              id: item.id,
-                              title: item.name,
-                              qty: Number(item.currentStock),
-                              unit: item.unit,
-                              price: Number(item.costPerUnit),
-                              notes: item.notes || "",
-                              bestBeforeDate: item.bestBeforeDate ? new Date(item.bestBeforeDate).toISOString().split("T")[0] : ""
-                            })}
-                            className="p-1 hover:text-foreground text-muted-foreground"
-                            title="Edit Item"
-                          >
-                            <Edit2 size={15} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteItem("RAW", item.id, item.name)}
-                            className="p-1 hover:text-rose-600 text-muted-foreground"
-                            title="Delete Item"
-                          >
-                            <Trash size={15} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-3 bg-secondary/40 rounded-2xl flex items-center justify-between text-xs">
-                    <div>
-                      <span className="text-[10px] text-muted-foreground block">Current Stock</span>
-                      <div className="flex items-center gap-2">
-                        <span className={`font-black text-base ${isLow ? "text-rose-600" : "text-foreground"}`}>
-                          {Number(item.currentStock)} {item.unit}
-                        </span>
-                        <button
-                          onClick={() => setEditTarget({
-                            type: "RAW",
-                            id: item.id,
-                            title: item.name,
-                            qty: Number(item.currentStock),
-                            unit: item.unit,
-                            price: Number(item.costPerUnit),
-                            notes: item.notes || "",
-                            bestBeforeDate: item.bestBeforeDate ? new Date(item.bestBeforeDate).toISOString().split("T")[0] : ""
-                          })}
-                          className="px-2 py-0.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-[10px] font-bold transition-all flex items-center gap-1 active:scale-95 border border-primary/20"
-                          title="Click to directly edit raw ingredient stock"
-                        >
-                          <Edit2 size={11} />
-                          <span>Edit</span>
-                        </button>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[10px] text-muted-foreground block">Reorder Alert</span>
-                      <span className="font-bold text-muted-foreground">{Number(item.minAlertLevel)} {item.unit}</span>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-1 flex-wrap">
-                    <span className="text-[10px] text-muted-foreground font-bold">Quick Adjust:</span>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        onClick={() => handleQuickAdjustRaw(item.id, 1, "SUBTRACT")}
-                        className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-rose-500/20 hover:text-rose-600"
-                        title="Deduct 1"
-                      >
-                        -1
-                      </button>
-                      <button
-                        onClick={() => handleQuickAdjustRaw(item.id, 5, "SUBTRACT")}
-                        className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-rose-500/20 hover:text-rose-600"
-                        title="Deduct 5"
-                      >
-                        -5
-                      </button>
-                      <button
-                        onClick={() => handleQuickAdjustRaw(item.id, 10, "ADD")}
-                        className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-emerald-500/20 hover:text-emerald-600"
-                        title="Add 10"
-                      >
-                        +10
-                      </button>
-                      <button
-                        onClick={() => handleQuickAdjustRaw(item.id, 50, "ADD")}
-                        className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-emerald-500/20 hover:text-emerald-600"
-                        title="Add 50"
-                      >
-                        +50
-                      </button>
-                      <button
-                        onClick={() =>
-                          setCustomQtyModal({
-                            id: item.id,
-                            name: item.name,
-                            unit: item.unit,
-                            type: "RAW",
-                            inputVal: "",
-                            op: "SUBTRACT",
-                          })
-                        }
-                        className="px-2 py-1 rounded-lg bg-primary/10 text-primary text-[10px] font-bold hover:bg-primary hover:text-primary-foreground transition-all active:scale-95 border border-primary/20"
-                        title="Adjust custom quantity"
-                      >
-                        Custom ±
-                      </button>
-                    </div>
-                  </div>
+                  >
+                    📁 Categories ({Object.keys(rawCategorySummary).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectRawCategory("ALL");
+                      setShowAllRawFlat(true);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                      selectedRawCategory === "ALL" && showAllRawFlat
+                        ? "bg-white text-zinc-900 shadow-xs"
+                        : "text-zinc-200 hover:text-white"
+                    }`}
+                  >
+                    📋 Full List ({rawIngredients.length})
+                  </button>
                 </div>
-              );
-            })}
+
+                <button
+                  type="button"
+                  onClick={() => setShowLowStockOnly((prev) => !prev)}
+                  className={`px-3 py-2 rounded-xl text-[11px] font-bold transition-all border ${
+                    showLowStockOnly
+                      ? "bg-rose-500 text-white border-rose-400 shadow-sm"
+                      : "bg-white/10 text-zinc-100 border-white/15 hover:bg-white/20"
+                  }`}
+                  title="Show items at or below minimum stock alert"
+                >
+                  ⚠️ Need Restock / 0 Stock {activeLowRawCount > 0 ? `(${activeLowRawCount} Active)` : ""}
+                </button>
+
+                {canRaw && (
+                  <button
+                    type="button"
+                    onClick={handleOpenRaw}
+                    className="px-4 py-2 bg-white text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm hover:bg-zinc-100 shrink-0"
+                  >
+                    + Add Material / Product
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* VIEW A: CLICKABLE 4-SECTION CATEGORY INDEX (Excel Category Index Style) */}
+            {isShowingIndex ? (
+              <div className="space-y-6">
+                {/* Kitchen Prepared Shortcut Card (Category #1 of 33) */}
+                {canPrep && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("PREP_STOCKS")}
+                    className="w-full text-left p-4 rounded-3xl border border-amber-300/80 dark:border-amber-800/60 bg-gradient-to-r from-amber-50/90 to-orange-50/70 dark:from-amber-950/30 dark:to-orange-950/20 hover:border-amber-500 transition-all shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-2xl shrink-0">
+                        🥣
+                      </span>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-sm text-foreground">
+                            Cake &amp; Bun Base (Prepared in Kitchen)
+                          </span>
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/20">
+                            {prepItems.length} Items
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Warasiya Factory sponges, buns, white cream, truffle cream, white truffle &amp; swiss cream.
+                        </p>
+                      </div>
+                    </div>
+                    <span className="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold text-xs uppercase tracking-wider group-hover:bg-amber-700 transition-all shrink-0 self-start sm:self-center">
+                      Open Kitchen Prep →
+                    </span>
+                  </button>
+                )}
+
+                {/* 4 Super-Group Category Sections */}
+                {INVENTORY_SUPER_GROUPS.map((group) => {
+                  const groupCats = INVENTORY_CATEGORY_META.filter(
+                    (c) => c.superGroupId === group.id && (rawCategorySummary[c.name]?.total ?? 0) > 0
+                  );
+                  if (groupCats.length === 0) return null;
+                  const groupTotalItems = groupCats.reduce(
+                    (sum, c) => sum + (rawCategorySummary[c.name]?.total ?? 0),
+                    0
+                  );
+
+                  return (
+                    <section key={group.id} className="space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2 px-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl">{group.emoji}</span>
+                          <div>
+                            <h4 className="font-black text-sm text-foreground">{group.title}</h4>
+                            <p className="text-[11px] text-muted-foreground">{group.subtitle}</p>
+                          </div>
+                        </div>
+                        <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border ${group.badgeClass}`}>
+                          {groupCats.length} Categories · {groupTotalItems} Items
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                        {groupCats.map((catMeta) => {
+                          const stat = rawCategorySummary[catMeta.name] || {
+                            total: 0,
+                            stocked: 0,
+                            lowActive: 0,
+                            zeroCount: 0,
+                            subGroups: new Set<string>(),
+                          };
+                          const previewGroups = Array.from(stat.subGroups).slice(0, 3);
+
+                          return (
+                            <button
+                              key={catMeta.name}
+                              type="button"
+                              onClick={() => handleSelectRawCategory(catMeta.name)}
+                              className={`text-left p-4 rounded-3xl bg-card border shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3 group active:scale-[0.99] ${group.cardAccentClass}`}
+                            >
+                              <div className="space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="w-10 h-10 rounded-2xl bg-secondary/70 border border-border/60 flex items-center justify-center text-xl shrink-0">
+                                    {catMeta.emoji}
+                                  </span>
+                                  <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-secondary text-foreground border border-border/60">
+                                    {stat.total} {stat.total === 1 ? "item" : "items"}
+                                  </span>
+                                </div>
+                                <div>
+                                  <h5 className="font-black text-sm text-foreground group-hover:text-primary transition-colors leading-snug">
+                                    {catMeta.name}
+                                  </h5>
+                                  <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
+                                    {catMeta.description}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="space-y-2 pt-2 border-t border-border/50">
+                                {previewGroups.length > 0 && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {previewGroups.map((sg) => (
+                                      <span
+                                        key={sg}
+                                        className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-secondary/80 text-muted-foreground"
+                                      >
+                                        {sg}
+                                      </span>
+                                    ))}
+                                    {stat.subGroups.size > 3 && (
+                                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-secondary/80 text-muted-foreground">
+                                        +{stat.subGroups.size - 3} more
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {stat.stocked > 0 ? (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                        {stat.stocked} In Stock
+                                      </span>
+                                    ) : (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                                        Needs Stock Count
+                                      </span>
+                                    )}
+                                    {stat.lowActive > 0 && (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
+                                        ⚠️ {stat.lowActive} Low
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-[11px] font-black text-primary group-hover:translate-x-0.5 transition-transform">
+                                    OPEN →
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
+
+                {/* Custom Categories Added Later */}
+                {customRawCategories.length > 0 && (
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2 px-1">
+                      <span className="text-xl">📋</span>
+                      <div>
+                        <h4 className="font-black text-sm text-foreground">Custom Categories</h4>
+                        <p className="text-[11px] text-muted-foreground">Additional categories added manually</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {customRawCategories.map((cat) => {
+                        const stat = rawCategorySummary[cat];
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => handleSelectRawCategory(cat)}
+                            className="text-left p-4 rounded-3xl bg-card border border-border hover:border-primary shadow-xs hover:shadow-md transition-all flex items-center justify-between gap-3"
+                          >
+                            <div>
+                              <h5 className="font-black text-sm text-foreground">{cat}</h5>
+                              <span className="text-xs text-muted-foreground">{stat?.total ?? 0} items</span>
+                            </div>
+                            <span className="text-xs font-black text-primary">OPEN →</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+              </div>
+            ) : (
+              /* VIEW B: SELECTED CATEGORY ITEMS / FULL SEARCHABLE LIST */
+              <div className="space-y-3">
+                {/* Category Filter Strip */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                  {Object.entries(rawCategoryCounts).map(([cat, count]) => {
+                    const meta = cat !== "ALL" ? getCategoryMeta(cat) : null;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => handleSelectRawCategory(cat)}
+                        className={`px-3 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all shrink-0 border flex items-center gap-1.5 ${
+                          selectedRawCategory === cat
+                            ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100 shadow-sm"
+                            : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-secondary/60"
+                        }`}
+                      >
+                        <span>{cat === "ALL" ? "All Categories" : `${meta?.emoji || "📦"} ${cat}`}</span>
+                        <span className="opacity-70 text-[10px]">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Sub-Group (Item Group) Filter Pills when inside a Category */}
+                {showSubGroupPills && (
+                  <div className="flex items-center gap-1.5 flex-wrap p-2.5 rounded-2xl bg-secondary/40 border border-border/60">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground px-1">
+                      Item Group:
+                    </span>
+                    {Object.entries(rawSubGroupCounts).map(([sg, count]) => (
+                      <button
+                        key={sg}
+                        type="button"
+                        onClick={() => setSelectedRawSubGroup(sg)}
+                        className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all border ${
+                          selectedRawSubGroup === sg
+                            ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                            : "bg-background text-foreground border-border hover:bg-secondary"
+                        }`}
+                      >
+                        {sg === "ALL" ? `All Groups (${count})` : `${sg} (${count})`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Result Counter Banner */}
+                <div className="flex items-center justify-between text-xs text-muted-foreground px-1 flex-wrap gap-2">
+                  <span>
+                    Showing <strong className="text-foreground">{filteredRaw.length}</strong>{" "}
+                    {filteredRaw.length === 1 ? "item" : "items"}
+                    {searchQuery ? ` matching "${searchQuery}"` : ""}
+                    {showLowStockOnly ? " (at/below reorder alert)" : ""}
+                  </span>
+                  {(selectedRawCategory !== "ALL" || selectedRawSubGroup !== "ALL" || showLowStockOnly || searchQuery) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSelectRawCategory("ALL");
+                        setShowAllRawFlat(false);
+                        setShowLowStockOnly(false);
+                      }}
+                      className="text-primary font-bold hover:underline"
+                    >
+                      ← Back to Category Index
+                    </button>
+                  )}
+                </div>
+
+                {filteredRaw.length === 0 ? (
+                  <div className="p-10 rounded-3xl bg-card border border-border text-center space-y-2">
+                    <p className="font-bold text-sm text-foreground">No inventory items match this filter.</p>
+                    <p className="text-xs text-muted-foreground">
+                      Try clearing your search or switching back to All Categories.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredRaw.map((item) => {
+                      const stockNum = Number(item.currentStock);
+                      const minAlertNum = Number(item.minAlertLevel);
+                      const isLowActive = stockNum > 0 && stockNum <= minAlertNum;
+                      const isOut = stockNum <= 0;
+                      const expired = isItemExpired(item.bestBeforeDate);
+                      const catMeta = getCategoryMeta(item.category);
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`p-4 rounded-3xl border shadow-xs space-y-3 ${
+                            expired
+                              ? "bg-rose-50/60 dark:bg-rose-950/20 border-rose-300"
+                              : isLowActive
+                                ? "bg-rose-500/5 border-rose-300/80 dark:border-rose-800"
+                                : "bg-card border-border"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectRawCategory(item.category)}
+                                  className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-700 dark:text-zinc-300 transition-colors"
+                                  title="Filter by this category"
+                                >
+                                  {catMeta.emoji} {item.category}
+                                </button>
+                                {item.subCategory && item.subCategory !== "General" && (
+                                  <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                    {item.subCategory}
+                                  </span>
+                                )}
+                                {item.variantLabel && (
+                                  <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                                    {item.variantLabel}
+                                  </span>
+                                )}
+                                {item.sellingPrice !== null && item.sellingPrice !== undefined && Number(item.sellingPrice) > 0 && (
+                                  <span className="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                                    Sell ₹{Number(item.sellingPrice)}
+                                  </span>
+                                )}
+                                {item.notes && (
+                                  <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                                    {item.notes}
+                                  </span>
+                                )}
+                                {item.bestBeforeDate && (
+                                  <span
+                                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                      expired ? "bg-rose-600 text-white" : "bg-secondary text-muted-foreground"
+                                    }`}
+                                  >
+                                    {expired ? "⛔ EXPIRED" : `Best Before: ${formatDateShort(item.bestBeforeDate)}`}
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="font-bold text-sm text-foreground mt-1.5">{item.name}</h4>
+                              <p className="text-[10px] text-muted-foreground">
+                                Location: <strong>{item.branch ? item.branch.name : "Central Warehouse"}</strong>
+                                {Number(item.costPerUnit) > 0 && (
+                                  <span>
+                                    {" "}· Purchase Cost: <strong>₹{Number(item.costPerUnit)}/{item.unit}</strong>
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {canEditDelete && (
+                                <>
+                                  <button
+                                    onClick={() =>
+                                      setEditTarget({
+                                        type: "RAW",
+                                        id: item.id,
+                                        title: item.name,
+                                        category: item.category,
+                                        subCategory: item.subCategory || "General",
+                                        variantLabel: item.variantLabel || "",
+                                        qty: stockNum,
+                                        minAlertLevel: minAlertNum,
+                                        unit: item.unit,
+                                        price: Number(item.costPerUnit),
+                                        sellingPrice:
+                                          item.sellingPrice !== null && item.sellingPrice !== undefined
+                                            ? Number(item.sellingPrice)
+                                            : "",
+                                        notes: item.notes || "",
+                                        bestBeforeDate: item.bestBeforeDate
+                                          ? new Date(item.bestBeforeDate).toISOString().split("T")[0]
+                                          : "",
+                                      })
+                                    }
+                                    className="p-1 hover:text-foreground text-muted-foreground"
+                                    title="Edit Item"
+                                  >
+                                    <Edit2 size={15} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteItem("RAW", item.id, item.name)}
+                                    className="p-1 hover:text-rose-600 text-muted-foreground"
+                                    title="Delete Item"
+                                  >
+                                    <Trash size={15} />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="p-3 bg-secondary/40 rounded-2xl flex items-center justify-between text-xs gap-2">
+                            <div>
+                              <span className="text-[10px] text-muted-foreground block">
+                                Current Stock {isLowActive ? "· ⚠️ Low" : isOut ? "· Needs Count" : "· In Stock"}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`font-black text-base ${
+                                    isLowActive ? "text-rose-600" : isOut ? "text-amber-600 dark:text-amber-400" : "text-foreground"
+                                  }`}
+                                >
+                                  {stockNum} {item.unit}
+                                </span>
+                                {canEditDelete && (
+                                  <button
+                                    onClick={() =>
+                                      setEditTarget({
+                                        type: "RAW",
+                                        id: item.id,
+                                        title: item.name,
+                                        category: item.category,
+                                        subCategory: item.subCategory || "General",
+                                        variantLabel: item.variantLabel || "",
+                                        qty: stockNum,
+                                        minAlertLevel: minAlertNum,
+                                        unit: item.unit,
+                                        price: Number(item.costPerUnit),
+                                        sellingPrice:
+                                          item.sellingPrice !== null && item.sellingPrice !== undefined
+                                            ? Number(item.sellingPrice)
+                                            : "",
+                                        notes: item.notes || "",
+                                        bestBeforeDate: item.bestBeforeDate
+                                          ? new Date(item.bestBeforeDate).toISOString().split("T")[0]
+                                          : "",
+                                      })
+                                    }
+                                    className="px-2 py-0.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-[10px] font-bold transition-all flex items-center gap-1 active:scale-95 border border-primary/20"
+                                    title="Click to edit item stock, price & details"
+                                  >
+                                    <Edit2 size={11} />
+                                    <span>Edit</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[10px] text-muted-foreground block">Alert Below</span>
+                              <span className="font-bold text-muted-foreground">
+                                {minAlertNum} {item.unit}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-1 flex-wrap">
+                            <span className="text-[10px] text-muted-foreground font-bold">Quick Adjust:</span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                onClick={() => handleQuickAdjustRaw(item.id, 1, "SUBTRACT")}
+                                className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-rose-500/20 hover:text-rose-600"
+                                title="Deduct 1"
+                              >
+                                -1
+                              </button>
+                              <button
+                                onClick={() => handleQuickAdjustRaw(item.id, 5, "SUBTRACT")}
+                                className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-rose-500/20 hover:text-rose-600"
+                                title="Deduct 5"
+                              >
+                                -5
+                              </button>
+                              <button
+                                onClick={() => handleQuickAdjustRaw(item.id, 10, "ADD")}
+                                className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-emerald-500/20 hover:text-emerald-600"
+                                title="Add 10"
+                              >
+                                +10
+                              </button>
+                              <button
+                                onClick={() => handleQuickAdjustRaw(item.id, 50, "ADD")}
+                                className="px-2 py-1 rounded-lg bg-secondary text-foreground text-[10px] font-bold hover:bg-emerald-500/20 hover:text-emerald-600"
+                                title="Add 50"
+                              >
+                                +50
+                              </button>
+                              <button
+                                onClick={() =>
+                                  setCustomQtyModal({
+                                    id: item.id,
+                                    name: item.name,
+                                    unit: item.unit,
+                                    type: "RAW",
+                                    inputVal: "",
+                                    op: "SUBTRACT",
+                                  })
+                                }
+                                className="px-2 py-1 rounded-lg bg-primary/10 text-primary text-[10px] font-bold hover:bg-primary hover:text-primary-foreground transition-all active:scale-95 border border-primary/20"
+                                title="Adjust custom quantity"
+                              >
+                                Custom ±
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MODAL 1: Finished Cakes Inward (Barcodes & Best Before) */}
       {showInwardModal && (
@@ -3372,25 +3860,15 @@ export default function InventoryPage() {
                     onChange={(e) => setRawCategory(e.target.value)}
                     className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
                   >
-                    <option value="Flour">Flour</option>
-                    <option value="Dairy">Dairy</option>
-                    <option value="Dairy & Fats">Dairy &amp; Fats</option>
-                    <option value="Premix & Essence">Premix &amp; Essence</option>
-                    <option value="Chocolate">Chocolate &amp; Chips</option>
-                    <option value="Sweetener">Sweetener</option>
-                    <option value="Crushes & Spreads">Crushes &amp; Spreads</option>
-                    <option value="Gels & Flavgel">Gels &amp; Flavgel</option>
-                    <option value="Fondant">Fondant</option>
-                    <option value="Colours">Colours &amp; Phus Phus</option>
-                    <option value="Hardware & Ribbons">Hardware &amp; Ribbons</option>
-                    <option value="Packaging">Packaging &amp; Boxes</option>
-                    <option value="Savouries & Breads">Savouries &amp; Breads</option>
-                    <option value="Cookies & Baked">Cookies &amp; Baked</option>
-                    <option value="Acrylic Toppers">Acrylic Toppers</option>
-                    <option value="Party Supplies">Party Supplies</option>
-                    <option value="Character Toys">Character Toys</option>
-                    <option value="Sashes, Caps & Crowns">Sashes, Caps &amp; Crowns</option>
-                    <option value="Candles">Candles</option>
+                    {INVENTORY_SUPER_GROUPS.map((group) => (
+                      <optgroup key={group.id} label={`${group.emoji} ${group.title}`}>
+                        {INVENTORY_CATEGORY_META.filter((c) => c.superGroupId === group.id).map((c) => (
+                          <option key={c.name} value={c.name}>
+                            {c.emoji} {c.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
                   </select>
                 </div>
 
@@ -3401,20 +3879,35 @@ export default function InventoryPage() {
                     onChange={(e) => setRawUnitVal(e.target.value)}
                     className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
                   >
-                    <option value="kg">kg</option>
-                    <option value="litre">litre</option>
-                    <option value="pcs">pcs</option>
-                    <option value="pkt">pkt</option>
-                    <option value="bottle">bottle</option>
-                    <option value="jar">jar</option>
-                    <option value="roll">roll</option>
-                    <option value="can">can</option>
-                    <option value="sheet">sheet</option>
-                    <option value="box">box</option>
-                    <option value="boxes">boxes</option>
-                    <option value="units">units</option>
-                    <option value="liters">liters</option>
+                    {INVENTORY_UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-foreground mb-1 block">Item Group</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Brownies, Fondant, Cake Box"
+                    value={rawSubCategory}
+                    onChange={(e) => setRawSubCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-foreground mb-1 block">Size / Colour / Variant</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 500 gm, Blue, Golden"
+                    value={rawVariantLabel}
+                    onChange={(e) => setRawVariantLabel(e.target.value)}
+                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground"
+                  />
                 </div>
               </div>
 
@@ -3432,7 +3925,7 @@ export default function InventoryPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <label className="font-bold text-foreground mb-1 block">Stock</label>
                   <input
@@ -3446,7 +3939,7 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-foreground mb-1 block">Min Alert</label>
+                  <label className="font-bold text-foreground mb-1 block">Alert Below</label>
                   <input
                     type="number"
                     min="0"
@@ -3458,7 +3951,7 @@ export default function InventoryPage() {
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-foreground mb-1 block">Cost / Unit (₹)</label>
+                  <label className="font-bold text-foreground mb-1 block">Cost Price (₹)</label>
                   <input
                     type="number"
                     min="0"
@@ -3467,6 +3960,18 @@ export default function InventoryPage() {
                     onChange={(e) => setRawCostVal(Number(e.target.value))}
                     className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
                     required
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-foreground mb-1 block">Sell Price (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="Optional"
+                    value={rawSellingPrice}
+                    onChange={(e) => setRawSellingPrice(e.target.value)}
+                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
                   />
                 </div>
               </div>
@@ -3531,35 +4036,142 @@ export default function InventoryPage() {
                 />
               </div>
 
+              {editTarget.type === "RAW" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-foreground mb-1 block">Category</label>
+                    <select
+                      value={editTarget.category || "Basic Baking Ingredients"}
+                      onChange={(e) => setEditTarget({ ...editTarget, category: e.target.value })}
+                      className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
+                    >
+                      {!RAW_CATEGORY_ORDER.includes(editTarget.category || "") && editTarget.category && (
+                        <option value={editTarget.category}>{editTarget.category}</option>
+                      )}
+                      {INVENTORY_SUPER_GROUPS.map((group) => (
+                        <optgroup key={group.id} label={`${group.emoji} ${group.title}`}>
+                          {INVENTORY_CATEGORY_META.filter((c) => c.superGroupId === group.id).map((c) => (
+                            <option key={c.name} value={c.name}>
+                              {c.emoji} {c.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-foreground mb-1 block">Unit</label>
+                    <select
+                      value={editTarget.unit || "pcs"}
+                      onChange={(e) => setEditTarget({ ...editTarget, unit: e.target.value })}
+                      className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
+                    >
+                      {!INVENTORY_UNITS.includes((editTarget.unit || "pcs") as (typeof INVENTORY_UNITS)[number]) && editTarget.unit && (
+                        <option value={editTarget.unit}>{editTarget.unit}</option>
+                      )}
+                      {INVENTORY_UNITS.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-foreground mb-1 block">Item Group</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Brownies, Fondant, Cake Box"
+                      value={editTarget.subCategory || ""}
+                      onChange={(e) => setEditTarget({ ...editTarget, subCategory: e.target.value })}
+                      className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-foreground mb-1 block">Size / Colour / Variant</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 500 gm, Blue, Golden"
+                      value={editTarget.variantLabel || ""}
+                      onChange={(e) => setEditTarget({ ...editTarget, variantLabel: e.target.value })}
+                      className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground"
+                    />
+                  </div>
+                </div>
+              )}
+
               {editTarget.qty !== undefined && (
-                <div>
-                  <label className="font-bold text-foreground mb-1 block">
-                    Quantity / Stock ({editTarget.unit || "Units / Pieces"})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={editTarget.qty}
-                    onChange={(e) => setEditTarget({ ...editTarget, qty: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
-                    required
-                  />
+                <div className={editTarget.type === "RAW" ? "grid grid-cols-2 gap-3" : ""}>
+                  <div>
+                    <label className="font-bold text-foreground mb-1 block">
+                      Quantity / Stock ({editTarget.unit || "Units / Pieces"})
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={editTarget.qty}
+                      onChange={(e) => setEditTarget({ ...editTarget, qty: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
+                      required
+                    />
+                  </div>
+                  {editTarget.type === "RAW" && editTarget.minAlertLevel !== undefined && (
+                    <div>
+                      <label className="font-bold text-foreground mb-1 block">
+                        Alert Below ({editTarget.unit || "unit"})
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={editTarget.minAlertLevel}
+                        onChange={(e) => setEditTarget({ ...editTarget, minAlertLevel: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
+                        required
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
               {editTarget.price !== undefined && (
-                <div>
-                  <label className="font-bold text-foreground mb-1 block">Price / Cost (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={editTarget.price}
-                    onChange={(e) => setEditTarget({ ...editTarget, price: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
-                    required
-                  />
+                <div className={editTarget.type === "RAW" ? "grid grid-cols-2 gap-3" : ""}>
+                  <div>
+                    <label className="font-bold text-foreground mb-1 block">
+                      {editTarget.type === "RAW" ? "Purchase Cost / Unit (₹)" : "Price / Cost (₹)"}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={editTarget.price}
+                      onChange={(e) => setEditTarget({ ...editTarget, price: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
+                      required
+                    />
+                  </div>
+                  {editTarget.type === "RAW" && (
+                    <div>
+                      <label className="font-bold text-foreground mb-1 block">Selling Price (₹, optional)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="Leave blank if internal"
+                        value={editTarget.sellingPrice ?? ""}
+                        onChange={(e) =>
+                          setEditTarget({
+                            ...editTarget,
+                            sellingPrice: e.target.value === "" ? "" : Number(e.target.value),
+                          })
+                        }
+                        className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 

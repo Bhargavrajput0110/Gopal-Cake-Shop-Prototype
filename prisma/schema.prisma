@@ -881,11 +881,14 @@ enum InventoryCategory {
 model RawIngredient {
   id              String            @id @default(cuid())
   name            String
-  category        String            @default("Dairy") // Dairy, Flour, Sweetener, Chocolate, Packaging
+  category        String            @default("Dairy") // Main Category matching Inventory Category Index
+  subCategory     String?           // Item Group inside main category (e.g. Fondant, Brownies, Ribbon)
+  variantLabel    String?           // Size / Colour / Type (e.g. 500g size, 6 inch, Rs.50)
   currentStock    Decimal           @default(0)
-  unit            String            @default("kg") // kg, liters, units, boxes
+  unit            String            @default("kg") // kg, litre, pcs, pkt, bottle, jar, roll, can, sheet, box, tin, set
   minAlertLevel   Decimal           @default(5)
   costPerUnit     Decimal           @default(0)
+  sellingPrice    Decimal?          // Optional counter/MRP selling price in INR
   branchId        String?
   notes           String?
   bestBeforeDate  DateTime?
@@ -896,6 +899,7 @@ model RawIngredient {
 
   @@index([name])
   @@index([category])
+  @@index([subCategory])
   @@index([branchId])
 }
 
