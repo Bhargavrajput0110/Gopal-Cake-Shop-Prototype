@@ -20,6 +20,7 @@ export const GET = withApiHandler(async (ctx) => {
         orderBy: { date: 'asc' },
         include: {
           createdBy: { select: { id: true, name: true, role: true } },
+          inventoryBranch: { select: { id: true, name: true, code: true } },
         },
       },
     },
@@ -77,6 +78,10 @@ export const GET = withApiHandler(async (ctx) => {
         referenceNo: e.referenceNo,
         description: e.description,
         balanceAfter: e.balanceAfter ? Number(e.balanceAfter) : null,
+        inventoryBranchId: e.inventoryBranchId ?? null,
+        inventoryBranch: e.inventoryBranch || null,
+        inventorySynced: Boolean(e.inventorySynced),
+        purchaseItems: Array.isArray(e.purchaseItems) ? e.purchaseItems : [],
         createdBy: e.createdBy?.name || 'Admin',
       })),
     },

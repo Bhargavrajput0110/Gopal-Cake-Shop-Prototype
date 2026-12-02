@@ -43,6 +43,10 @@ import {
 import { format, parseISO, subDays, addDays, subMonths, addMonths } from "date-fns";
 import { BackButton } from "@/components/ui/BackButton";
 import { NotificationToast, ToastVariant } from "@/components/ui/NotificationToast";
+import PurchaseBillItemsEditor, {
+  createEmptyPurchaseLine,
+  type PurchaseLineDraft,
+} from "@/components/admin/inventory/PurchaseBillItemsEditor";
 import {
   Receipt as LucideReceipt,
   Wallet as LucideWallet,
@@ -83,6 +87,10 @@ type LogEntry = {
   referenceNo: string | null;
   description: string | null;
   balanceAfter: number | null;
+  inventoryBranchId?: string | null;
+  inventoryBranch?: { id: string; name: string; code: string } | null;
+  inventorySynced?: boolean;
+  purchaseItems?: { name: string; qty: number; unit: string; unitCost: number; totalCost: number }[];
   retailer: {
     id: string;
     name: string;
@@ -202,6 +210,11 @@ export default function AdminAccountsPage() {
     description: "",
   });
   const [submittingEntry, setSubmittingEntry] = useState<boolean>(false);
+  const [addBillToInventory, setAddBillToInventory] = useState<boolean>(true);
+  const [purchaseBranchId, setPurchaseBranchId] = useState<string>("CENTRAL");
+  const [purchaseLines, setPurchaseLines] = useState<PurchaseLineDraft[]>([createEmptyPurchaseLine()]);
+  const [markBillPaidImmediately, setMarkBillPaidImmediately] = useState<boolean>(false);
+  const [amountEditedManually, setAmountEditedManually] = useState<boolean>(false);
 
   // Form State for Retailer / Supplier
   const [retailerForm, setRetailerForm] = useState({
@@ -303,11 +316,44 @@ export default function AdminAccountsPage() {
   // Handle Log Entry Creation
   const handleSaveEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!entryForm.amount || Number(entryForm.amount) <= 0) {
+
+    const activeRetailerParty = entryForm.isNewRetailer
+      ? (accountType === "RETAILER" ? "RETAILER" : "VENDOR")
+      : (selectedRetailerInModal?.partyType || (accountType === "RETAILER" ? "RETAILER" : "VENDOR"));
+
+    const shouldSyncInventory =
+      entryForm.type === "BILLING" &&
+      activeRetailerParty !== "RETAILER" &&
+      addBillToInventory;
+
+    const validPurchaseItems = shouldSyncInventory
+      ? purchaseLines
+          .filter((l) => l.name.trim() && Number(l.qty) > 0)
+          .map((l) => ({
+            rawIngredientId: l.rawIngredientId,
+            name: l.name.trim(),
+            category: l.category,
+            unit: l.unit,
+            qty: Number(l.qty),
+            unitCost: Number(l.unitCost) || 0,
+          }))
+      : [];
+
+    const purchaseItemsTotal = validPurchaseItems.reduce(
+      (sum, item) => sum + item.qty * Number(item.unitCost || 0),
+      0
+    );
+
+    const resolvedAmount =
+      entryForm.amount && Number(entryForm.amount) > 0
+        ? Number(entryForm.amount)
+        : Number(purchaseItemsTotal.toFixed(2));
+
+    if (!resolvedAmount || resolvedAmount <= 0) {
       setToast({
         id: Date.now().toString(),
         title: "Invalid Amount",
-        message: "Please enter a valid amount",
+        message: "Please enter bill amount or priced purchase items",
         variant: "warning",
       });
       return;
@@ -357,10 +403,14 @@ export default function AdminAccountsPage() {
         category: entryForm.newRetailerCategory,
         date: entryForm.date,
         type: entryForm.type,
-        amount: Number(entryForm.amount),
+        amount: resolvedAmount,
         paymentMethod: entryForm.paymentMethod,
         referenceNo: entryForm.referenceNo,
         description: entryForm.description,
+        inventoryBranchId: shouldSyncInventory && validPurchaseItems.length > 0 ? purchaseBranchId : undefined,
+        addToInventory: shouldSyncInventory && validPurchaseItems.length > 0,
+        purchaseItems: validPurchaseItems,
+        markPaidImmediately: entryForm.type === "BILLING" && activeRetailerParty !== "RETAILER" ? markBillPaidImmediately : false,
       };
 
       const res = await fetch("/api/v1/admin/accounts/logbook", {
@@ -371,13 +421,21 @@ export default function AdminAccountsPage() {
 
       const json = await res.json();
       if (res.ok && (json.success || json.data)) {
+        const syncedCount = json.data?.syncedItems?.length || 0;
+        const syncedBranch = json.data?.branchLabel;
         setToast({
           id: Date.now().toString(),
-          title: "Entry Logged",
-          message: `₹${Number(entryForm.amount).toLocaleString("en-IN")} recorded successfully.`,
+          title: syncedCount > 0 ? "Bill & Inventory Updated" : "Entry Logged",
+          message:
+            syncedCount > 0
+              ? `₹${resolvedAmount.toLocaleString("en-IN")} recorded & ${syncedCount} item(s) added to ${syncedBranch}.`
+              : `₹${resolvedAmount.toLocaleString("en-IN")} recorded successfully.`,
           variant: "success",
         });
         setShowAddEntryModal(false);
+        setPurchaseLines([createEmptyPurchaseLine()]);
+        setMarkBillPaidImmediately(false);
+        setAmountEditedManually(false);
         setEntryForm((prev) => ({
           ...prev,
           amount: "",
@@ -564,9 +622,40 @@ export default function AdminAccountsPage() {
     if (!selectedRetailerInModal) return null;
     const cur = Number(selectedRetailerInModal.currentBalance);
     const amt = Number(entryForm.amount) || 0;
-    if (entryForm.type === "BILLING") return cur + amt;
+    if (entryForm.type === "BILLING") {
+      if (markBillPaidImmediately && selectedRetailerInModal.partyType !== "RETAILER") return cur;
+      return cur + amt;
+    }
     return Math.max(0, cur - amt);
-  }, [selectedRetailerInModal, entryForm.amount, entryForm.type]);
+  }, [selectedRetailerInModal, entryForm.amount, entryForm.type, markBillPaidImmediately]);
+
+  // Auto-calculate vendor purchase bill amount from itemized lines when user hasn't manually overridden amount
+  const showVendorPurchaseInventorySync = useMemo(() => {
+    if (entryForm.type !== "BILLING") return false;
+    if (entryForm.isNewRetailer) return accountType !== "RETAILER";
+    if (selectedRetailerInModal) return selectedRetailerInModal.partyType !== "RETAILER";
+    return accountType !== "RETAILER";
+  }, [entryForm.type, entryForm.isNewRetailer, selectedRetailerInModal, accountType]);
+
+  const purchaseLinesSubtotal = useMemo(
+    () =>
+      purchaseLines.reduce((sum, l) => {
+        const q = Number(l.qty);
+        const r = Number(l.unitCost);
+        if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(r) || r < 0) return sum;
+        return sum + q * r;
+      }, 0),
+    [purchaseLines]
+  );
+
+  useEffect(() => {
+    if (showVendorPurchaseInventorySync && addBillToInventory && !amountEditedManually && purchaseLinesSubtotal > 0) {
+      setEntryForm((prev) => ({
+        ...prev,
+        amount: String(Number(purchaseLinesSubtotal.toFixed(2))),
+      }));
+    }
+  }, [showVendorPurchaseInventorySync, addBillToInventory, amountEditedManually, purchaseLinesSubtotal]);
 
   // Filtered Directory
   const filteredRetailers = useMemo(() => {
@@ -1155,6 +1244,11 @@ export default function AdminAccountsPage() {
                             <div className="text-xs text-zinc-700 dark:text-zinc-300 font-medium line-clamp-2">
                               {entry.description || "—"}
                             </div>
+                            {entry.inventorySynced && (
+                              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                📦 Added to {entry.inventoryBranch ? entry.inventoryBranch.name : "Central Warehouse"} ({entry.purchaseItems?.length || 1} items)
+                              </span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <span className="text-xs font-semibold px-2 py-0.5 rounded bg-zinc-100 dark:bg-[#242220] text-zinc-700 dark:text-zinc-300">
@@ -1563,7 +1657,12 @@ export default function AdminAccountsPage() {
                       </td>
 
                       <td className="py-3 px-4 text-xs font-medium text-zinc-800 dark:text-zinc-200">
-                        {entry.description || "—"}
+                        <div>{entry.description || "—"}</div>
+                        {entry.inventorySynced && (
+                          <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                            📦 Stocked in {entry.inventoryBranch ? entry.inventoryBranch.name : "Central Warehouse"}
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3 px-4 whitespace-nowrap text-xs">
@@ -1750,7 +1849,7 @@ export default function AdminAccountsPage() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-lg bg-white dark:bg-[#1A1918] rounded-3xl p-6 shadow-2xl border border-zinc-200 dark:border-white/10 space-y-5 max-h-[90vh] overflow-y-auto"
+              className={`w-full ${showVendorPurchaseInventorySync ? "max-w-2xl" : "max-w-lg"} bg-white dark:bg-[#1A1918] rounded-3xl p-6 shadow-2xl border border-zinc-200 dark:border-white/10 space-y-5 max-h-[90vh] overflow-y-auto`}
             >
               <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2">
@@ -1872,11 +1971,40 @@ export default function AdminAccountsPage() {
                   )}
                 </div>
 
+                {/* Vendor Purchase Bill -> Auto-Add Items to Chosen Branch Inventory */}
+                {showVendorPurchaseInventorySync && (
+                  <PurchaseBillItemsEditor
+                    enabled={addBillToInventory}
+                    onToggleEnabled={setAddBillToInventory}
+                    selectedBranchId={purchaseBranchId}
+                    onBranchChange={setPurchaseBranchId}
+                    lines={purchaseLines}
+                    onLinesChange={setPurchaseLines}
+                  />
+                )}
+
                 {/* Amount & Chips */}
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-1.5 block">
-                    Amount (₹)
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                      Amount (₹)
+                    </label>
+                    {showVendorPurchaseInventorySync && addBillToInventory && amountEditedManually && purchaseLinesSubtotal > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAmountEditedManually(false);
+                          setEntryForm((prev) => ({
+                            ...prev,
+                            amount: String(Number(purchaseLinesSubtotal.toFixed(2))),
+                          }));
+                        }}
+                        className="text-[11px] font-bold text-amber-600 hover:underline"
+                      >
+                        Reset to Items Total (₹{purchaseLinesSubtotal.toLocaleString("en-IN")})
+                      </button>
+                    )}
+                  </div>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-zinc-400">₹</span>
                     <input
@@ -1886,7 +2014,10 @@ export default function AdminAccountsPage() {
                       required
                       placeholder="0.00"
                       value={entryForm.amount}
-                      onChange={(e) => setEntryForm((prev) => ({ ...prev, amount: e.target.value }))}
+                      onChange={(e) => {
+                        setAmountEditedManually(true);
+                        setEntryForm((prev) => ({ ...prev, amount: e.target.value }));
+                      }}
                       className="w-full pl-8 pr-4 py-2.5 rounded-xl bg-zinc-50 dark:bg-[#242220] border border-zinc-200 dark:border-white/10 text-lg font-black text-zinc-900 dark:text-white"
                     />
                   </div>
@@ -1897,13 +2028,28 @@ export default function AdminAccountsPage() {
                       <button
                         type="button"
                         key={amt}
-                        onClick={() => setEntryForm((prev) => ({ ...prev, amount: String(amt) }))}
+                        onClick={() => {
+                          setAmountEditedManually(true);
+                          setEntryForm((prev) => ({ ...prev, amount: String(amt) }));
+                        }}
                         className="px-2.5 py-1 rounded-lg text-xs font-bold bg-zinc-100 dark:bg-white/5 hover:bg-amber-500/10 hover:text-amber-600 transition-colors"
                       >
                         +₹{amt.toLocaleString("en-IN")}
                       </button>
                     ))}
                   </div>
+
+                  {showVendorPurchaseInventorySync && (
+                    <label className="mt-3 flex items-center gap-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-bold text-emerald-800 dark:text-emerald-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={markBillPaidImmediately}
+                        onChange={(e) => setMarkBillPaidImmediately(e.target.checked)}
+                        className="w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+                      />
+                      <span>💸 Mark as Paid Immediately (Cash / UPI / Card — do not add vendor credit)</span>
+                    </label>
+                  )}
                 </div>
 
                 {/* Payment Method & Date */}

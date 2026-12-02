@@ -47,6 +47,7 @@ interface RawInventoryExplorerProps {
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
   onOpenPrepTab: () => void;
+  onOpenPurchaseBill?: () => void;
   onOpenAddModal: (defaultCategory?: string, defaultSubGroup?: string) => void;
   onOpenEditModal: (item: RawInventoryItem) => void;
   onDeleteItem: (id: string, name: string) => void;
@@ -76,6 +77,7 @@ export default function RawInventoryExplorer({
   selectedCategory,
   onSelectCategory,
   onOpenPrepTab,
+  onOpenPurchaseBill,
   onOpenAddModal,
   onOpenEditModal,
   onDeleteItem,
@@ -324,21 +326,34 @@ export default function RawInventoryExplorer({
             </div>
 
             {canRaw && (
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenAddModal(
-                    selectedCategory !== "ALL" ? selectedCategory : undefined,
-                    selectedSubGroup !== "ALL" ? selectedSubGroup : undefined
-                  )
-                }
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[var(--brand-deep-rose)]/20 transition-all active:scale-95 shrink-0"
-              >
-                <AddCircle size={17} variant="Bold" />
-                <span>
-                  {selectedCategory !== "ALL" ? "+ Add Item Here" : "+ Add Material / Product"}
-                </span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                {onOpenPurchaseBill && (
+                  <button
+                    type="button"
+                    onClick={onOpenPurchaseBill}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-800 hover:bg-[#FAF5EE] text-foreground border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] font-bold text-xs uppercase tracking-wider shadow-xs transition-all active:scale-95"
+                    title="Enter vendor purchase bill and add items straight to any branch"
+                  >
+                    <span>🧾</span>
+                    <span>Purchase Bill</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenAddModal(
+                      selectedCategory !== "ALL" ? selectedCategory : undefined,
+                      selectedSubGroup !== "ALL" ? selectedSubGroup : undefined
+                    )
+                  }
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[var(--brand-deep-rose)]/20 transition-all active:scale-95 shrink-0"
+                >
+                  <AddCircle size={17} variant="Bold" />
+                  <span>
+                    {selectedCategory !== "ALL" ? "+ Add Item Here" : "+ Add Material / Product"}
+                  </span>
+                </button>
+              </div>
             )}
           </div>
 

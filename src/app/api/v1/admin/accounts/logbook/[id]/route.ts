@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { withApiHandler } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
 import { PaymentMethod } from '@prisma/client';
+import { reversePurchaseItemsFromInventory } from '@/lib/inventory/purchaseBillSync';
 
 export const DELETE = withApiHandler(async (ctx) => {
   const { appRole, params } = ctx;
@@ -44,6 +45,10 @@ export const DELETE = withApiHandler(async (ctx) => {
           currentBalance: Math.max(0, current + reverseDelta),
         },
       });
+    }
+
+    if (entry.inventorySynced && entry.purchaseItems) {
+      await reversePurchaseItemsFromInventory(tx, entry.purchaseItems);
     }
 
     await tx.retailerLedgerEntry.delete({

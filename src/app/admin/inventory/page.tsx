@@ -34,6 +34,7 @@ import {
   INVENTORY_UNITS
 } from "@/lib/inventory/inventory-categories";
 import RawInventoryExplorer, { type RawInventoryItem } from "@/components/admin/inventory/RawInventoryExplorer";
+import VendorPurchaseBillModal from "@/components/admin/inventory/VendorPurchaseBillModal";
 
 interface InventoryBatch {
   id: string;
@@ -265,6 +266,8 @@ export default function InventoryPage() {
   const [selectedBranch, setSelectedBranch] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [showPurchaseBillModal, setShowPurchaseBillModal] = useState(false);
+  const [purchaseToast, setPurchaseToast] = useState<string | null>(null);
 
   // Best before date calculation helpers
   const getFutureDateStr = (days: number) => {
@@ -2527,6 +2530,7 @@ export default function InventoryPage() {
           selectedCategory={selectedRawCategory}
           onSelectCategory={setSelectedRawCategory}
           onOpenPrepTab={() => setActiveTab("PREP_STOCKS")}
+          onOpenPurchaseBill={canRaw ? () => setShowPurchaseBillModal(true) : undefined}
           onOpenAddModal={handleOpenRaw}
           onOpenEditModal={(item) =>
             setEditTarget({
@@ -2567,6 +2571,34 @@ export default function InventoryPage() {
           formatDateShort={formatDateShort}
         />
       )}
+
+      {purchaseToast && (
+        <div className="fixed bottom-5 right-5 z-[99999] max-w-sm px-4 py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs shadow-2xl border border-emerald-400/50 flex items-center justify-between gap-3">
+          <span>✅ {purchaseToast}</span>
+          <button
+            type="button"
+            onClick={() => setPurchaseToast(null)}
+            className="text-white/80 hover:text-white font-black"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <VendorPurchaseBillModal
+        open={showPurchaseBillModal}
+        onClose={() => setShowPurchaseBillModal(false)}
+        onSaved={async (summaryMessage) => {
+          setPurchaseToast(summaryMessage);
+          setTimeout(() => setPurchaseToast(null), 5500);
+          await fetchInventory();
+        }}
+        catalogItems={rawIngredients}
+        branches={branches}
+        defaultBranchId={selectedBranch === "ALL" ? "CENTRAL" : selectedBranch}
+        isSales={isSales}
+        lockedBranchName={branches.find((b) => b.id === (userBranchId || selectedBranch))?.name}
+      />
 
       {/* MODAL 1: Finished Cakes Inward (Barcodes & Best Before) */}
       {showInwardModal && (

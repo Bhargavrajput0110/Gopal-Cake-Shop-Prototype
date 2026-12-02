@@ -43,12 +43,18 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const rawBranchId = searchParams.get('branchId');
-    const branchId = effectiveBranchId(rawBranchId, role, session);
 
     const where: any = {};
-    if (branchId && branchId !== 'ALL') {
+    if (role === 'SALESPERSON') {
+      const staffBranch = effectiveBranchId(rawBranchId, role, session);
+      if (staffBranch) {
+        where.OR = [{ branchId: staffBranch }, { branchId: null }];
+      }
+    } else if (rawBranchId === 'CENTRAL') {
+      where.branchId = null;
+    } else if (rawBranchId && rawBranchId !== 'ALL') {
       where.OR = [
-        { branchId: branchId },
+        { branchId: rawBranchId },
         { branchId: null } // items common to all or central kitchen
       ];
     }
@@ -161,13 +167,23 @@ export async function POST(req: NextRequest) {
       computedBestBefore.setHours(23, 59, 59, 999);
     }
 
-    // Upsert by name + branchId
+    // Upsert strictly scoped by name + exact branchId (null for Central Warehouse)
+    const targetBranch = branchId === 'CENTRAL' || branchId === 'ALL' ? null : (branchId || null);
     const existing = await prisma.rawIngredient.findFirst({
       where: {
         name: { equals: name.trim(), mode: 'insensitive' },
-        ...(branchId ? { branchId } : {})
+        branchId: targetBranch
       }
     });
+
+    const centralTemplate = !existing && targetBranch !== null
+      ? await prisma.rawIngredient.findFirst({
+          where: {
+            name: { equals: name.trim(), mode: 'insensitive' },
+            branchId: null
+          }
+        })
+      : null;
 
     let ingredient;
     if (existing) {
@@ -182,7 +198,7 @@ export async function POST(req: NextRequest) {
           unit: unit || existing.unit,
           minAlertLevel: minAlertLevel !== undefined ? Number(minAlertLevel) : existing.minAlertLevel,
           costPerUnit: costPerUnit !== undefined ? Number(costPerUnit) : existing.costPerUnit,
-          branchId: branchId !== undefined ? branchId : existing.branchId,
+          branchId: targetBranch,
           notes: notes !== undefined ? notes : existing.notes,
           bestBeforeDate: computedBestBefore || existing.bestBeforeDate
         }
@@ -190,16 +206,18 @@ export async function POST(req: NextRequest) {
     } else {
       ingredient = await prisma.rawIngredient.create({
         data: {
-          name: name.trim(),
-          category: category || 'Basic Baking Ingredients',
-          subCategory: subCategory || null,
-          variantLabel: variantLabel || null,
-          sellingPrice: sellingPrice !== undefined && sellingPrice !== null && sellingPrice !== '' ? Number(sellingPrice) : null,
+          name: centralTemplate?.name || name.trim(),
+          category: category || centralTemplate?.category || 'Basic Baking Ingredients',
+          subCategory: subCategory !== undefined ? (subCategory || null) : (centralTemplate?.subCategory ?? null),
+          variantLabel: variantLabel !== undefined ? (variantLabel || null) : (centralTemplate?.variantLabel ?? null),
+          sellingPrice: sellingPrice !== undefined && sellingPrice !== null && sellingPrice !== ''
+            ? Number(sellingPrice)
+            : (centralTemplate?.sellingPrice ?? null),
           currentStock: Number(currentStock) || 0,
-          unit: unit || 'kg',
-          minAlertLevel: Number(minAlertLevel) || 5,
+          unit: unit || centralTemplate?.unit || 'pcs',
+          minAlertLevel: minAlertLevel !== undefined ? Number(minAlertLevel) : (centralTemplate ? Number(centralTemplate.minAlertLevel) : 2),
           costPerUnit: Number(costPerUnit) || 0,
-          branchId: branchId || null,
+          branchId: targetBranch,
           notes,
           bestBeforeDate: computedBestBefore
         }
