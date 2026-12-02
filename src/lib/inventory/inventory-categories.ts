@@ -19,6 +19,9 @@ export interface InventorySuperGroupMeta {
   emoji: string;
   badgeClass: string;
   cardAccentClass: string;
+  iconBgClass: string;
+  progressBarClass: string;
+  stripClass: string;
 }
 
 export const INVENTORY_SUPER_GROUPS: InventorySuperGroupMeta[] = [
@@ -27,32 +30,44 @@ export const INVENTORY_SUPER_GROUPS: InventorySuperGroupMeta[] = [
     title: 'Baking Pantry & Kitchen Ingredients',
     subtitle: 'Flours, dairy, mixes, crushes, gels, fillings, additives & seasonings',
     emoji: '🥣',
-    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20',
-    cardAccentClass: 'border-amber-200/80 dark:border-amber-800/60 hover:border-amber-500',
+    badgeClass: 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/60',
+    cardAccentClass: 'border-[#E8D5C4] dark:border-zinc-800 hover:border-amber-400 dark:hover:border-amber-600',
+    iconBgClass: 'bg-amber-50 dark:bg-amber-950/60 border-amber-200/70 dark:border-amber-800/50',
+    progressBarClass: 'bg-amber-500',
+    stripClass: 'border-l-amber-500',
   },
   {
     id: 'DECOR_TOPPERS',
     title: 'Chocolate, Fondant, Colours & Cake Decor',
     subtitle: 'Chocolates, toppings, fondant, shimmers, ribbons, toppers, supports & cake toys',
     emoji: '🎨',
-    badgeClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20',
-    cardAccentClass: 'border-rose-200/80 dark:border-rose-800/60 hover:border-rose-500',
+    badgeClass: 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/60',
+    cardAccentClass: 'border-[#E8D5C4] dark:border-zinc-800 hover:border-rose-400 dark:hover:border-rose-600',
+    iconBgClass: 'bg-rose-50 dark:bg-rose-950/60 border-rose-200/70 dark:border-rose-800/50',
+    progressBarClass: 'bg-rose-500',
+    stripClass: 'border-l-rose-500',
   },
   {
     id: 'COUNTER_PARTY',
     title: 'Counter Bakes, Chocolates & Party Shop',
     subtitle: 'Ready cakes, brownies, macarons, cookies, savouries, pizza bases, candles & party gear',
     emoji: '🧁',
-    badgeClass: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/20',
-    cardAccentClass: 'border-indigo-200/80 dark:border-indigo-800/60 hover:border-indigo-500',
+    badgeClass: 'bg-indigo-50 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/60',
+    cardAccentClass: 'border-[#E8D5C4] dark:border-zinc-800 hover:border-indigo-400 dark:hover:border-indigo-600',
+    iconBgClass: 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200/70 dark:border-indigo-800/50',
+    progressBarClass: 'bg-indigo-500',
+    stripClass: 'border-l-indigo-500',
   },
   {
     id: 'PACKAGING_TOOLS',
     title: 'Packaging, Kitchen Tools & Shop Supplies',
     subtitle: 'Cake boards, boxes, gift/print packaging, dessert mixes, baking tools & hygiene',
     emoji: '📦',
-    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20',
-    cardAccentClass: 'border-emerald-200/80 dark:border-emerald-800/60 hover:border-emerald-500',
+    badgeClass: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60',
+    cardAccentClass: 'border-[#E8D5C4] dark:border-zinc-800 hover:border-emerald-400 dark:hover:border-emerald-600',
+    iconBgClass: 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/70 dark:border-emerald-800/50',
+    progressBarClass: 'bg-emerald-500',
+    stripClass: 'border-l-emerald-500',
   },
 ];
 
