@@ -8,6 +8,7 @@ const CategorySchema = z.object({
   categoryId: z.string().optional(),
   slug: z.string().optional(),
   description: z.string().optional(),
+  imageUrl: z.string().nullish(),
   displayOrder: z.number().default(0),
   status: z.string().default('active')
 })
@@ -34,6 +35,7 @@ export const POST = withApiHandler(async (ctx: HandlerContext) => {
     name: data.name,
     slug: data.slug || data.categoryId || data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     description: data.description,
+    imageUrl: data.imageUrl?.trim() || null,
     displayOrder: data.displayOrder,
     isActive: data.status === 'active'
   })

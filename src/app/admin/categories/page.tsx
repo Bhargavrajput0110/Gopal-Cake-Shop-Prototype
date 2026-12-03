@@ -25,6 +25,7 @@ export default function AdminCategories() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [formData, setFormData] = useState<CategoryFormData>({
     name: "",
+    imageUrl: "",
     displayOrder: "0",
     status: "active",
   });
@@ -68,13 +69,15 @@ export default function AdminCategories() {
       setEditingCategory(category);
       setFormData({
         name: category.name,
+        imageUrl: category.customImageUrl || category.imageUrl || "",
         displayOrder: category.displayOrder?.toString() || "0",
-        status: category.status as any || "active",
+        status: category.status === "active" ? "active" : "inactive",
       });
     } else {
       setEditingCategory(null);
       setFormData({
         name: "",
+        imageUrl: "",
         displayOrder: categories.length.toString(),
         status: "active",
       });
@@ -88,6 +91,7 @@ export default function AdminCategories() {
     
     const payload: any = {
       name: formData.name,
+      imageUrl: formData.imageUrl.trim() || null,
       displayOrder: Number(formData.displayOrder),
       status: formData.status,
       ...( !editingCategory && { categoryId: formData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') } )
@@ -186,12 +190,20 @@ export default function AdminCategories() {
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center text-primary shrink-0">
-                    <FolderConnection className="w-5 h-5" color="currentColor" variant="Bulk" />
+                  <div className="w-12 h-12 rounded-xl bg-[#FAF5EE] border border-[#E8D5C4] overflow-hidden flex items-center justify-center text-primary shrink-0">
+                    {row.imageUrl ? (
+                      <img src={row.imageUrl} alt={row.name} className="w-full h-full object-cover" loading="lazy" />
+                    ) : (
+                      <FolderConnection className="w-5 h-5" color="currentColor" variant="Bulk" />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="font-bold text-foreground truncate">{row.name}</p>
-                    <p className="text-xs text-muted-foreground">Order: {row.displayOrder}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Order: {row.displayOrder}
+                      {(row.designCount || 0) > 0 ? ` · ${row.designCount} designs` : ""}
+                      {(row.productCount || 0) > 0 ? ` · ${row.productCount} products` : ""}
+                    </p>
                   </div>
                 </div>
                 <StatusBadge status={row.status as BadgeStatus} />

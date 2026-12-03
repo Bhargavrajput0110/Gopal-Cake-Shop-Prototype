@@ -8,6 +8,7 @@ const UpdateCategorySchema = z.object({
   categoryId: z.string().optional(),
   slug: z.string().optional(),
   description: z.string().optional(),
+  imageUrl: z.string().nullish(),
   displayOrder: z.number().optional(),
   status: z.string().optional(),
   currentUpdatedAt: z.string().datetime().optional()
@@ -23,6 +24,7 @@ export const PUT = withApiHandler(async (ctx: HandlerContext) => {
     name: data.name,
     description: data.description,
   }
+  if (data.imageUrl !== undefined) updatePayload.imageUrl = data.imageUrl?.trim() || null
   if (data.slug || data.categoryId) updatePayload.slug = data.slug || data.categoryId
   if (data.displayOrder !== undefined) updatePayload.displayOrder = data.displayOrder
   if (data.status !== undefined) updatePayload.isActive = data.status === 'active'
@@ -45,6 +47,8 @@ export const PUT = withApiHandler(async (ctx: HandlerContext) => {
     throw error
   }
 })
+
+export const PATCH = PUT
 
 export const DELETE = withApiHandler(async (ctx: HandlerContext) => {
   if (ctx.appRole !== 'ADMIN') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

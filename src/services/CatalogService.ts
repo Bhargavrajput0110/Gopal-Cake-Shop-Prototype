@@ -1,22 +1,145 @@
 import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
 
+const normalizeCategoryBase = (raw: string) =>
+  raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\b(cakes?|theme)\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const hasWholePhrase = (haystack: string, needle: string) => {
+  if (!needle || needle.length < 3) return false
+  const paddedHaystack = ` ${haystack} `
+  return paddedHaystack.includes(` ${needle} `)
+}
+
 export class CatalogService {
   /**
-   * Fetch all categories (optimized for 150+ items).
-   * Usually cached or fetched with a simple list.
+   * Fetch all categories with automatic fallback cover thumbnails from linked
+   * Designs, Products, or matching design library tags/names.
    */
   static async listCategories() {
-    return prisma.category.findMany({
-      orderBy: { name: 'asc' }
+    const [categories, activeDesigns, activeProducts] = await Promise.all([
+      prisma.category.findMany({
+        orderBy: { name: 'asc' },
+        include: {
+          designs: {
+            take: 1,
+            where: { design: { status: 'ACTIVE' } },
+            select: { design: { select: { imageUrl: true } } },
+          },
+          products: {
+            take: 1,
+            where: { isArchived: false, thumbnail: { not: null } },
+            select: { thumbnail: true },
+          },
+          _count: {
+            select: { designs: true, products: true },
+          },
+        },
+      }),
+      prisma.design.findMany({
+        where: { status: 'ACTIVE' },
+        select: {
+          name: true,
+          imageUrl: true,
+          tags: true,
+          themes: true,
+          occasions: true,
+          characters: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.product.findMany({
+        where: { isArchived: false, thumbnail: { not: null } },
+        select: { name: true, thumbnail: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ])
+
+    const preparedDesigns = activeDesigns.map((d) => ({
+      imageUrl: d.imageUrl,
+      normName: normalizeCategoryBase(d.name),
+      normTerms: [
+        ...(d.tags || []),
+        ...(d.themes || []),
+        ...(d.occasions || []),
+        ...(d.characters || []),
+      ]
+        .map(normalizeCategoryBase)
+        .filter(Boolean),
+    }))
+
+    const preparedProducts = activeProducts
+      .filter((p) => Boolean(p.thumbnail))
+      .map((p) => ({
+        thumbnail: p.thumbnail as string,
+        normName: normalizeCategoryBase(p.name),
+      }))
+
+    return categories.map(({ designs, products, _count, ...cat }) => {
+      const directDesignImg = designs[0]?.design?.imageUrl || null
+      const directProdImg = products[0]?.thumbnail || null
+
+      let fallbackMatchImg: string | null = null
+      if (!cat.imageUrl && !directDesignImg && !directProdImg) {
+        const catBase = normalizeCategoryBase(cat.name)
+        const slugBase = normalizeCategoryBase(cat.slug)
+
+        const matchedDesign = preparedDesigns.find(
+          (d) =>
+            hasWholePhrase(d.normName, catBase) ||
+            hasWholePhrase(d.normName, slugBase) ||
+            d.normTerms.some((t) => t === catBase || t === slugBase)
+        )
+        if (matchedDesign) {
+          fallbackMatchImg = matchedDesign.imageUrl
+        } else {
+          const matchedProd = preparedProducts.find(
+            (p) => hasWholePhrase(p.normName, catBase) || hasWholePhrase(p.normName, slugBase)
+          )
+          if (matchedProd) fallbackMatchImg = matchedProd.thumbnail
+        }
+      }
+
+      const resolvedImageUrl =
+        cat.imageUrl || directDesignImg || directProdImg || fallbackMatchImg || null
+
+      return {
+        ...cat,
+        imageUrl: resolvedImageUrl,
+        customImageUrl: cat.imageUrl,
+        designCount: _count.designs,
+        productCount: _count.products,
+      }
     })
   }
 
-  static async createCategory(data: { name: string; slug: string; description?: string; displayOrder?: number; isActive?: boolean }) {
+  static async createCategory(data: {
+    name: string
+    slug: string
+    description?: string
+    imageUrl?: string | null
+    displayOrder?: number
+    isActive?: boolean
+  }) {
     return prisma.category.create({ data })
   }
 
-  static async updateCategory(slugOrId: string, data: { name?: string; slug?: string; description?: string; displayOrder?: number; isActive?: boolean; currentUpdatedAt?: Date }) {
+  static async updateCategory(
+    slugOrId: string,
+    data: {
+      name?: string
+      slug?: string
+      description?: string
+      imageUrl?: string | null
+      displayOrder?: number
+      isActive?: boolean
+      currentUpdatedAt?: Date
+    }
+  ) {
     const isCuid = slugOrId.length >= 25 // basic check
     const where = isCuid ? { id: slugOrId } : { slug: slugOrId }
     
