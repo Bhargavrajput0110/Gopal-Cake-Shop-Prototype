@@ -90,10 +90,10 @@ function formatTimeTarget(dateStr: string) {
 }
 
 function OrderTypeIcon({ type }: { type: string }) {
-  if (type === "delivery")  return <Car      className="w-3.5 h-3.5 text-primary/70" />
-  if (type === "pickup")    return <Shop     className="w-3.5 h-3.5 text-amber-600" />
-  if (type === "walk_in")   return <Bag className="w-3.5 h-3.5 text-emerald-600" />
-  if (type === "phone")     return <Call     className="w-3.5 h-3.5 text-blue-600" />
+  if (type === "delivery")  return <Car      className="w-3.5 h-3.5 text-primary/70" color="currentColor" />
+  if (type === "pickup")    return <Shop     className="w-3.5 h-3.5 text-amber-600" color="currentColor" />
+  if (type === "walk_in")   return <Bag      className="w-3.5 h-3.5 text-emerald-600" color="currentColor" />
+  if (type === "phone")     return <Call     className="w-3.5 h-3.5 text-blue-600" color="currentColor" />
   return null
 }
 
@@ -107,7 +107,7 @@ const columns: ColumnDef<Order>[] = [
       <div>
         <div className="font-bold text-foreground text-xs">{row.original.orderNumber || row.original.id}</div>
         <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-          <Clock className="w-3 h-3" />
+          <Clock className="w-3 h-3" color="currentColor" />
           {formatTimeAgo(row.original.createdAt)}
         </div>
       </div>
@@ -123,7 +123,7 @@ const columns: ColumnDef<Order>[] = [
         <div className="text-xs text-muted-foreground">{row.original.customerPhone}</div>
         {row.original.deliveryAddress && (
           <div className="text-[11px] text-emerald-800 font-medium flex items-center gap-1 mt-0.5 max-w-[200px] truncate" title={row.original.deliveryAddress}>
-            <Car className="w-3 h-3 shrink-0 text-emerald-600" />
+            <Car className="w-3 h-3 shrink-0 text-emerald-600" color="currentColor" />
             <span className="truncate">{row.original.deliveryAddress}</span>
           </div>
         )}
@@ -154,7 +154,7 @@ const columns: ColumnDef<Order>[] = [
         <div className="flex flex-col gap-1 text-[11px] max-w-[150px]">
           {o.assignedDriverName && (
             <span className="text-indigo-700 font-bold flex items-center gap-1 truncate" title={`Driver: ${o.assignedDriverName}`}>
-              <TruckFast className="w-3 h-3 shrink-0" /> {o.assignedDriverName}
+              <TruckFast className="w-3 h-3 shrink-0" color="currentColor" /> {o.assignedDriverName}
             </span>
           )}
           {o.assignedChefName && (
@@ -164,7 +164,7 @@ const columns: ColumnDef<Order>[] = [
           )}
           {o.createdByName && (
             <span className="text-blue-700 font-medium flex items-center gap-1 truncate" title={`Sales: ${o.createdByName}`}>
-              <User className="w-3 h-3 shrink-0" /> {o.createdByName}
+              <User className="w-3 h-3 shrink-0" color="currentColor" /> {o.createdByName}
             </span>
           )}
           {!o.assignedDriverName && !o.assignedChefName && !o.createdByName && (
@@ -241,7 +241,8 @@ export default function LiveOrdersPage() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [loadingOrderId, setLoadingOrderId] = useState<string | null>(null)
   const [zoomImageUrl, setZoomImageUrl] = useState<string | null>(null)
-  const [activeMobileStage, setActiveMobileStage] = useState<string>("ALL")
+  const [selectedStage, setSelectedStage] = useState<string>("ALL")
+  const [hideEmptyCols, setHideEmptyCols] = useState<boolean>(true)
 
   // 1-Tap Admin Action handler
   const handleCardAction = async (e: React.MouseEvent, orderId: string, actionVerb: string) => {
@@ -391,71 +392,117 @@ export default function LiveOrdersPage() {
     )
   }, [filteredOrders])
 
+  const listFilteredOrders = useMemo(() => {
+    if (selectedStage === "ALL") return filteredOrders
+    if (selectedStage === "Delivered / Done") {
+      return archivedOrders
+    }
+    const targetCol = BOARD_COLUMNS.find((c) => c.label === selectedStage)
+    if (!targetCol) return filteredOrders
+    return filteredOrders.filter((o) => targetCol.statuses.includes(o.status))
+  }, [filteredOrders, archivedOrders, selectedStage])
+
+  const visibleBoardColumns = useMemo(() => {
+    return BOARD_COLUMNS.filter((col) => {
+      if (selectedStage !== "ALL" && col.label !== selectedStage) return false
+      if (selectedStage === "ALL" && hideEmptyCols) {
+        return filteredOrders.some((o) => col.statuses.includes(o.status))
+      }
+      return true
+    })
+  }, [filteredOrders, selectedStage, hideEmptyCols])
+
+  const showDoneColumn =
+    (selectedStage === "ALL" && (!hideEmptyCols || archivedOrders.length > 0)) ||
+    selectedStage === "Delivered / Done"
+
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4 pb-16">
       <PageHeader
         title="Live Orders"
-        description={`${filteredOrders.length} orders displayed (${activeOrders.length} active) — real-time`}
+        description={`${filteredOrders.length} orders displayed (${activeOrders.length} active)`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={handleManualRefresh}
               disabled={isRefreshing}
               title="Refresh Live Orders"
               className={cn(
-                "p-2 rounded-xl border border-border bg-card hover:bg-secondary text-foreground transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 text-xs font-semibold",
-                isRefreshing && "text-primary"
+                "px-3 py-2 rounded-xl border border-[#E8D5C4] dark:border-zinc-700 bg-card hover:bg-[#FAF5EE] text-foreground transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 text-xs font-bold",
+                isRefreshing && "text-[var(--brand-deep-rose)]"
               )}
             >
-              <RotateCw className={cn("w-3.5 h-3.5 shrink-0", isRefreshing && "animate-spin text-primary")} />
-              <span className="hidden xs:inline">Refresh</span>
+              <RotateCw className={cn("w-3.5 h-3.5 shrink-0", isRefreshing && "animate-spin text-[var(--brand-deep-rose)]")} />
+              <span>Refresh</span>
             </button>
 
-            <div className="flex bg-secondary/80 p-1 rounded-xl border border-border/40">
+            <div className="inline-flex bg-[#FAF5EE] dark:bg-zinc-900 p-1 rounded-xl border border-[#E8D5C4] dark:border-zinc-800">
               <button
+                type="button"
                 onClick={() => setView("board")}
                 className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer",
-                  view === "board" ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                  view === "board"
+                    ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Element4 size={14} className="shrink-0" /> Board
+                <Element4 size={14} variant="Bold" color="currentColor" className="shrink-0" />
+                <span>Board</span>
               </button>
               <button
+                type="button"
                 onClick={() => setView("list")}
                 className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer",
-                  view === "list" ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer",
+                  view === "list"
+                    ? "bg-[var(--brand-deep-rose)] text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <TextalignJustifycenter size={14} className="shrink-0" /> List
+                <TextalignJustifycenter size={14} variant="Bold" color="currentColor" className="shrink-0" />
+                <span>List</span>
               </button>
             </div>
+
+            <Link
+              href="/admin/orders/create"
+              className="px-3.5 py-2 rounded-xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white text-xs font-bold shadow-xs transition-all active:scale-95"
+            >
+              + Create Order
+            </Link>
           </div>
         }
       />
 
-      {/* ── Branch & Date Filters Toolbar (Mobile Optimized) ─────────────── */}
-      <div className="bg-card border border-border p-2.5 sm:p-3 rounded-2xl shadow-xs space-y-2">
-        {/* Branch Filters - Single Smooth Horizontal Scroll on Phone */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1">
-          <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1 shrink-0 mr-0.5">
-            <Buildings2 size={13} className="text-primary shrink-0" /> Branch:
+      {/* ── Unified Wrapping Filter Dock (Zero Scrollbars, Zero Clipped Badges) ── */}
+      <div className="bg-card border border-[#E8D5C4]/90 dark:border-zinc-800 p-3 sm:p-4 rounded-2xl shadow-xs space-y-3">
+        {/* Branch Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1 mr-1">
+            <Buildings2 size={14} variant="Bold" color="currentColor" className="text-[var(--brand-deep-rose)] shrink-0" />
+            <span>Branch:</span>
           </span>
           <button
+            type="button"
             onClick={() => setSelectedBranch("all")}
             className={cn(
-              "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
+              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer",
               selectedBranch === "all"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                ? "bg-[var(--brand-deep-rose)] text-white border-[var(--brand-deep-rose)] shadow-xs"
+                : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]/50"
             )}
           >
             <span>All Branches</span>
-            <span className={cn(
-              "px-1.5 py-0.2 rounded-full text-[10px]",
-              selectedBranch === "all" ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"
-            )}>
+            <span
+              className={cn(
+                "px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                selectedBranch === "all"
+                  ? "bg-white text-[var(--brand-deep-rose)]"
+                  : "bg-white dark:bg-zinc-800 text-muted-foreground"
+              )}
+            >
               {branchCounts.all ?? 0}
             </span>
           </button>
@@ -464,20 +511,25 @@ export default function LiveOrdersPage() {
             const active = selectedBranch === b.id
             return (
               <button
+                type="button"
                 key={b.id}
                 onClick={() => setSelectedBranch(b.id)}
                 className={cn(
-                  "px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
+                  "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer",
                   active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    ? "bg-[var(--brand-deep-rose)] text-white border-[var(--brand-deep-rose)] shadow-xs"
+                    : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]/50"
                 )}
               >
                 <span>{b.shortName}</span>
-                <span className={cn(
-                  "px-1.5 py-0.2 rounded-full text-[10px]",
-                  active ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"
-                )}>
+                <span
+                  className={cn(
+                    "px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                    active
+                      ? "bg-white text-[var(--brand-deep-rose)]"
+                      : "bg-white dark:bg-zinc-800 text-muted-foreground"
+                  )}
+                >
                   {count}
                 </span>
               </button>
@@ -485,11 +537,12 @@ export default function LiveOrdersPage() {
           })}
         </div>
 
-        {/* Date Filters - Single Smooth Horizontal Scroll on Phone */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/40">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1">
-            <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1 shrink-0 mr-0.5">
-              <Calendar size={13} className="text-amber-500 shrink-0" /> Date:
+        {/* Date Pills + Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-border/40">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1 mr-1">
+              <Calendar size={14} variant="Bold" color="currentColor" className="text-amber-600 shrink-0" />
+              <span>Date:</span>
             </span>
             {(
               [
@@ -502,26 +555,31 @@ export default function LiveOrdersPage() {
               const active = dateFilter === df.id
               return (
                 <button
+                  type="button"
                   key={df.id}
                   onClick={() => setDateFilter(df.id)}
                   className={cn(
-                    "px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 cursor-pointer",
+                    "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer",
                     active
                       ? df.id === "TODAY"
-                        ? "bg-amber-500 text-white shadow-xs"
+                        ? "bg-amber-600 text-white border-amber-600 shadow-xs"
                         : df.id === "TOMORROW"
-                        ? "bg-blue-600 text-white shadow-xs"
+                        ? "bg-blue-600 text-white border-blue-600 shadow-xs"
                         : df.id === "YESTERDAY"
-                        ? "bg-slate-700 text-white shadow-xs"
-                        : "bg-foreground text-background shadow-xs"
-                      : "bg-secondary/60 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        ? "bg-slate-700 text-white border-slate-700 shadow-xs"
+                        : "bg-[#3E2723] text-white border-[#3E2723] shadow-xs"
+                      : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]/50"
                   )}
                 >
                   <span>{df.label}</span>
-                  <span className={cn(
-                    "px-1.5 py-0.2 rounded-full text-[9px] font-mono",
-                    active ? "bg-black/20 text-white" : "bg-muted text-muted-foreground"
-                  )}>
+                  <span
+                    className={cn(
+                      "px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                      active
+                        ? "bg-white text-[#3E2723]"
+                        : "bg-white dark:bg-zinc-800 text-muted-foreground"
+                    )}
+                  >
                     {df.count}
                   </span>
                 </button>
@@ -529,105 +587,153 @@ export default function LiveOrdersPage() {
             })}
           </div>
 
-          <div className="text-[11px] text-muted-foreground font-semibold shrink-0 hidden sm:inline">
-            Filtered: <strong>{filteredOrders.length}</strong> orders
-          </div>
+          {view === "board" && filteredOrders.length > 0 && selectedStage === "ALL" && (
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground cursor-pointer select-none self-start sm:self-auto">
+              <input
+                type="checkbox"
+                checked={hideEmptyCols}
+                onChange={(e) => setHideEmptyCols(e.target.checked)}
+                className="accent-[var(--brand-deep-rose)] rounded cursor-pointer"
+              />
+              <span>Hide empty columns</span>
+            </label>
+          )}
         </div>
-      </div>
 
-      {/* ── Mobile Stage Selector Tabs (Phone only, avoids endless 2000px dragging) ── */}
-      {view === "board" && (
-        <div className="flex sm:hidden items-center gap-1.5 overflow-x-auto no-scrollbar py-1 -mx-1 px-1">
-          <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground shrink-0 flex items-center gap-1 mr-0.5">
-            <Layers className="w-3.5 h-3.5 text-primary shrink-0" /> Stage:
+        {/* Stage Switcher (Works seamlessly on both Phone & PC across Board & List) */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-border/40">
+          <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1 mr-1">
+            <Layers className="w-3.5 h-3.5 text-[var(--brand-deep-rose)] shrink-0" />
+            <span>Stage:</span>
           </span>
           <button
-            onClick={() => setActiveMobileStage("ALL")}
+            type="button"
+            onClick={() => setSelectedStage("ALL")}
             className={cn(
-              "px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 transition-all cursor-pointer",
-              activeMobileStage === "ALL"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "bg-secondary/70 text-muted-foreground hover:text-foreground"
+              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer",
+              selectedStage === "ALL"
+                ? "bg-[var(--brand-deep-rose)] text-white border-[var(--brand-deep-rose)] shadow-xs"
+                : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]/50"
             )}
           >
-            All Columns ({filteredOrders.length})
+            All ({filteredOrders.length})
           </button>
           {BOARD_COLUMNS.map((col) => {
             const count = filteredOrders.filter((o) => col.statuses.includes(o.status)).length
-            const active = activeMobileStage === col.label
+            const active = selectedStage === col.label
             const shortLabel = col.label
               .replace("Quotes & Inquiries", "Quotes")
               .replace("New & Draft", "New")
-              .replace("Out for Delivery", "Out")
+              .replace("Out for Delivery", "Delivery")
             return (
               <button
+                type="button"
                 key={col.label}
-                onClick={() => setActiveMobileStage(col.label)}
+                onClick={() => setSelectedStage(col.label)}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 transition-all flex items-center gap-1 cursor-pointer",
+                  "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer",
                   active
-                    ? "bg-amber-600 text-white shadow-xs"
-                    : "bg-secondary/70 text-muted-foreground hover:text-foreground"
+                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-amber-500/60"
                 )}
               >
                 <span>{shortLabel}</span>
-                <span className={cn(
-                  "px-1.5 py-0.2 rounded-full text-[9px] font-mono",
-                  active ? "bg-black/20 text-white" : "bg-muted text-muted-foreground"
-                )}>
+                <span
+                  className={cn(
+                    "px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                    active ? "bg-white text-amber-800" : "bg-white dark:bg-zinc-800 text-muted-foreground"
+                  )}
+                >
                   {count}
                 </span>
               </button>
             )
           })}
           <button
-            onClick={() => setActiveMobileStage("Delivered / Done")}
+            type="button"
+            onClick={() => setSelectedStage("Delivered / Done")}
             className={cn(
-              "px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 transition-all flex items-center gap-1 cursor-pointer",
-              activeMobileStage === "Delivered / Done"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "bg-secondary/70 text-muted-foreground hover:text-foreground"
+              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer",
+              selectedStage === "Delivered / Done"
+                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-emerald-500/60"
             )}
           >
             <span>Done</span>
-            <span className={cn(
-              "px-1.5 py-0.2 rounded-full text-[9px] font-mono",
-              activeMobileStage === "Delivered / Done" ? "bg-black/20 text-white" : "bg-muted text-muted-foreground"
-            )}>
+            <span
+              className={cn(
+                "px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                selectedStage === "Delivered / Done"
+                  ? "bg-white text-emerald-800"
+                  : "bg-white dark:bg-zinc-800 text-muted-foreground"
+              )}
+            >
               {archivedOrders.length}
             </span>
           </button>
         </div>
-      )}
+      </div>
 
-      {/* ── Board View ─────────────────────────────────────────────────── */}
-      {view === "board" && (
+      {/* ── Smart Empty State When Date Filter Has 0 Orders (Instead of 6 Giant Empty Kanban Boxes) ── */}
+      {filteredOrders.length === 0 ? (
+        <div className="p-8 sm:p-10 rounded-3xl bg-card border border-[#E8D5C4] dark:border-zinc-800 text-center space-y-4 shadow-xs">
+          <div className="text-4xl">🎂</div>
+          <div>
+            <h3 className="font-black text-base sm:text-lg text-foreground">
+              No orders for {selectedBranch === "all" ? "All Branches" : selectedBranch} ({dateFilter === "TODAY" ? "Today" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "YESTERDAY" ? "Yesterday" : "All Dates"})
+            </h3>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+              {dateCounts.ALL > 0
+                ? `There are ${dateCounts.ALL} order${dateCounts.ALL === 1 ? "" : "s"} saved under All Dates.`
+                : "No orders matched this selection yet."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {dateFilter !== "ALL" && dateCounts.ALL > 0 && (
+              <button
+                type="button"
+                onClick={() => setDateFilter("ALL")}
+                className="px-5 py-2.5 rounded-xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                Show All {dateCounts.ALL} Orders →
+              </button>
+            )}
+            <Link
+              href="/admin/orders/create"
+              className="px-5 py-2.5 rounded-xl bg-[#FAF5EE] dark:bg-zinc-800 hover:border-[var(--brand-deep-rose)] border border-[#E8D5C4] dark:border-zinc-700 font-bold text-xs text-foreground"
+            >
+              + Create Order
+            </Link>
+          </div>
+        </div>
+      ) : view === "board" ? (
+        /* ── Responsive Board Grid (Zero horizontal overflow on PC & Phone) ── */
         <div
-          className="flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-4 items-start -mx-2 px-2 sm:mx-0 sm:px-0"
-          style={{ height: "calc(100vh - 17rem)", maxHeight: "calc(100vh - 17rem)" }}
+          className={cn(
+            "grid gap-4 items-start",
+            selectedStage !== "ALL"
+              ? "grid-cols-1"
+              : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
+          )}
         >
-          {BOARD_COLUMNS.map((col) => {
+          {visibleBoardColumns.map((col) => {
             const colOrders = filteredOrders
               .filter((o) => col.statuses.includes(o.status))
               .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime())
             return (
               <div
                 key={col.label}
-                className={cn(
-                  "bg-secondary/30 rounded-2xl border border-border/50 flex-col h-full overflow-hidden shrink-0 snap-center transition-all",
-                  activeMobileStage !== "ALL" && activeMobileStage !== col.label ? "hidden sm:flex" : "flex",
-                  activeMobileStage !== "ALL" ? "w-full sm:w-[340px]" : "w-[88vw] sm:w-[340px]"
-                )}
+                className="bg-[#FAF5EE]/70 dark:bg-zinc-900/60 rounded-2xl border border-[#E8D5C4]/90 dark:border-zinc-800 flex flex-col overflow-hidden"
               >
-                <div className="p-3.5 border-b border-border/50 shrink-0 flex items-center justify-between bg-secondary/50">
-                  <h3 className="font-semibold text-foreground flex items-center gap-2 text-sm">
-                    {col.label}
-                    <span className="bg-background text-muted-foreground text-xs px-2 py-0.5 rounded-full font-bold border border-border">
+                <div className="p-3.5 border-b border-[#E8D5C4]/80 dark:border-zinc-800 shrink-0 flex items-center justify-between bg-[#F3E9DD]/60 dark:bg-zinc-900">
+                  <h3 className="font-black text-foreground flex items-center gap-2 text-sm">
+                    <span>{col.label}</span>
+                    <span className="bg-white dark:bg-zinc-800 text-foreground text-xs px-2 py-0.5 rounded-full font-black border border-[#E8D5C4]/80 dark:border-zinc-700">
                       {colOrders.length}
                     </span>
                   </h3>
                 </div>
-                <div className="flex-1 overflow-y-auto p-3 space-y-3 pb-6">
+                <div className="p-3 space-y-3 max-h-[680px] overflow-y-auto">
                   <AnimatePresence initial={false}>
                     {colOrders.map((order) => {
                       const isOrderLoading = loadingOrderId === order.id
@@ -753,7 +859,7 @@ export default function LiveOrdersPage() {
                               <div className="p-2.5 bg-blue-50/40 rounded-xl border border-blue-200/70 space-y-1.5">
                                 <div className="flex items-center justify-between">
                                   <span className="text-[9px] font-black uppercase tracking-wider text-blue-900 flex items-center gap-1">
-                                    <Gallery className="w-3.5 h-3.5 text-blue-600" /> Reference Design Photos ({cardImages.length})
+                                    <Gallery className="w-3.5 h-3.5 text-blue-600" color="currentColor" /> Reference Design Photos ({cardImages.length})
                                   </span>
                                   <span className="text-[9px] font-black text-blue-600">Tap photo to zoom</span>
                                 </div>
@@ -855,7 +961,7 @@ export default function LiveOrdersPage() {
                               <div className="flex flex-wrap gap-1.5 items-center">
                                 {(order.createdByName || order.createdBy) && (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold border border-blue-200 text-[10px]">
-                                    <User size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
+                                    <User size={11} variant="Bold" color="currentColor" /> Sales: {order.createdByName || order.createdBy}
                                   </span>
                                 )}
                                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
@@ -871,7 +977,7 @@ export default function LiveOrdersPage() {
                                       ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                       : 'bg-rose-50 text-rose-700 border-rose-200'
                                   }`}>
-                                    <TruckFast size={11} variant="Bold" />
+                                    <TruckFast size={11} variant="Bold" color="currentColor" />
                                     {order.assignedDriverName ? `Driver: ${order.assignedDriverName}` : 'Driver: Unassigned'}
                                     {order.deliveryAssignedByName && <span className="text-[9px] opacity-75 font-normal">(by {order.deliveryAssignedByName})</span>}
                                   </span>
@@ -903,7 +1009,7 @@ export default function LiveOrdersPage() {
                                   disabled={isOrderLoading}
                                   className="flex-1 py-3 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
-                                  <TickCircle className="w-4 h-4" />
+                                  <TickCircle className="w-4 h-4" color="currentColor" />
                                   {isOrderLoading ? "Updating…" : "Mark Cake Ready"}
                                 </button>
                               )}
@@ -1249,7 +1355,7 @@ export default function LiveOrdersPage() {
 
                               {!isDeliveryOrder && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200 text-[10px]">
-                                  <Shop size={11} variant="Bold" /> Store Pickup
+                                  <Shop size={11} variant="Bold" color="currentColor" /> Store Pickup
                                 </span>
                               )}
                             </div>
@@ -1318,7 +1424,7 @@ export default function LiveOrdersPage() {
                                     className="flex-1 py-2.5 px-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black shadow-xs transition-transform active:scale-95 flex items-center justify-center gap-1 cursor-pointer"
                                     title="Collect balance payment"
                                   >
-                                    <Card size={14} variant="Bold" /> Collect ₹{order.pendingBalance.toLocaleString("en-IN")}
+                                    <Card size={14} variant="Bold" color="currentColor" /> Collect ₹{order.pendingBalance.toLocaleString("en-IN")}
                                   </button>
                                 )}
                                 <button
@@ -1342,7 +1448,7 @@ export default function LiveOrdersPage() {
                                 disabled={isOrderLoading}
                                 className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors shadow-xs disabled:opacity-50 cursor-pointer text-center flex items-center justify-center gap-1"
                               >
-                                <TickCircle className="w-3.5 h-3.5" />
+                                <TickCircle className="w-3.5 h-3.5" color="currentColor" />
                                 {isOrderLoading ? "Updating…" : "Mark Ready"}
                               </button>
                             )}
@@ -1355,7 +1461,7 @@ export default function LiveOrdersPage() {
                                     onClick={() => setReassignOrderId(order.id)}
                                     className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center gap-1 cursor-pointer"
                                   >
-                                    <TruckFast className="w-3.5 h-3.5" /> Assign Driver
+                                    <TruckFast className="w-3.5 h-3.5" color="currentColor" /> Assign Driver
                                   </button>
                                 ) : (
                                   <button
@@ -1364,7 +1470,7 @@ export default function LiveOrdersPage() {
                                     disabled={isOrderLoading}
                                     className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                                   >
-                                    <TickCircle className="w-3.5 h-3.5" /> Handover / Done
+                                    <TickCircle className="w-3.5 h-3.5" color="currentColor" /> Handover / Done
                                   </button>
                                 )}
                               </>
@@ -1377,7 +1483,7 @@ export default function LiveOrdersPage() {
                                 disabled={isOrderLoading}
                                 className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer"
                               >
-                                <TickCircle className="w-3.5 h-3.5" /> Mark Delivered
+                                <TickCircle className="w-3.5 h-3.5" color="currentColor" /> Mark Delivered
                               </button>
                             )}
 
@@ -1420,7 +1526,7 @@ export default function LiveOrdersPage() {
                               title="Print / View Bill"
                               className="p-2.5 bg-secondary/80 hover:bg-secondary text-foreground rounded-xl border border-border transition-colors cursor-pointer shrink-0 flex items-center justify-center shadow-2xs"
                             >
-                              <Receipt21 className="w-4 h-4 text-slate-700" />
+                              <Receipt21 className="w-4 h-4 text-slate-700" color="currentColor" />
                             </button>
 
                             {/* More / Details Button */}
@@ -1451,62 +1557,55 @@ export default function LiveOrdersPage() {
           })}
 
           {/* Delivered column */}
-          <div
-            className={cn(
-              "bg-secondary/30 rounded-2xl border border-border/50 flex-col h-full overflow-hidden shrink-0 snap-center transition-all",
-              activeMobileStage !== "ALL" && activeMobileStage !== "Delivered / Done" ? "hidden sm:flex" : "flex",
-              activeMobileStage !== "ALL" ? "w-full sm:w-[340px]" : "w-[88vw] sm:w-[340px]"
-            )}
-          >
-            <div className="p-3.5 border-b border-border/50 shrink-0 flex items-center justify-between bg-secondary/50">
-              <h3 className="font-semibold text-foreground flex items-center gap-2 text-sm">
-                Delivered / Done
-                <span className="bg-background text-muted-foreground text-xs px-2 py-0.5 rounded-full font-bold border border-border">
-                  {archivedOrders.length}
-                </span>
-              </h3>
+          {showDoneColumn && (
+            <div className="bg-[#FAF5EE]/70 dark:bg-zinc-900/60 rounded-2xl border border-[#E8D5C4]/90 dark:border-zinc-800 flex flex-col overflow-hidden">
+              <div className="p-3.5 border-b border-[#E8D5C4]/80 dark:border-zinc-800 shrink-0 flex items-center justify-between bg-[#F3E9DD]/60 dark:bg-zinc-900">
+                <h3 className="font-black text-foreground flex items-center gap-2 text-sm">
+                  <span>Delivered / Done</span>
+                  <span className="bg-white dark:bg-zinc-800 text-foreground text-xs px-2 py-0.5 rounded-full font-black border border-[#E8D5C4]/80 dark:border-zinc-700">
+                    {archivedOrders.length}
+                  </span>
+                </h3>
+              </div>
+              <div className="p-3 space-y-2.5 max-h-[680px] overflow-y-auto">
+                {archivedOrders.slice(0, 25).map((order) => {
+                  const firstItem = order.items?.[0]
+                  const itemSummary = firstItem ? `${firstItem.qty > 1 ? `${firstItem.qty}x ` : ""}${firstItem.name || "Custom Cake"}` : "Cake"
+                  return (
+                    <div
+                      key={order.id}
+                      onClick={() => setSelectedOrderId(order.id)}
+                      className="bg-card border border-border/60 p-3 rounded-xl text-xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer space-y-1.5"
+                    >
+                      <div className="flex justify-between items-center">
+                        <span className="font-black text-slate-900 dark:text-white">{order.orderNumber || order.id}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                          {STATUS_CONFIG[order.status]?.label ?? "Delivered"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <p className="font-bold text-foreground truncate">{order.customerName}</p>
+                        <span className="font-black text-primary text-xs">₹{order.grandTotal?.toFixed(0)}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
+                        <span className="truncate max-w-[160px]">{itemSummary}</span>
+                        <span className="uppercase font-semibold tracking-wider">{order.branch}</span>
+                      </div>
+                    </div>
+                  )
+                })}
+                {archivedOrders.length === 0 && (
+                  <div className="py-8 text-center text-muted-foreground text-sm opacity-50">No delivered orders</div>
+                )}
+              </div>
             </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-2.5 pb-6">
-              {archivedOrders.slice(0, 25).map((order) => {
-                const firstItem = order.items?.[0]
-                const itemSummary = firstItem ? `${firstItem.qty > 1 ? `${firstItem.qty}x ` : ""}${firstItem.name || "Custom Cake"}` : "Cake"
-                return (
-                  <div
-                    key={order.id}
-                    onClick={() => setSelectedOrderId(order.id)}
-                    className="bg-card border border-border/60 p-3 rounded-xl text-xs hover:border-primary/40 hover:shadow-xs transition-all cursor-pointer space-y-1.5"
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="font-black text-slate-900 dark:text-white">{order.orderNumber || order.id}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                        {STATUS_CONFIG[order.status]?.label ?? "Delivered"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <p className="font-bold text-foreground truncate">{order.customerName}</p>
-                      <span className="font-black text-primary text-xs">₹{order.grandTotal?.toFixed(0)}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-                      <span className="truncate max-w-[160px]">{itemSummary}</span>
-                      <span className="uppercase font-semibold tracking-wider">{order.branch}</span>
-                    </div>
-                  </div>
-                )
-              })}
-              {archivedOrders.length === 0 && (
-                <div className="py-8 text-center text-muted-foreground text-sm opacity-50">No delivered orders</div>
-              )}
-              <div className="h-16 shrink-0" aria-hidden="true" />
-            </div>
-          </div>
+          )}
         </div>
-      )}
-
-      {/* ── List View — powered by Design System DataTable ──────────────── */}
-      {view === "list" && (
+      ) : (
+        /* ── List View — powered by Design System DataTable ──────────────── */
         <DataTable<Order>
           columns={columns}
-          data={filteredOrders}
+          data={listFilteredOrders}
           label="orders"
           searchPlaceholder="Search by ID, customer, phone..."
           filters={tableFilters}
@@ -1663,7 +1762,7 @@ export default function LiveOrdersPage() {
               onClick={() => setZoomImageUrl(null)}
               className="absolute top-3 right-3 p-2 bg-black/60 text-white rounded-full hover:bg-black/90 transition-colors z-10 cursor-pointer"
             >
-              <CloseCircle className="w-5 h-5" />
+              <CloseCircle className="w-5 h-5" color="currentColor" />
             </button>
             <img src={zoomImageUrl} alt="Cake Enlarged" className="w-full h-full object-contain max-h-[85vh]" />
           </div>
@@ -1693,9 +1792,9 @@ export default function LiveOrdersPage() {
           <div className="bg-white rounded-2xl max-w-md w-full relative p-4 max-h-[90vh] overflow-y-auto my-auto shadow-2xl">
             <button
               onClick={() => setReceiptOrderId(null)}
-              className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 z-10 p-1"
+              className="absolute top-3 right-3 text-gray-500 hover:text-gray-800 z-10 p-1"
             >
-              <CloseCircle className="w-6 h-6" />
+              <CloseCircle className="w-6 h-6" color="currentColor" />
             </button>
             <ReceiptStub orderId={receiptOrderId} onClose={() => setReceiptOrderId(null)} />
           </div>
