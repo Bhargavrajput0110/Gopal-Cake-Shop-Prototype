@@ -39,7 +39,7 @@ export function ConfirmationDialog({
           disabled={isLoading}
           className="absolute top-4 right-4 p-2 rounded-full hover:bg-secondary text-muted-foreground transition-colors disabled:opacity-50"
         >
-          <CloseSquare className="w-4 h-4" />
+          <CloseSquare className="w-4 h-4" color="currentColor" />
         </button>
 
         <div className="flex flex-col items-center text-center mt-2">
@@ -48,7 +48,7 @@ export function ConfirmationDialog({
             variant === 'warning' ? 'bg-amber-100 text-amber-600' :
             'bg-primary/10 text-primary'
           }`}>
-            {variant === 'danger' ? <Trash className="w-6 h-6" /> : <Danger className="w-6 h-6" />}
+            {variant === 'danger' ? <Trash className="w-6 h-6" color="currentColor" variant="Bold" /> : <Danger className="w-6 h-6" color="currentColor" variant="Bold" />}
           </div>
           
           <h2 className="text-xl font-bold text-foreground mb-2">{title}</h2>

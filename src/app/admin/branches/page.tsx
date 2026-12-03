@@ -116,13 +116,13 @@ export default function AdminBranches() {
           <div className="flex gap-3">
             <BackButton fallback="/admin" label="Back" variant="outline" />
             <Button onClick={() => handleOpenModal()}>
-              <Add className="w-4 h-4 mr-2" /> Add Branch
+              <Add className="w-4 h-4 mr-2" color="currentColor" /> Add Branch
             </Button>
           </div>
         }
       />
 
-      <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-card border border-border rounded-2xl shadow-xs p-4 sm:p-5">
         <DataTable
           label="Branches"
           columns={columns}

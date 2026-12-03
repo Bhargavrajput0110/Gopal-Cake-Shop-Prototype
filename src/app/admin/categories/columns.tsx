@@ -20,8 +20,8 @@ export const columns: ColumnDef<Category, any>[] = [
       const category = row.original
       return (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
-            <FolderConnection className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/15 flex items-center justify-center text-primary shrink-0">
+            <FolderConnection className="w-5 h-5" color="currentColor" variant="Bulk" />
           </div>
           <p className="font-bold text-foreground">{category.name}</p>
         </div>
@@ -33,7 +33,7 @@ export const columns: ColumnDef<Category, any>[] = [
     header: "ID / Slug",
     cell: ({ row }) => {
       return (
-        <code className="px-2 py-1 bg-secondary rounded text-xs text-muted-foreground font-medium">
+        <code className="inline-flex items-center px-2.5 py-1 bg-[#F5ECE5] border border-[#E8D5C4] rounded-md text-xs text-[#4A2E20] font-mono font-semibold whitespace-nowrap">
           {row.original.categoryId}
         </code>
       )
@@ -44,7 +44,7 @@ export const columns: ColumnDef<Category, any>[] = [
     header: "Display Order",
     cell: ({ row }) => {
       return (
-        <span className="font-medium text-foreground">
+        <span className="font-semibold text-foreground tabular-nums">
           {row.original.displayOrder}
         </span>
       )

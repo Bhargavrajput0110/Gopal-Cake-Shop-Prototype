@@ -73,7 +73,7 @@ function UserRowMenu({
         aria-label="More user options"
         title="More actions"
       >
-        <More className="w-4 h-4" />
+        <More className="w-4 h-4" color="currentColor" />
       </button>
 
       {open && (
@@ -87,7 +87,7 @@ function UserRowMenu({
             }}
             className="flex w-full items-center gap-2 px-3 py-2 text-foreground hover:bg-muted font-medium transition-colors cursor-pointer text-left"
           >
-            <ShieldSecurity className="w-3.5 h-3.5 text-primary" />
+            <ShieldSecurity className="w-3.5 h-3.5 text-primary" color="currentColor" />
             Edit Role & Access
           </button>
 
@@ -101,7 +101,7 @@ function UserRowMenu({
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-amber-600 hover:bg-amber-500/10 font-medium transition-colors cursor-pointer text-left"
             >
-              <PauseCircle className="w-3.5 h-3.5" />
+              <PauseCircle className="w-3.5 h-3.5" color="currentColor" />
               Suspend Account
             </button>
           ) : user.status === "SUSPENDED" ? (
@@ -114,7 +114,7 @@ function UserRowMenu({
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-emerald-600 hover:bg-emerald-500/10 font-medium transition-colors cursor-pointer text-left"
             >
-              <PlayCircle className="w-3.5 h-3.5" />
+              <PlayCircle className="w-3.5 h-3.5" color="currentColor" />
               Activate Account
             </button>
           ) : null}
@@ -129,7 +129,7 @@ function UserRowMenu({
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-destructive hover:bg-destructive/10 font-medium transition-colors cursor-pointer text-left border-t border-border mt-1"
             >
-              <Trash className="w-3.5 h-3.5" />
+              <Trash className="w-3.5 h-3.5" color="currentColor" />
               Deactivate Account
             </button>
           )}
@@ -308,7 +308,7 @@ export function getUserColumns({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold shadow-xs transition-colors cursor-pointer"
               title="Edit roles, branch permissions, and access capabilities"
             >
-              <ShieldSecurity className="w-3.5 h-3.5" variant="Bold" />
+              <ShieldSecurity className="w-3.5 h-3.5" color="currentColor" variant="Bold" />
               Edit Access
             </button>
             <UserRowMenu user={user} onEdit={onEdit} onStatusChange={onStatusChange} />

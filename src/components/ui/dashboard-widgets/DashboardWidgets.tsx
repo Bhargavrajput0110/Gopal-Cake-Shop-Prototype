@@ -92,8 +92,8 @@ export const StatCard = React.forwardRef<HTMLDivElement, StatCardProps>(
               trend.direction === "neutral" && "text-muted-foreground"
             )}
           >
-            {trend.direction === "up" && <ArrowUp2 className="h-3 w-3 mr-0.5" />}
-            {trend.direction === "down" && <ArrowDown2 className="h-3 w-3 mr-0.5" />}
+            {trend.direction === "up" && <ArrowUp2 className="h-3 w-3 mr-0.5" color="currentColor" />}
+            {trend.direction === "down" && <ArrowDown2 className="h-3 w-3 mr-0.5" color="currentColor" />}
             {Math.abs(trend.value)}%
           </span>
           <span className="text-muted-foreground">{trend.label}</span>

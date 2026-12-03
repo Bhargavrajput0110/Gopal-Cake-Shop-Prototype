@@ -72,21 +72,21 @@ const VENDOR_OPTIONS = [
     id: "VENDOR_FLORIST",
     label: "Florist Vendor",
     description: "Requires fresh edible/decorative flowers",
-    icon: <Brush className="w-4 h-4 text-pink-600" />,
+    icon: <Brush className="w-4 h-4 text-pink-600" color="currentColor" />,
     badgeColor: "bg-pink-500/10 text-pink-700 border-pink-200 dark:border-pink-900/40"
   },
   {
     id: "VENDOR_PHOTO",
     label: "Photo Print",
     description: "Requires custom edible sugar sheet photo print",
-    icon: <Camera className="w-4 h-4 text-blue-600" />,
+    icon: <Camera className="w-4 h-4 text-blue-600" color="currentColor" />,
     badgeColor: "bg-blue-500/10 text-blue-700 border-blue-200 dark:border-blue-900/40"
   },
   {
     id: "VENDOR_ACRYLIC",
     label: "Acrylic Topper",
     description: "Requires custom laser-cut acrylic topper",
-    icon: <Scissor className="w-4 h-4 text-purple-600" />,
+    icon: <Scissor className="w-4 h-4 text-purple-600" color="currentColor" />,
     badgeColor: "bg-purple-500/10 text-purple-700 border-purple-200 dark:border-purple-900/40"
   }
 ];
@@ -189,7 +189,7 @@ export function ProductForm({
       <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-border/60">
           <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold">
-            <Cake className="w-4 h-4" />
+            <Cake className="w-4 h-4" color="currentColor" variant="Bold" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground">Basic Information</h3>
@@ -229,7 +229,7 @@ export function ProductForm({
       <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-border/60">
           <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold">
-            <Money4 className="w-4 h-4" />
+            <Money4 className="w-4 h-4" color="currentColor" variant="Bold" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground">Pricing & Category</h3>
@@ -281,7 +281,7 @@ export function ProductForm({
                   </option>
                 ))}
               </select>
-              <ArrowDown2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <ArrowDown2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" color="currentColor" />
             </div>
           </div>
         </div>
@@ -406,7 +406,7 @@ export function ProductForm({
 
           {formData.tier && formData.tier !== "None" && (
             <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 bg-amber-500/10 px-3 py-1.5 rounded-lg border border-amber-500/20">
-              <InfoCircle className="w-3.5 h-3.5 shrink-0" />
+              <InfoCircle className="w-3.5 h-3.5 shrink-0" color="currentColor" />
               <span>Weights restricted to {formData.tier} Tier minimums.</span>
             </div>
           )}
@@ -464,7 +464,7 @@ export function ProductForm({
       <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-border/60">
           <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold">
-            <Box className="w-4 h-4" />
+            <Box className="w-4 h-4" color="currentColor" variant="Bold" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground">Vendors & Customization</h3>
@@ -523,7 +523,7 @@ export function ProductForm({
                       {v.icon}
                       <span className="text-xs font-bold text-foreground">{v.label}</span>
                     </div>
-                    {isSelected && <TickCircle className="w-4 h-4 text-primary shrink-0" />}
+                    {isSelected && <TickCircle className="w-4 h-4 text-primary shrink-0" color="currentColor" variant="Bold" />}
                   </div>
                   <p className="text-[10px] text-muted-foreground leading-snug">{v.description}</p>
                 </button>
@@ -571,7 +571,7 @@ export function ProductForm({
       <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2.5 pb-3 border-b border-border/60">
           <div className="w-8 h-8 rounded-lg bg-pink-500/10 text-pink-600 flex items-center justify-center font-bold">
-            <ImageIcon className="w-4 h-4" />
+            <ImageIcon className="w-4 h-4" color="currentColor" variant="Bold" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground">Media & Images</h3>
@@ -596,7 +596,7 @@ export function ProductForm({
             <span>Saving Product...</span>
           ) : (
             <>
-              <Save2 className="w-4 h-4" />
+              <Save2 className="w-4 h-4" color="currentColor" />
               <span>Save Product</span>
             </>
           )}

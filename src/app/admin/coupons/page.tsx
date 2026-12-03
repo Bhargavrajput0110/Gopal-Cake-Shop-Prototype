@@ -173,13 +173,13 @@ export default function AdminCoupons() {
           <div className="flex gap-3">
             <BackButton fallback="/admin" label="Back" variant="outline" />
             <Button onClick={() => handleOpenModal()}>
-              <Add className="w-4 h-4 mr-2" /> Add Coupon
+              <Add className="w-4 h-4 mr-2" color="currentColor" /> Add Coupon
             </Button>
           </div>
         }
       />
 
-      <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-card border border-border rounded-2xl shadow-xs p-4 sm:p-5">
         <DataTable
           label="Coupons"
           columns={columns}

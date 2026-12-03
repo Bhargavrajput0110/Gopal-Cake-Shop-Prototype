@@ -17,14 +17,65 @@ import { ArrowUp2, ArrowDown2, ArrangeHorizontal, ArrowLeft2, ArrowRight2, Setti
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import type { DataTableProps } from "./DataTable.types"
+import type { DataTableProps, RowAction } from "./DataTable.types"
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function SortIcon({ direction }: { direction: "asc" | "desc" | false }) {
-  if (direction === "asc") return <ArrowUp2 className="ml-1.5 h-3.5 w-3.5 shrink-0" />
-  if (direction === "desc") return <ArrowDown2 className="ml-1.5 h-3.5 w-3.5 shrink-0" />
-  return <ArrangeHorizontal className="ml-1.5 h-3.5 w-3.5 shrink-0 opacity-40" />
+  if (direction === "asc") return <ArrowUp2 className="ml-1.5 h-3.5 w-3.5 shrink-0" color="currentColor" />
+  if (direction === "desc") return <ArrowDown2 className="ml-1.5 h-3.5 w-3.5 shrink-0" color="currentColor" />
+  return <ArrangeHorizontal className="ml-1.5 h-3.5 w-3.5 shrink-0 opacity-40" color="currentColor" />
+}
+
+function RowActionsMenu<TData>({
+  original,
+  visible,
+}: {
+  original: TData
+  visible: RowAction<TData>[]
+}) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <div className="relative flex justify-end">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation()
+          setOpen((v) => !v)
+        }}
+        className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-border/70 bg-background/80 hover:bg-secondary text-foreground/75 hover:text-foreground transition-colors cursor-pointer"
+        aria-label="Row actions"
+        title="Actions"
+      >
+        <More className="h-4 w-4" color="currentColor" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOpen(false) }} />
+          <div className="absolute right-0 top-9 z-50 min-w-[155px] bg-popover border border-border rounded-xl shadow-lg py-1.5 overflow-hidden">
+            {visible.map((action) => (
+              <button
+                type="button"
+                key={action.label}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpen(false)
+                  action.onClick(original)
+                }}
+                className={cn(
+                  "flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-left transition-colors hover:bg-secondary cursor-pointer",
+                  action.variant === "destructive" && "text-destructive hover:bg-destructive/10"
+                )}
+              >
+                {action.icon && <action.icon className="h-4 w-4 shrink-0" color="currentColor" />}
+                <span>{action.label}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
 }
 
 function TableSkeleton({ cols, rows = 8 }: { cols: number; rows?: number }) {
@@ -154,51 +205,19 @@ export function DataTable<TData, TValue = unknown>({
   const actionsColumn = React.useMemo(
     () => ({
       id: "__actions__",
-      header: () => <span className="sr-only">Actions</span>,
+      header: () => <span className="block w-full text-right">Actions</span>,
       cell: ({ row }: any) => {
         const original = row.original as TData
         if (renderActions) return <div className="flex justify-end">{renderActions(original)}</div>
-        
-        const [open, setOpen] = React.useState(false)
         const visible = rowActions!.filter((a) => !a.hidden?.(original))
         if (!visible.length) return null
-        return (
-          <div className="relative flex justify-end">
-            <button
-              onClick={(e) => { e.stopPropagation(); setOpen((v) => !v) }}
-              className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="Row actions"
-            >
-              <More className="h-4 w-4" />
-            </button>
-            {open && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-                <div className="absolute right-0 top-8 z-50 min-w-[140px] bg-popover border border-border rounded-lg shadow-lg py-1 overflow-hidden">
-                  {visible.map((action) => (
-                    <button
-                      key={action.label}
-                      onClick={(e) => { e.stopPropagation(); setOpen(false); action.onClick(original) }}
-                      className={cn(
-                        "flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors hover:bg-secondary",
-                        action.variant === "destructive" && "text-destructive hover:bg-destructive/10"
-                      )}
-                    >
-                      {action.icon && <action.icon className="h-4 w-4 shrink-0" />}
-                      {action.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )
+        return <RowActionsMenu original={original} visible={visible} />
       },
       enableSorting: false,
       enableHiding: false,
-      size: 60,
+      size: 72,
     }),
-    [rowActions]
+    [rowActions, renderActions]
   )
 
   const allColumns = React.useMemo(() => [
@@ -262,7 +281,7 @@ export function DataTable<TData, TValue = unknown>({
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 sm:gap-3 flex-wrap">
           {/* Search */}
           <div className="relative flex-1 min-w-0 w-full sm:max-w-sm">
-            <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" color="currentColor" />
             <input
               type="search"
               defaultValue={globalFilter}
@@ -275,7 +294,7 @@ export function DataTable<TData, TValue = unknown>({
                 onClick={() => { setGlobalFilter(""); table.setGlobalFilter("") }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
-                <CloseSquare className="h-3.5 w-3.5" />
+                <CloseSquare className="h-3.5 w-3.5" color="currentColor" />
               </button>
             )}
           </div>
@@ -316,7 +335,7 @@ export function DataTable<TData, TValue = unknown>({
                 onClick={() => setShowExportMenu((v) => !v)}
                 className="gap-2 h-9"
               >
-                <DocumentDownload className="h-4 w-4" />
+                <DocumentDownload className="h-4 w-4" color="currentColor" />
                 <span className="hidden sm:inline">Export</span>
               </Button>
               {showExportMenu && (
@@ -347,7 +366,7 @@ export function DataTable<TData, TValue = unknown>({
                 onClick={() => setShowColumnPicker((v) => !v)}
                 className="gap-2 h-9"
               >
-                <Setting4 className="h-4 w-4" />
+                <Setting4 className="h-4 w-4" color="currentColor" />
                 <span className="hidden sm:inline">Columns</span>
               </Button>
               {showColumnPicker && (
@@ -384,7 +403,7 @@ export function DataTable<TData, TValue = unknown>({
               className="gap-2"
               onClick={() => action.onAction(selectedRows as TData[])}
             >
-              {action.icon && <action.icon className="h-4 w-4" />}
+              {action.icon && <action.icon className="h-4 w-4" color="currentColor" />}
               {action.label}
             </Button>
           ))}
@@ -394,7 +413,7 @@ export function DataTable<TData, TValue = unknown>({
             onClick={() => table.resetRowSelection()}
             className="text-muted-foreground"
           >
-            <CloseSquare className="h-4 w-4" />
+            <CloseSquare className="h-4 w-4" color="currentColor" />
           </Button>
         </div>
       )}
@@ -405,15 +424,26 @@ export function DataTable<TData, TValue = unknown>({
       {renderMobileCard && (
         <div className="flex flex-col gap-3 md:hidden">
           {isLoading && (
-            <div className="flex justify-center p-4"><Refresh2 className="w-6 h-6 animate-spin text-primary" /></div>
+            <div className="flex justify-center p-4"><Refresh2 className="w-6 h-6 animate-spin text-primary" color="currentColor" /></div>
           )}
           {!isLoading && isError && (
              <div className="p-4 bg-destructive/10 text-destructive rounded-lg flex items-center gap-2">
-               <Danger className="w-5 h-5" /> {errorMessage}
+               <Danger className="w-5 h-5" color="currentColor" /> {errorMessage}
              </div>
           )}
+          {!isLoading && !isError && table.getRowModel().rows.length === 0 && (
+            <div className="p-8 bg-card border border-border rounded-xl text-center">
+              {emptyStateNode ?? (
+                <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                  <ArchiveBook className="h-8 w-8 opacity-40" color="currentColor" />
+                  <p className="font-semibold text-sm">No {label} found</p>
+                  <p className="text-xs opacity-70">Try adjusting your search or filters</p>
+                </div>
+              )}
+            </div>
+          )}
           {!isLoading && !isError && table.getRowModel().rows.map(row => (
-             <div key={row.id} className="bg-card border border-border rounded-lg shadow-sm overflow-hidden">
+             <div key={row.id} className="bg-card border border-border rounded-xl shadow-xs p-4">
                {renderMobileCard(row.original)}
              </div>
           ))}
@@ -421,14 +451,14 @@ export function DataTable<TData, TValue = unknown>({
       )}
 
       {/* Desktop view (always visible if no mobile card, hidden on mobile if mobile card exists) */}
-      <div className={cn("relative w-full overflow-auto rounded-lg border border-border bg-card shadow-sm", renderMobileCard && "hidden md:block")}>
+      <div className={cn("relative w-full overflow-x-auto rounded-xl border border-border bg-card shadow-xs", renderMobileCard && "hidden md:block")}>
         <table
           className="w-full caption-bottom text-sm"
           aria-label={label}
           aria-rowcount={data.length}
           aria-busy={isLoading}
         >
-          <thead className={cn(stickyHeader && "sticky top-0 z-10", "bg-muted/50 border-b border-border")}>
+          <thead className={cn(stickyHeader && "sticky top-0 z-10", "bg-[#FAF5EE] dark:bg-muted/50 border-b border-border")}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
@@ -468,7 +498,7 @@ export function DataTable<TData, TValue = unknown>({
               <tr>
                 <td colSpan={visibleColCount} className="py-16 text-center">
                   <div className="flex flex-col items-center gap-2 text-destructive">
-                    <Danger className="h-8 w-8 opacity-70" />
+                    <Danger className="h-8 w-8 opacity-70" color="currentColor" />
                     <p className="font-semibold text-sm">{errorMessage}</p>
                   </div>
                 </td>
@@ -481,7 +511,7 @@ export function DataTable<TData, TValue = unknown>({
                 <td colSpan={visibleColCount} className="py-16 text-center">
                   {emptyStateNode ?? (
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                      <ArchiveBook className="h-8 w-8 opacity-40" />
+                      <ArchiveBook className="h-8 w-8 opacity-40" color="currentColor" />
                       <p className="font-semibold text-sm">No {label} found</p>
                       <p className="text-xs opacity-70">Try adjusting your search or filters</p>
                     </div>
@@ -526,7 +556,7 @@ export function DataTable<TData, TValue = unknown>({
         {/* Row count */}
         <p className="shrink-0">
           {isLoading ? (
-            <span className="flex items-center gap-1.5"><Refresh2 className="h-3.5 w-3.5 animate-spin" /> Loading...</span>
+            <span className="flex items-center gap-1.5"><Refresh2 className="h-3.5 w-3.5 animate-spin" color="currentColor" /> Loading...</span>
           ) : serverPagination ? (
             `${serverPagination.meta.total} ${label} total`
           ) : (
@@ -573,7 +603,7 @@ export function DataTable<TData, TValue = unknown>({
               className="p-1.5 rounded-md border border-input hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="First page"
             >
-              <ArrowLeft2 className="h-4 w-4" />
+              <ArrowLeft2 className="h-4 w-4" color="currentColor" />
             </button>
             <button
               onClick={() => {
@@ -587,7 +617,7 @@ export function DataTable<TData, TValue = unknown>({
               className="p-1.5 rounded-md border border-input hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="Previous page"
             >
-              <ArrowLeft2 className="h-4 w-4" />
+              <ArrowLeft2 className="h-4 w-4" color="currentColor" />
             </button>
             <button
               onClick={() => {
@@ -601,7 +631,7 @@ export function DataTable<TData, TValue = unknown>({
               className="p-1.5 rounded-md border border-input hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="Next page"
             >
-              <ArrowRight2 className="h-4 w-4" />
+              <ArrowRight2 className="h-4 w-4" color="currentColor" />
             </button>
             <button
               onClick={() => {
@@ -613,7 +643,7 @@ export function DataTable<TData, TValue = unknown>({
               className="p-1.5 rounded-md border border-input hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               aria-label="Last page"
             >
-              <ArrowRight2 className="h-4 w-4" />
+              <ArrowRight2 className="h-4 w-4" color="currentColor" />
             </button>
           </div>
         </div>

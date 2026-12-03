@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Add, ArrowLeft, Cake } from "iconsax-react";
+import { Add, Cake, Gallery } from "iconsax-react";
 import { BackButton } from "@/components/ui/BackButton";
-import Link from "next/link";
+import { StatusBadge, type BadgeStatus } from "@/components/ui/status-badge";
 import { DashboardSection } from "@/components/ui/dashboard-widgets";
 import { DataTable } from "@/components/ui/data-table";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -313,18 +313,18 @@ export default function AdminProducts() {
     <div className="space-y-6 pb-16">
       <DashboardSection 
         title="Product Manager"
-        description="Manage your catalog, prices, and stock."
+        description="Manage storefront catalog items, prices, and availability. Counter stock is tracked in Inventory & Barcode."
         action={
           <div className="flex gap-3">
             <BackButton fallback="/admin" label="Back" variant="outline" />
             <Button variant="default" className="flex-1 font-bold" onClick={() => handleOpenModal()}>
-              <Add className="w-4 h-4 mr-2" /> Add Product
+              <Add className="w-4 h-4 mr-2" color="currentColor" /> Add Product
             </Button>
           </div>
         }
       />
 
-      <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-card border border-border rounded-2xl shadow-xs p-4 sm:p-5">
         <DataTable
           label="Products"
           columns={columns}
@@ -342,6 +342,52 @@ export default function AdminProducts() {
               setIsArchived={setIsArchived}
             />
           }
+          renderMobileCard={(row) => (
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-xl bg-[#FAF5EE] border border-[#E8D5C4] overflow-hidden shrink-0 flex items-center justify-center">
+                    {row.images?.[0] ? (
+                      <img src={row.images[0]} alt={row.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Gallery className="w-5 h-5 text-muted-foreground" color="currentColor" variant="Bulk" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-foreground truncate">{row.name}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-1">{row.description || "Catalog item"}</p>
+                  </div>
+                </div>
+                <StatusBadge status={row.status as BadgeStatus} />
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
+                <span className="inline-flex items-center px-2.5 py-1 bg-[#F5ECE5] border border-[#E8D5C4] rounded-lg text-xs font-bold text-[#4A2E20]">
+                  {row.categoryName}
+                </span>
+                <span className="font-black text-base text-foreground tabular-nums">
+                  ₹{Number(row.price || 0).toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenModal(products.find(p => p.id === row.productId))}
+                >
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => confirmDelete(row.productId)}
+                >
+                  Delete
+                </Button>
+              </div>
+            </div>
+          )}
           serverPagination={{
             meta: {
               pageIndex: currentPage - 1, // TanStack table is 0-indexed
@@ -401,7 +447,7 @@ export default function AdminProducts() {
           <SheetHeader className="pb-4 border-b border-border shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
-                <Cake className="w-5 h-5" />
+                <Cake className="w-5 h-5" color="currentColor" variant="Bold" />
               </div>
               <div>
                 <SheetTitle className="text-lg font-bold text-foreground">

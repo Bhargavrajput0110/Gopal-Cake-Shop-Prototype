@@ -13,7 +13,7 @@ export const columns: ColumnDef<SettingResponseDTO, any>[] = [
       return (
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary shrink-0">
-            <Setting4 className="w-5 h-5" />
+            <Setting4 className="w-5 h-5" color="currentColor" variant="Bulk" />
           </div>
           <div>
             <p className="font-bold text-foreground font-mono text-sm">{setting.key}</p>

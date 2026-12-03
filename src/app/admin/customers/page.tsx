@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Add, ArrowLeft } from "iconsax-react";
+import { Add, Profile2User } from "iconsax-react";
 import { BackButton } from "@/components/ui/BackButton";
-import Link from "next/link";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { DashboardSection } from "@/components/ui/dashboard-widgets";
 import { DataTable } from "@/components/ui/data-table";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -116,13 +116,13 @@ export default function AdminCustomers() {
           <div className="flex gap-3">
             <BackButton fallback="/admin" label="Back" variant="outline" />
             <Button onClick={() => handleOpenModal()}>
-              <Add className="w-4 h-4 mr-2" /> Add Customer
+              <Add className="w-4 h-4 mr-2" color="currentColor" /> Add Customer
             </Button>
           </div>
         }
       />
 
-      <div className="bg-card border border-border rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-card border border-border rounded-2xl shadow-xs p-4 sm:p-5">
         <DataTable
           label="Customers"
           columns={columns}
@@ -134,6 +134,59 @@ export default function AdminCustomers() {
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
             />
+          }
+          renderMobileCard={(row) => (
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/15 flex items-center justify-center text-primary shrink-0">
+                    <Profile2User className="w-5 h-5" color="currentColor" variant="Bulk" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-foreground truncate">{row.name}</p>
+                    <p className="text-xs text-muted-foreground font-mono">{row.phone}</p>
+                  </div>
+                </div>
+                <StatusBadge status={row.isActive ? "active" : "inactive"} />
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs bg-muted/40 rounded-xl p-2.5">
+                <div className="min-w-0">
+                  <span className="text-muted-foreground block">Email</span>
+                  <span className="font-medium text-foreground truncate block">{row.email || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Orders</span>
+                  <span className="font-bold text-foreground">{row.totalOrders || 0}</span>
+                </div>
+                {row.address && (
+                  <div className="col-span-2">
+                    <span className="text-muted-foreground block">Address</span>
+                    <span className="font-medium text-foreground line-clamp-1">{row.address}</span>
+                  </div>
+                )}
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button type="button" variant="outline" size="sm" onClick={() => handleOpenModal(row)}>
+                  Edit
+                </Button>
+                <Button type="button" variant="destructive" size="sm" onClick={() => setItemToDeactivate(row.id)}>
+                  Deactivate
+                </Button>
+              </div>
+            </div>
+          )}
+          emptyStateNode={
+            <div className="flex flex-col items-center justify-center py-6 text-center">
+              <p className="text-base font-bold text-foreground mb-1">No customers found</p>
+              <p className="text-muted-foreground text-sm max-w-sm">
+                Your customer database will grow as orders are placed.
+              </p>
+              {searchQuery && (
+                <Button variant="outline" className="mt-4" onClick={() => setSearchQuery("")}>
+                  Clear Search
+                </Button>
+              )}
+            </div>
           }
           rowActions={[
             {
@@ -147,20 +200,6 @@ export default function AdminCustomers() {
             }
           ]}
         />
-        {/* Empty State */}
-        {!isLoading && filteredCustomers.length === 0 && (
-          <div className="flex flex-col items-center justify-center p-12 text-center">
-            <p className="text-lg font-bold text-foreground mb-1">No customers yet</p>
-            <p className="text-muted-foreground text-sm max-w-sm">
-              Your customer database will grow as orders are placed.
-            </p>
-            {searchQuery && (
-              <Button variant="outline" className="mt-4" onClick={() => setSearchQuery("")}>
-                Clear Search
-              </Button>
-            )}
-          </div>
-        )}
       </div>
 
       <Sheet open={isModalOpen} onOpenChange={setIsModalOpen}>

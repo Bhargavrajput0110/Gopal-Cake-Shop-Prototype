@@ -30,7 +30,7 @@ export function ProductImageUploader({ images, onChange }: ProductImageUploaderP
       <div className="flex items-center justify-between">
         <label className="text-sm font-semibold text-foreground">Product Images (Optional)</label>
         <Button type="button" variant="outline" size="sm" onClick={() => setIsGalleryOpen(!isGalleryOpen)}>
-          <Gallery className="w-4 h-4 mr-2" />
+          <Gallery className="w-4 h-4 mr-2" color="currentColor" />
           {isGalleryOpen ? 'Close Gallery' : 'Open Media Gallery'}
         </Button>
       </div>
@@ -51,7 +51,7 @@ export function ProductImageUploader({ images, onChange }: ProductImageUploaderP
                 onClick={() => handleRemove(idx)}
                 className="absolute top-2 right-2 bg-destructive text-destructive-foreground p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
               >
-                <CloseSquare className="w-4 h-4" />
+                <CloseSquare className="w-4 h-4" color="currentColor" />
               </button>
               {idx === 0 && (
                 <div className="absolute bottom-0 left-0 right-0 bg-primary/80 text-primary-foreground text-[10px] uppercase font-bold text-center py-1">
@@ -65,7 +65,7 @@ export function ProductImageUploader({ images, onChange }: ProductImageUploaderP
       
       {images.length === 0 && !isGalleryOpen && (
         <div className="p-8 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-muted-foreground bg-secondary/20">
-          <Gallery className="w-8 h-8 mb-2 opacity-50" />
+          <Gallery className="w-8 h-8 mb-2 opacity-50" color="currentColor" />
           <p className="text-sm">No images selected</p>
           <Button type="button" variant="link" onClick={() => setIsGalleryOpen(true)}>
             Browse Media Gallery
