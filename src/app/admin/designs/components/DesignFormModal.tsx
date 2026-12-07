@@ -595,7 +595,7 @@ export function DesignFormModal({ isOpen, onClose, initialData }: any) {
               className="px-6 py-2.5 h-11 rounded-xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-extrabold text-xs tracking-wider uppercase shadow-lg shadow-[var(--brand-deep-rose)]/20 transition-all hover:-translate-y-0.5" 
               disabled={saveMutation.isPending}
             >
-              {saveMutation.isPending ? "Saving..." : <><Save2 className="w-4 h-4 mr-2" /> {initialData ? "💾 Update Design Product" : "✨ Publish Design Product"}</>}
+              {saveMutation.isPending ? "Saving..." : <><Save2 color="currentColor" className="w-4 h-4 mr-2" /> {initialData ? "💾 Update Design Product" : "✨ Publish Design Product"}</>}
             </Button>
           </div>
           

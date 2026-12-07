@@ -67,7 +67,7 @@ export function SettingsForm({ formData, setFormData, onSubmit, isSaving, isEdit
           disabled={isSaving}
           className="flex-1 py-2.5 bg-primary text-primary-foreground rounded-md font-bold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
         >
-          {isSaving ? "Saving..." : <><Save2 className="w-4 h-4" /> Save Setting</>}
+          {isSaving ? "Saving..." : <><Save2 color="currentColor" className="w-4 h-4" /> Save Setting</>}
         </button>
       </div>
     </form>

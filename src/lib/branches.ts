@@ -37,11 +37,11 @@ export const BRANCHES: Branch[] = [
   },
   {
     id: 'varasiya',
-    displayName: 'Warashiya Factory',
-    shortName: 'Warashiya',
+    displayName: 'Warasiya Factory',
+    shortName: 'Warasiya',
     address: 'Opp T-8, Behind Hari Seva School, Warasiya Colony, Vadodara, Gujarat 390006',
     phone: '+91 96622 19666',
-    aliases: ['Varasiya Factory Outlet', 'Varasiya Factory', 'Factory Warashiya', 'Factory Varasiya', 'B_VAR', 'cmswuiiu000021su3kv1mr41f', 'cmswuiic00021su3kv1mr41f', 'CMSWUIIU000021SU3KV1MR41F', 'CMSWUIIC00021SU3KV1MR41F', 'kv1mr41f'],
+    aliases: ['Warasiya Factory', 'Warasiya', 'Warashiya Factory', 'Warashiya', 'Varasiya Factory Outlet', 'Varasiya Factory', 'Varasiya', 'Factory Warasiya', 'Factory Warashiya', 'Factory Varasiya', 'B_VAR', 'cmswuiiu000021su3kv1mr41f', 'cmswuiic00021su3kv1mr41f', 'CMSWUIIU000021SU3KV1MR41F', 'CMSWUIIC00021SU3KV1MR41F', 'kv1mr41f'],
   },
   {
     id: 'elora',
@@ -83,16 +83,16 @@ export function toBranchId(raw?: string | null): BranchId {
   }
   if (lower.includes('uma')) return 'uma';
   if (lower.includes('elor') || lower.includes('ellor') || lower.includes('vfrn9eq5')) return 'elora';
-  if (lower.includes('varas') || lower.includes('waras') || lower.includes('kv1mr41f')) return 'varasiya';
+  if (lower.includes('varas') || lower.includes('waras') || lower.includes('warash') || lower.includes('kv1mr41f')) return 'varasiya';
   if (lower.includes('khand') || lower.includes('3977ajl1z')) return 'khanderao';
   return 'varasiya';
 }
 
 /** Get display name for a branch ID */
 export function toBranchDisplayName(id?: string | null): string {
-  if (!id) return 'Warashiya Factory';
+  if (!id) return 'Warasiya Factory';
   const lower = id.toLowerCase().trim();
-  if (lower.includes('varas') || lower.includes('waras') || lower.includes('kv1mr41f')) return 'Warashiya Factory';
+  if (lower.includes('varas') || lower.includes('waras') || lower.includes('warash') || lower.includes('kv1mr41f')) return 'Warasiya Factory';
   if (lower.includes('khand') || lower.includes('3977ajl1z')) return 'Khanderao Branch';
   if (lower.includes('uma')) return 'Uma Branch (Main Outlet)';
   if (lower.includes('elor') || lower.includes('ellor') || lower.includes('vfrn9eq5')) return 'Ellora Park Branch';
@@ -100,14 +100,14 @@ export function toBranchDisplayName(id?: string | null): string {
   const canonical = toBranchId(id);
   const found = BRANCHES.find(b => b.id === canonical);
   if (found) return found.displayName;
-  return 'Warashiya Factory';
+  return 'Warasiya Factory';
 }
 
 /** Get short name for a branch ID */
 export function toBranchShortName(id?: string | null): string {
-  if (!id) return 'Warashiya';
+  if (!id) return 'Warasiya';
   const lower = id.toLowerCase().trim();
-  if (lower.includes('varas') || lower.includes('waras') || lower.includes('kv1mr41f')) return 'Warashiya';
+  if (lower.includes('varas') || lower.includes('waras') || lower.includes('warash') || lower.includes('kv1mr41f')) return 'Warasiya';
   if (lower.includes('khand') || lower.includes('3977ajl1z')) return 'Khanderao';
   if (lower.includes('uma')) return 'Uma';
   if (lower.includes('elor') || lower.includes('ellor') || lower.includes('vfrn9eq5')) return 'Ellora Park';
@@ -115,7 +115,7 @@ export function toBranchShortName(id?: string | null): string {
   const canonical = toBranchId(id);
   const found = BRANCHES.find(b => b.id === canonical);
   if (found) return found.shortName;
-  return 'Warashiya';
+  return 'Warasiya';
 }
 
 /** Get the phone number for a branch */

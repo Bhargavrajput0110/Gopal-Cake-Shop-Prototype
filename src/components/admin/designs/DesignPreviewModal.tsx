@@ -58,7 +58,7 @@ export function DesignPreviewModal({ design, isOpen, onClose, onCopyToOrder, onE
           onClick={onClose}
           className="absolute top-4 right-4 p-2 bg-background/50 hover:bg-background rounded-full z-10 transition-colors"
         >
-          <CloseSquare className="w-5 h-5" />
+          <CloseSquare color="currentColor" className="w-5 h-5" />
         </button>
 
         {/* Image Section */}
@@ -145,7 +145,7 @@ export function DesignPreviewModal({ design, isOpen, onClose, onCopyToOrder, onE
               className="w-full text-base font-bold shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5"
               onClick={() => onCopyToOrder && onCopyToOrder(design)}
             >
-              <ShoppingCart className="w-5 h-5 mr-2" />
+              <ShoppingCart color="currentColor" className="w-5 h-5 mr-2" />
               Copy to Order
             </Button>
           </div>

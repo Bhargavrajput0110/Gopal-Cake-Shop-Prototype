@@ -264,7 +264,7 @@ export default function RawStockTransferModal({
         <div className="flex items-center justify-between border-b border-[#E8D5C4]/70 dark:border-zinc-800 pb-3 gap-2">
           <div className="flex items-center gap-2.5">
             <span className="p-2 rounded-xl bg-[var(--brand-deep-rose)]/10 text-[var(--brand-deep-rose)]">
-              <TruckFast size={22} variant="Bold" />
+              <TruckFast color="currentColor" size={22} variant="Bold" />
             </span>
             <div>
               <h3 className="font-black text-base sm:text-lg text-foreground">
@@ -352,7 +352,7 @@ export default function RawStockTransferModal({
                   title="Swap From and To locations"
                   className="self-center sm:mb-0.5 px-3 py-2 rounded-xl bg-white dark:bg-zinc-800 border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] text-foreground font-bold flex items-center justify-center gap-1"
                 >
-                  <ArrowSwapHorizontal size={16} />
+                  <ArrowSwapHorizontal color="currentColor" size={16} />
                   <span className="sm:hidden">Swap</span>
                 </button>
 

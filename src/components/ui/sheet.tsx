@@ -73,7 +73,7 @@ function SheetContent({
               />
             }
           >
-            <CloseSquare
+            <CloseSquare color="currentColor"
             />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>

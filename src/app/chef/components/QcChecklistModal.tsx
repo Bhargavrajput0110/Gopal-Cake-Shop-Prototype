@@ -32,7 +32,7 @@ export function QcChecklistModal({ item, onClose, onComplete }: QcChecklistModal
             <h2 className="text-lg font-black uppercase">Quality Control</h2>
             <p className="text-sm text-muted-foreground font-bold">{item.productName} • #{item.sequenceNumber}</p>
           </div>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted text-muted-foreground"><CloseSquare className="w-5 h-5" /></button>
+          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted text-muted-foreground"><CloseSquare color="currentColor" className="w-5 h-5" /></button>
         </div>
 
         <div className="p-6 space-y-4">

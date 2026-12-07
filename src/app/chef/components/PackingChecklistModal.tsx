@@ -49,7 +49,7 @@ export function PackingChecklistModal({ item, onClose, onComplete }: PackingChec
       <div className="bg-card border shadow-xl rounded-xl w-full max-w-sm flex flex-col overflow-hidden animate-in zoom-in-95">
         <div className="p-4 border-b flex justify-between items-center bg-muted/30">
           <h3 className="font-black text-lg">Packing Verification</h3>
-          <button onClick={onClose} className="p-1 hover:bg-muted rounded text-muted-foreground"><CloseSquare className="w-5 h-5"/></button>
+          <button onClick={onClose} className="p-1 hover:bg-muted rounded text-muted-foreground"><CloseSquare color="currentColor" className="w-5 h-5"/></button>
         </div>
         
         <div className="p-4 flex-1 overflow-y-auto space-y-2">
@@ -63,7 +63,7 @@ export function PackingChecklistModal({ item, onClose, onComplete }: PackingChec
               onClick={() => toggleCheck(c.id)}
               className={`w-full flex items-center gap-3 p-3 rounded-lg border-2 text-left transition-colors ${checked.has(c.id) ? 'border-primary bg-primary/5 text-primary' : 'border-border hover:border-primary/30 text-foreground'}`}
             >
-              {checked.has(c.id) ? <TickSquare className="w-5 h-5" /> : <Stop className="w-5 h-5" />}
+              {checked.has(c.id) ? <TickSquare color="currentColor" className="w-5 h-5" /> : <Stop color="currentColor" className="w-5 h-5" />}
               <span className="font-bold">{c.label}</span>
             </button>
           ))}

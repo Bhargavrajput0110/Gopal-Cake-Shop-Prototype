@@ -113,7 +113,7 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
             <p className="text-xs text-muted-foreground">Configure this item</p>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-muted rounded text-muted-foreground transition-colors">
-            <CloseSquare className="w-5 h-5" />
+            <CloseSquare color="currentColor" className="w-5 h-5" />
           </button>
         </div>
 
@@ -291,7 +291,7 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
           {activeTab === 'design' && (
             <div className="space-y-4 flex flex-col h-full">
               <div className="relative">
-                <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <SearchNormal1 color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search design by name, code, tags..."

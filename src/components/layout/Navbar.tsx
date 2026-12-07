@@ -173,7 +173,7 @@ export function Navbar() {
                       : "text-white/65 hover:text-white hover:bg-white/10"
                   }`}
                 >
-                  <SearchNormal1 variant="TwoTone" className="h-[17px] w-[17px]" />
+                  <SearchNormal1 color="currentColor" variant="TwoTone" className="h-[17px] w-[17px]" />
                 </button>
 
                 {/* Cart */}
@@ -209,7 +209,7 @@ export function Navbar() {
                     href="/customer/login"
                     className="btn-primary px-4 py-2 text-[10px] flex items-center gap-1.5"
                   >
-                    <User variant="Bold" className="h-3 w-3" />
+                    <User color="currentColor" variant="Bold" className="h-3 w-3" />
                     <span>My Profile</span>
                   </Link>
                 )}
@@ -224,7 +224,7 @@ export function Navbar() {
                   }`}
                   aria-label="Search"
                 >
-                  <SearchNormal1 variant="TwoTone" className="h-5 w-5" />
+                  <SearchNormal1 color="currentColor" variant="TwoTone" className="h-5 w-5" />
                 </button>
                 <button
                   onClick={() => setIsCartOpen(true)}
@@ -274,7 +274,7 @@ export function Navbar() {
               </div>
 
               <div className="relative">
-                <SearchNormal1 className="absolute left-6 top-1/2 -translate-y-1/2 w-6 h-6 text-white/40" />
+                <SearchNormal1 color="currentColor" className="absolute left-6 top-1/2 -translate-y-1/2 w-6 h-6 text-white/40" />
                 <input
                   type="text"
                   placeholder="What are you looking for?"

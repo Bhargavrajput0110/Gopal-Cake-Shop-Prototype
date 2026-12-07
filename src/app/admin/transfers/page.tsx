@@ -14,7 +14,7 @@ const fetcher = (url: string) => fetch(url).then(r => r.json());
 const BRANCHES = [
   { id: "khanderao", name: "Khanderao Market", shortName: "Khanderao" },
   { id: "uma", name: "Uma Char Rasta", shortName: "Uma" },
-  { id: "varasiya", name: "Varasiya Factory", shortName: "Varasiya" },
+  { id: "varasiya", name: "Warasiya Factory", shortName: "Warasiya" },
 
   { id: "elora", name: "Ellora Park", shortName: "Ellora Park" }
 ] as const;
@@ -233,21 +233,21 @@ export default function AdminBranchTransferPage() {
           onClick={() => setActiveTab("local")}
           className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "local" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
-          <Send className="w-4 h-4" /> Transfer an Order
+          <Send color="currentColor" className="w-4 h-4" /> Transfer an Order
           {dateFilteredOrders.length > 0 && <span className="bg-[#3E2723] text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{dateFilteredOrders.length}</span>}
         </button>
         <button
           onClick={() => setActiveTab("outgoing")}
           className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "outgoing" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
-          <TruckFast className="w-4 h-4" /> Outgoing
+          <TruckFast color="currentColor" className="w-4 h-4" /> Outgoing
           {outgoing?.length > 0 && <span className="bg-orange-500 text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{outgoing.length}</span>}
         </button>
         <button
           onClick={() => setActiveTab("incoming")}
           className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "incoming" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
-          <ArchiveBook className="w-4 h-4" /> Incoming
+          <ArchiveBook color="currentColor" className="w-4 h-4" /> Incoming
           {incomingTransfers?.length > 0 && <span className="bg-[#C5A059] text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{incomingTransfers.length}</span>}
         </button>
       </div>
@@ -256,7 +256,7 @@ export default function AdminBranchTransferPage() {
       {activeTab === "local" && (
         <div className="flex flex-wrap items-center gap-2 bg-[#FFF8F0]/80 p-2.5 rounded-2xl border border-[#C5A059]/30 shadow-xs">
           <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#3E2723]/70 mr-1">
-            <Calendar size={15} className="text-[#C5A059]" />
+            <Calendar color="currentColor" size={15} className="text-[#C5A059]" />
             <span>Delivery Date:</span>
           </div>
 
@@ -327,7 +327,7 @@ export default function AdminBranchTransferPage() {
       )}
 
       <div className="relative shrink-0 -mt-4 z-0">
-        <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <SearchNormal1 color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -369,7 +369,7 @@ export default function AdminBranchTransferPage() {
           (activeTab === "outgoing" && filteredOutgoing.length === 0) ||
           (activeTab === "incoming" && filteredIncoming.length === 0)) && (
           <div className="flex flex-col items-center justify-center h-48 bg-white/50 border border-dashed border-[#C5A059]/30 rounded-xl">
-            <ArrowSwapHorizontal className="w-8 h-8 text-[#C5A059]/40 mb-2" />
+            <ArrowSwapHorizontal color="currentColor" className="w-8 h-8 text-[#C5A059]/40 mb-2" />
             <p className="text-muted-foreground font-bold text-sm uppercase tracking-widest text-center px-4">
               {search
                 ? `No matching ${activeTab} orders for "${search}"`
@@ -503,7 +503,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
           onClick={() => setShowModal(true)}
           className="w-full md:w-auto px-6 py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold hover:bg-emerald-100 flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95 cursor-pointer"
         >
-          <Send className="w-4 h-4" /> Initiate Transfer
+          <Send color="currentColor" className="w-4 h-4" /> Initiate Transfer
         </button>
       </div>
 
@@ -533,7 +533,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
                       onClick={() => setShowModal(false)}
                       className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 z-10"
                     >
-                      <CloseSquare className="w-5 h-5" />
+                      <CloseSquare color="currentColor" className="w-5 h-5" />
                     </button>
 
                     <h3 className="font-serif text-xl font-black text-[#3E2723] mb-4 pr-8">
@@ -588,7 +588,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
                     <div className="min-h-6 mb-4">
                       {isTimeDelayed ? (
                         <span className="text-[10px] text-amber-600 font-bold flex items-center gap-1">
-                          <Warning2 className="w-3 h-3 shrink-0" /> Note: Deadline is adjusted later than customer promised time.
+                          <Warning2 color="currentColor" className="w-3 h-3 shrink-0" /> Note: Deadline is adjusted later than customer promised time.
                         </span>
                       ) : (
                         <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1">

@@ -14,10 +14,10 @@ export type NotificationToastProps = {
 }
 
 const icons = {
-  success: <TickCircle className="w-5 h-5 text-success" />,
-  error: <Danger className="w-5 h-5 text-destructive" />,
-  warning: <Danger className="w-5 h-5 text-warning" />,
-  info: <InfoCircle className="w-5 h-5 text-info" />,
+  success: <TickCircle color="currentColor" className="w-5 h-5 text-success" />,
+  error: <Danger color="currentColor" className="w-5 h-5 text-destructive" />,
+  warning: <Danger color="currentColor" className="w-5 h-5 text-warning" />,
+  info: <InfoCircle color="currentColor" className="w-5 h-5 text-info" />,
 }
 
 export function NotificationToast({
@@ -63,7 +63,7 @@ export function NotificationToast({
             className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
             aria-label="Close notification"
           >
-            <CloseSquare className="w-4 h-4" />
+            <CloseSquare color="currentColor" className="w-4 h-4" />
           </button>
         </motion.div>
       )}

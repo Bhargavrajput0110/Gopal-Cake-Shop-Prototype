@@ -44,7 +44,7 @@ export function DriverTransitionButton({
       disabled={isPending}
       className={`${className} min-h-[60px] text-lg font-black shadow-sm relative overflow-hidden`}
     >
-      {isPending && <Refresh2 className="mr-2 h-6 w-6 animate-spin" />}
+      {isPending && <Refresh2 color="currentColor" className="mr-2 h-6 w-6 animate-spin" />}
       {isPending ? 'Working...' : label}
     </Button>
   )

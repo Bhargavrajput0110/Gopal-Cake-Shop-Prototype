@@ -64,7 +64,7 @@ export function SalesSidebar() {
           onClick={() => authSignOut("/login")}
           className="flex items-center gap-3 text-sm font-bold text-[#FAFAF8]/50 hover:text-rose-400 transition-colors w-full px-3 py-2 rounded-lg hover:bg-white/5 uppercase tracking-wider"
         >
-          <Logout className="w-4 h-4 shrink-0" />
+          <Logout color="currentColor" className="w-4 h-4 shrink-0" />
           Sign Out
         </button>
       </div>

@@ -39,7 +39,7 @@ export function FacetedSidebar({
     <div className="w-full md:w-64 shrink-0 flex flex-col gap-6 bg-card border border-border p-4 rounded-xl shadow-sm h-fit">
       {/* Search */}
       <div className="relative">
-        <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <SearchNormal1 color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <input 
           type="text" 
           placeholder="Search designs..."
@@ -62,7 +62,7 @@ export function FacetedSidebar({
                 className="flex items-center justify-between w-full text-left font-bold text-sm text-foreground mb-3"
               >
                 <span>{group.label} {selectedInGroup.length > 0 && `(${selectedInGroup.length})`}</span>
-                {isExpanded ? <ArrowUp2 className="w-4 h-4 text-muted-foreground" /> : <ArrowDown2 className="w-4 h-4 text-muted-foreground" />}
+                {isExpanded ? <ArrowUp2 color="currentColor" className="w-4 h-4 text-muted-foreground" /> : <ArrowDown2 color="currentColor" className="w-4 h-4 text-muted-foreground" />}
               </button>
               
               {isExpanded && (

@@ -48,7 +48,7 @@ function ShelfProductCard({ product }: { product: any }) {
       >
         {/* Instant Indicator badge */}
         <div className="absolute top-4 left-4 z-20 bg-black/80 backdrop-blur-md text-[var(--brand-champagne)] px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-xl border border-white/10">
-          <Flash size={14} variant="Bold" className="text-yellow-400" />
+          <Flash color="currentColor" size={14} variant="Bold" className="text-yellow-400" />
           <span className="font-ui text-[10px] font-bold uppercase tracking-widest">Ready Now</span>
         </div>
 
@@ -236,7 +236,7 @@ export function ShelfCakes() {
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-px bg-[var(--brand-deep-rose)]" />
               <span className="font-ui text-[10px] tracking-[0.35em] uppercase text-[var(--brand-deep-rose)] font-bold flex items-center gap-1.5">
-                <Flash size={12} variant="Bold" /> Instant Checkout
+                <Flash color="currentColor" size={12} variant="Bold" /> Instant Checkout
               </span>
             </div>
             <h2

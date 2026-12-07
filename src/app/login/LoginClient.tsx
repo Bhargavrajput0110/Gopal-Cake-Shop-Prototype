@@ -140,7 +140,7 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
             onClick={goBack}
             className="absolute top-6 left-4 md:top-8 md:left-8 px-4 py-2 bg-white border border-[var(--border)] rounded-full hover:bg-[var(--brand-champagne)]/10 hover:border-[var(--brand-champagne)]/40 transition-all z-20 hover:scale-105 active:scale-95 flex items-center gap-2 shadow-sm"
           >
-            <ArrowRight className="w-4 h-4 rotate-180 text-[var(--foreground)]" />
+            <ArrowRight color="currentColor" className="w-4 h-4 rotate-180 text-[var(--foreground)]" />
             <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--foreground)]">Back</span>
           </button>
         ) : (
@@ -149,7 +149,7 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
             className="absolute top-6 left-4 md:top-8 md:left-8 px-4 py-2 bg-white border border-[var(--border)] rounded-full hover:bg-[var(--brand-champagne)]/10 hover:border-[var(--brand-champagne)]/40 transition-all z-20 hover:scale-105 active:scale-95 flex items-center gap-2 group shadow-sm"
             title="Return to Home"
           >
-            <ArrowRight className="w-4 h-4 rotate-180 text-[var(--foreground)] group-hover:text-[var(--brand-champagne)] transition-colors" />
+            <ArrowRight color="currentColor" className="w-4 h-4 rotate-180 text-[var(--foreground)] group-hover:text-[var(--brand-champagne)] transition-colors" />
             <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--foreground)] group-hover:text-[var(--brand-champagne)] transition-colors">Home</span>
           </a>
         )}
@@ -157,7 +157,7 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
         {/* Header */}
         <div className="text-center mb-10 mt-12 md:mt-2">
           <div className="w-16 h-16 bg-[var(--brand-champagne)]/10 border border-[var(--brand-champagne)]/20 rounded-full mx-auto flex items-center justify-center shadow-lg shadow-[var(--brand-champagne)]/20 mb-5">
-            <Lock1 className="w-7 h-7 text-[var(--brand-champagne)]" />
+            <Lock1 color="currentColor" className="w-7 h-7 text-[var(--brand-champagne)]" />
           </div>
           <h1 className="font-display font-black text-4xl text-[var(--foreground)] tracking-tight">Staff Portal</h1>
           <p className="font-editorial italic text-[var(--muted-foreground)] text-lg mt-2">Secure access for Gopal Cake Shop personnel.</p>
@@ -224,7 +224,7 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
                       className="flex items-center gap-4 p-5 rounded-[1.5rem] bg-white border border-[var(--border)] hover:border-[var(--brand-champagne)]/60 hover:shadow-lg hover:shadow-[var(--brand-champagne)]/10 transition-all duration-300 group"
                     >
                       <div className="w-12 h-12 rounded-full bg-[var(--brand-champagne)]/5 flex items-center justify-center group-hover:bg-[var(--brand-champagne)]/10 transition-colors">
-                        <Buildings2 className="w-5 h-5 text-[var(--brand-champagne)]" />
+                        <Buildings2 color="currentColor" className="w-5 h-5 text-[var(--brand-champagne)]" />
                       </div>
                       <span className="font-display font-bold text-[var(--foreground)] text-lg">{branch.name}</span>
                     </button>
@@ -337,7 +337,7 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
                     disabled={isLoading || pin.length === 0}
                     className="h-16 rounded-2xl bg-white border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:bg-[var(--brand-deep-rose)] hover:text-white hover:border-[var(--brand-deep-rose)] hover:shadow-xl hover:shadow-[var(--brand-deep-rose)]/20 active:scale-95 transition-all duration-300 disabled:opacity-50"
                   >
-                    <Trash className="w-5 h-5" />
+                    <Trash color="currentColor" className="w-5 h-5" />
                   </button>
                 </div>
 

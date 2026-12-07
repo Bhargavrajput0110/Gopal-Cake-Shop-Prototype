@@ -411,7 +411,7 @@ export default function BouquetsAdminPage() {
             disabled={isLoading}
             className="h-10 px-3.5 rounded-xl border-black/10 hover:bg-black/5 text-[#3E2723]"
           >
-            <Refresh2 className={`w-4 h-4 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
+            <Refresh2 color="currentColor" className={`w-4 h-4 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
 
@@ -419,7 +419,7 @@ export default function BouquetsAdminPage() {
             onClick={handleOpenCreateModal}
             className="h-10 px-5 rounded-xl bg-[#E91E63] hover:bg-[#C2185B] text-white font-bold shadow-md shadow-[#E91E63]/20 flex items-center gap-1.5 transition-all transform active:scale-95"
           >
-            <Add className="w-5 h-5" variant="Bold" />
+            <Add color="currentColor" className="w-5 h-5" variant="Bold" />
             <span>Add Bouquet</span>
           </Button>
         </div>
@@ -464,7 +464,7 @@ export default function BouquetsAdminPage() {
             <div className="text-2xl sm:text-3xl font-black text-[#3E2723] mt-1">{stats.total}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-pink-50 text-pink-600 flex items-center justify-center">
-            <Lovely className="w-5 h-5 text-[#E91E63]" variant="Bold" />
+            <Lovely color="currentColor" className="w-5 h-5 text-[#E91E63]" variant="Bold" />
           </div>
         </div>
 
@@ -474,7 +474,7 @@ export default function BouquetsAdminPage() {
             <div className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">{stats.active}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <TickCircle className="w-5 h-5" variant="Bold" />
+            <TickCircle color="currentColor" className="w-5 h-5" variant="Bold" />
           </div>
         </div>
 
@@ -484,7 +484,7 @@ export default function BouquetsAdminPage() {
             <div className="text-2xl sm:text-3xl font-black text-rose-500 mt-1">{stats.inactive}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
-            <CloseCircle className="w-5 h-5" variant="Bold" />
+            <CloseCircle color="currentColor" className="w-5 h-5" variant="Bold" />
           </div>
         </div>
 
@@ -503,7 +503,7 @@ export default function BouquetsAdminPage() {
       <div className="bg-white rounded-2xl p-3 sm:p-4 border border-black/5 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
         {/* Search */}
         <div className="relative w-full md:w-80">
-          <SearchNormal1 className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <SearchNormal1 color="currentColor" className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search bouquet name, SKU, flower..."
@@ -601,13 +601,13 @@ export default function BouquetsAdminPage() {
       {/* Loading & Error States */}
       {isLoading ? (
         <div className="py-20 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-          <Refresh2 className="w-8 h-8 animate-spin text-[#E91E63]" />
+          <Refresh2 color="currentColor" className="w-8 h-8 animate-spin text-[#E91E63]" />
           <p className="text-sm font-semibold">Loading Bouquets Catalog...</p>
         </div>
       ) : error ? (
         <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Warning2 className="w-5 h-5 shrink-0" />
+            <Warning2 color="currentColor" className="w-5 h-5 shrink-0" />
             <span className="text-sm font-medium">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={fetchBouquets} className="bg-white">
@@ -631,7 +631,7 @@ export default function BouquetsAdminPage() {
             onClick={handleOpenCreateModal}
             className="rounded-xl bg-[#E91E63] text-white hover:bg-[#C2185B]"
           >
-            <Add className="w-4 h-4 mr-1.5" variant="Bold" /> Add First Bouquet
+            <Add color="currentColor" className="w-4 h-4 mr-1.5" variant="Bold" /> Add First Bouquet
           </Button>
         </div>
       ) : viewMode === "grid" ? (
@@ -719,12 +719,12 @@ export default function BouquetsAdminPage() {
                   >
                     {product.availableForSale ? (
                       <>
-                        <Eye className="w-3.5 h-3.5" variant="Bold" />
+                        <Eye color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
                         <span>Enabled</span>
                       </>
                     ) : (
                       <>
-                        <EyeSlash className="w-3.5 h-3.5" variant="Bold" />
+                        <EyeSlash color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
                         <span>Disabled</span>
                       </>
                     )}
@@ -739,7 +739,7 @@ export default function BouquetsAdminPage() {
                     onClick={() => handleOpenEditModal(product)}
                     className="flex-1 rounded-xl text-xs font-bold border-black/10 text-[#3E2723] hover:bg-black/5"
                   >
-                    <Edit2 className="w-3.5 h-3.5 mr-1 text-[#E91E63]" />
+                    <Edit2 color="currentColor" className="w-3.5 h-3.5 mr-1 text-[#E91E63]" />
                     Edit
                   </Button>
                   <Button 
@@ -749,7 +749,7 @@ export default function BouquetsAdminPage() {
                     className="rounded-xl text-xs text-rose-600 hover:bg-rose-50 px-2.5"
                     title="Delete product"
                   >
-                    <Trash className="w-3.5 h-3.5" />
+                    <Trash color="currentColor" className="w-3.5 h-3.5" />
                   </Button>
                 </div>
               </div>
@@ -813,11 +813,11 @@ export default function BouquetsAdminPage() {
                       >
                         {product.availableForSale ? (
                           <>
-                            <TickCircle className="w-3 h-3" variant="Bold" /> Available
+                            <TickCircle color="currentColor" className="w-3 h-3" variant="Bold" /> Available
                           </>
                         ) : (
                           <>
-                            <CloseCircle className="w-3 h-3" variant="Bold" /> Out of Stock
+                            <CloseCircle color="currentColor" className="w-3 h-3" variant="Bold" /> Out of Stock
                           </>
                         )}
                       </button>
@@ -829,7 +829,7 @@ export default function BouquetsAdminPage() {
                         onClick={() => handleOpenEditModal(product)}
                         className="text-[#3E2723] hover:bg-black/5"
                       >
-                        <Edit2 className="w-4 h-4" />
+                        <Edit2 color="currentColor" className="w-4 h-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -837,7 +837,7 @@ export default function BouquetsAdminPage() {
                         onClick={() => setProductToDelete(product)}
                         className="text-rose-600 hover:bg-rose-50"
                       >
-                        <Trash className="w-4 h-4" />
+                        <Trash color="currentColor" className="w-4 h-4" />
                       </Button>
                     </td>
                   </tr>
@@ -867,7 +867,7 @@ export default function BouquetsAdminPage() {
               <div className="flex items-center justify-between pb-4 border-b border-black/5">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-[#E91E63]/20 text-[#E91E63] flex items-center justify-center font-bold">
-                    <Lovely className="w-5 h-5 text-[#E91E63]" variant="Bold" />
+                    <Lovely color="currentColor" className="w-5 h-5 text-[#E91E63]" variant="Bold" />
                   </div>
                   <div>
                     <h2 className="text-lg font-black text-[#3E2723] font-serif">
@@ -882,7 +882,7 @@ export default function BouquetsAdminPage() {
                   disabled={isSaving}
                   className="p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-black/5 transition-colors"
                 >
-                  <CloseSquare className="w-5 h-5" variant="Bold" />
+                  <CloseSquare color="currentColor" className="w-5 h-5" variant="Bold" />
                 </button>
               </div>
 
@@ -890,7 +890,7 @@ export default function BouquetsAdminPage() {
               <form onSubmit={handleSaveProduct} className="space-y-4 pt-4">
                 {formError && (
                   <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold flex items-center gap-2">
-                    <Warning2 className="w-4 h-4 shrink-0" />
+                    <Warning2 color="currentColor" className="w-4 h-4 shrink-0" />
                     <span>{formError}</span>
                   </div>
                 )}
@@ -1015,7 +1015,7 @@ export default function BouquetsAdminPage() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <CloudPlus className="w-3.5 h-3.5 text-[#E91E63]" />
+                      <CloudPlus color="currentColor" className="w-3.5 h-3.5 text-[#E91E63]" />
                       <span>Upload Device</span>
                     </button>
                     <button
@@ -1027,7 +1027,7 @@ export default function BouquetsAdminPage() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Gallery className="w-3.5 h-3.5 text-[#E91E63]" />
+                      <Gallery color="currentColor" className="w-3.5 h-3.5 text-[#E91E63]" />
                       <span>Media Library</span>
                     </button>
                     <button
@@ -1093,7 +1093,7 @@ export default function BouquetsAdminPage() {
                           onClick={() => setFormThumbnail("")}
                           className="p-2 text-muted-foreground hover:text-foreground"
                         >
-                          <CloseSquare className="w-4 h-4" />
+                          <CloseSquare color="currentColor" className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -1164,7 +1164,7 @@ export default function BouquetsAdminPage() {
                   >
                     {isSaving ? (
                       <>
-                        <Refresh2 className="w-4 h-4 mr-1.5 animate-spin" />
+                        <Refresh2 color="currentColor" className="w-4 h-4 mr-1.5 animate-spin" />
                         Saving...
                       </>
                     ) : editingProduct ? (

@@ -1315,7 +1315,7 @@ export default function LiveOrdersPage() {
                               {/* Sales Staff */}
                               {(order.createdByName || order.createdBy) && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold border border-blue-200 text-[10px]">
-                                  <User size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
+                                  <User color="currentColor" size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
                                 </span>
                               )}
 
@@ -1337,7 +1337,7 @@ export default function LiveOrdersPage() {
                                     ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                     : 'bg-rose-50 text-rose-700 border-rose-200'
                                 }`}>
-                                  <TruckFast size={11} variant="Bold" />
+                                  <TruckFast color="currentColor" size={11} variant="Bold" />
                                   {order.assignedDriverName ? (
                                     <>
                                       Driver: {order.assignedDriverName}

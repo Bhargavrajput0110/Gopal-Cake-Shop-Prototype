@@ -64,7 +64,7 @@ function StarRating({ count }: { count: number }) {
   return (
     <div className="flex gap-0.5">
       {Array.from({ length: count }).map((_, i) => (
-        <Star1 key={i} className="w-3.5 h-3.5 fill-[var(--brand-champagne)] text-[var(--brand-champagne)]" />
+        <Star1 color="currentColor" key={i} className="w-3.5 h-3.5 fill-[var(--brand-champagne)] text-[var(--brand-champagne)]" />
       ))}
     </div>
   );
@@ -157,7 +157,7 @@ export function TestimonialsSection() {
               <span className="font-display font-bold text-4xl text-[var(--foreground)]">4.9</span>
               <div className="flex mt-1">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Star1 key={i} className="w-4 h-4 fill-[var(--brand-champagne)] text-[var(--brand-champagne)]" />
+                  <Star1 color="currentColor" key={i} className="w-4 h-4 fill-[var(--brand-champagne)] text-[var(--brand-champagne)]" />
                 ))}
               </div>
               <span className="font-ui text-[10px] text-[var(--muted-foreground)] mt-1.5 tracking-wide">

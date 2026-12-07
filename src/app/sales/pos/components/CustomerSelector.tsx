@@ -83,7 +83,7 @@ export function CustomerSelector() {
               )}
               <div className="flex items-center gap-3 overflow-hidden z-10">
                 <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center shrink-0 border border-border">
-                  <User className="w-5 h-5 text-muted-foreground" variant="Bold" />
+                  <User color="currentColor" className="w-5 h-5 text-muted-foreground" variant="Bold" />
                 </div>
                 <div className="truncate pr-6">
                   <p className="font-display text-lg font-bold text-foreground truncate leading-none mb-1">{selectedCustomer.name}</p>
@@ -95,7 +95,7 @@ export function CustomerSelector() {
                   onClick={() => setCustomer(walkInCustomer?.id || null)}
                   className="p-2 hover:bg-rose-50 rounded-xl text-muted-foreground hover:text-rose-500 transition-colors shrink-0 z-10 relative"
                 >
-                  <CloseSquare className="w-5 h-5" />
+                  <CloseSquare color="currentColor" className="w-5 h-5" />
                 </button>
               )}
             </div>
@@ -116,7 +116,7 @@ export function CustomerSelector() {
             onClick={() => setIsOpen(true)}
             className="flex items-center gap-3 bg-white border border-border rounded-2xl px-4 py-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground transition-all w-full text-left font-ui font-bold uppercase tracking-widest shadow-sm"
           >
-            <SearchNormal1 className="w-5 h-5" />
+            <SearchNormal1 color="currentColor" className="w-5 h-5" />
             <span className="text-[10px]">Select Customer...</span>
           </button>
         )}
@@ -127,7 +127,7 @@ export function CustomerSelector() {
         <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-border rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[300px] z-50">
           <div className="p-3 border-b border-border bg-muted/30">
             <div className="relative">
-              <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <SearchNormal1 color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input 
                 autoFocus
                 type="text" 

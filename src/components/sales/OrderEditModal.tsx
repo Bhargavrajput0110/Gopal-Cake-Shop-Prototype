@@ -122,7 +122,7 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
             <p className="text-white/70 text-xs mt-0.5">{order.orderNumber || order.id} • {order.status.replace(/_/g, " ")}</p>
           </div>
           <button onClick={onClose} className="text-white/70 hover:text-white p-2 rounded-full hover:bg-white/10 transition-colors">
-            <CloseSquare className="w-5 h-5" />
+            <CloseSquare color="currentColor" className="w-5 h-5" />
           </button>
         </div>
 
@@ -314,7 +314,7 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
             disabled={isSubmitting}
             className="px-6 py-2.5 bg-[#C5A059] text-white text-sm font-bold rounded-xl shadow-md hover:bg-[#b08c48] active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
           >
-            {isSubmitting ? "Saving..." : <><Save2 className="w-4 h-4" /> Save Changes</>}
+            {isSubmitting ? "Saving..." : <><Save2 color="currentColor" className="w-4 h-4" /> Save Changes</>}
           </button>
         </div>
       </motion.div>

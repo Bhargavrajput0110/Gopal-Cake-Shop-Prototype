@@ -21,11 +21,13 @@ import {
   RowVertical,
   CloudPlus
 } from "iconsax-react";
+import Link from "next/link";
 import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { MediaGallery } from "@/components/admin/media/MediaGallery";
 import CloudinaryUploader from "@/components/ui/CloudinaryUploader";
+import { QuickInwardStockModal, StockBranchOption } from "@/components/admin/inventory/QuickInwardStockModal";
 import { motion, AnimatePresence } from "framer-motion";
 
 // Known canonical category ID for Hot Bakes
@@ -79,6 +81,32 @@ export default function HotBakesAdminPage() {
   // Delete State
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Live Inventory Stock Connection
+  const [stockMap, setStockMap] = useState<Record<string, { totalInStock: number; byBranch: Record<string, { branchId: string; branchName: string; count: number }> }>>({});
+  const [stockSummary, setStockSummary] = useState({ hotBakesTotalInStock: 0, hotBakesActiveBatches: 0 });
+  const [stockBranches, setStockBranches] = useState<StockBranchOption[]>([]);
+  const [inwardModalProduct, setInwardModalProduct] = useState<Product | null>(null);
+
+  const fetchCatalogStock = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/admin/inventory/catalog-stock");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success) {
+        setStockMap(data.productStock || {});
+        setStockBranches(data.branches || []);
+        if (data.summary) {
+          setStockSummary({
+            hotBakesTotalInStock: data.summary.hotBakesTotalInStock || 0,
+            hotBakesActiveBatches: data.summary.hotBakesActiveBatches || 0,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("[Hot Bakes] Could not fetch live inventory stock:", err);
+    }
+  }, []);
 
   // Toast / Feedback State
   const [toastMsg, setToastMsg] = useState("");
@@ -135,7 +163,8 @@ export default function HotBakesAdminPage() {
 
   useEffect(() => {
     fetchHotBakes();
-  }, [fetchHotBakes]);
+    fetchCatalogStock();
+  }, [fetchHotBakes, fetchCatalogStock]);
 
   // Filtered Products
   const filteredProducts = useMemo(() => {
@@ -342,7 +371,7 @@ export default function HotBakesAdminPage() {
             exit={{ opacity: 0, y: -20 }}
             className="fixed top-6 right-6 z-[120] bg-[#3E2723] text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-[#C5A059]/40"
           >
-            <TickCircle className="w-5 h-5 text-[#C5A059]" variant="Bold" />
+            <TickCircle color="currentColor" className="w-5 h-5 text-[#C5A059]" variant="Bold" />
             <span className="text-sm font-semibold">{toastMsg}</span>
           </motion.div>
         )}
@@ -356,7 +385,7 @@ export default function HotBakesAdminPage() {
           </div>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#C5A059]/15 text-[#3E2723] flex items-center justify-center font-bold">
-              <Coffee className="w-6 h-6 text-[#C5A059]" variant="Bold" />
+              <Coffee color="currentColor" className="w-6 h-6 text-[#C5A059]" variant="Bold" />
             </div>
             <div>
               <h1 className="text-2xl sm:text-3xl font-black text-[#3E2723] tracking-tight font-serif flex items-center gap-2">
@@ -373,23 +402,33 @@ export default function HotBakesAdminPage() {
         </div>
 
         {/* Action Button */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link href="/admin/inventory">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-amber-300 bg-amber-50/60 text-amber-900 hover:bg-amber-100 font-bold text-xs"
+            >
+              <Box color="currentColor" className="w-4 h-4 mr-1.5" variant="Bold" />
+              Inventory ({stockSummary.hotBakesTotalInStock} pcs)
+            </Button>
+          </Link>
           <Button 
             variant="outline" 
             size="sm" 
-            onClick={fetchHotBakes}
+            onClick={() => { fetchHotBakes(); fetchCatalogStock(); }}
             disabled={loading}
             className="border-black/10 hover:bg-black/5"
             title="Refresh items"
           >
-            <Refresh className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <Refresh color="currentColor" className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             <span className="hidden sm:inline ml-1.5 font-semibold text-xs">Refresh</span>
           </Button>
           <Button 
             onClick={handleOpenCreateModal}
             className="bg-[#C5A059] hover:bg-[#b08e4d] text-[#3E2723] font-bold shadow-md shadow-[#C5A059]/20 flex items-center gap-1.5 px-4"
           >
-            <Add className="w-5 h-5" variant="Bold" />
+            <Add color="currentColor" className="w-5 h-5" variant="Bold" />
             <span>Add Hot Bake</span>
           </Button>
         </div>
@@ -416,22 +455,30 @@ export default function HotBakesAdminPage() {
       </div>
 
       {/* Stat Chips */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-xl bg-white border border-black/5 shadow-xs">
           <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Hot Bakes</div>
           <div className="text-2xl font-black text-[#3E2723] mt-1">{stats.total}</div>
         </div>
         <div className="p-4 rounded-xl bg-white border border-black/5 shadow-xs">
           <div className="text-xs font-semibold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
-            <TickCircle className="w-3.5 h-3.5" variant="Bold" /> Active for Sale
+            <TickCircle color="currentColor" className="w-3.5 h-3.5" variant="Bold" /> Active in Catalog
           </div>
           <div className="text-2xl font-black text-emerald-700 mt-1">{stats.active}</div>
         </div>
         <div className="p-4 rounded-xl bg-white border border-black/5 shadow-xs">
           <div className="text-xs font-semibold text-rose-500 uppercase tracking-wider flex items-center gap-1">
-            <CloseCircle className="w-3.5 h-3.5" variant="Bold" /> Out of Stock
+            <CloseCircle color="currentColor" className="w-3.5 h-3.5" variant="Bold" /> Catalog Disabled
           </div>
           <div className="text-2xl font-black text-rose-600 mt-1">{stats.inactive}</div>
+        </div>
+        <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200/80 shadow-xs">
+          <div className="text-xs font-semibold text-amber-800 uppercase tracking-wider flex items-center gap-1">
+            <Box color="currentColor" className="w-3.5 h-3.5" variant="Bold" /> Counter Batch Stock
+          </div>
+          <div className="text-2xl font-black text-amber-950 mt-1">
+            {stockSummary.hotBakesTotalInStock} <span className="text-xs font-bold text-amber-700">pcs ({stockSummary.hotBakesActiveBatches} batches)</span>
+          </div>
         </div>
       </div>
 
@@ -439,7 +486,7 @@ export default function HotBakesAdminPage() {
       <div className="bg-white p-3 sm:p-4 rounded-2xl border border-black/5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
         {/* Search */}
         <div className="relative w-full sm:w-80">
-          <SearchNormal1 className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <SearchNormal1 color="currentColor" className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
@@ -452,7 +499,7 @@ export default function HotBakesAdminPage() {
               onClick={() => setSearchQuery("")}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/60 hover:text-foreground"
             >
-              <CloseSquare className="w-4 h-4" variant="Bold" />
+              <CloseSquare color="currentColor" className="w-4 h-4" variant="Bold" />
             </button>
           )}
         </div>
@@ -502,7 +549,7 @@ export default function HotBakesAdminPage() {
               }`}
               title="Grid View"
             >
-              <Grid3 className="w-4 h-4" />
+              <Grid3 color="currentColor" className="w-4 h-4" />
             </button>
             <button
               onClick={() => setViewMode("table")}
@@ -511,7 +558,7 @@ export default function HotBakesAdminPage() {
               }`}
               title="Table View"
             >
-              <RowVertical className="w-4 h-4" />
+              <RowVertical color="currentColor" className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -525,7 +572,7 @@ export default function HotBakesAdminPage() {
         </div>
       ) : error ? (
         <div className="p-8 text-center bg-rose-50 rounded-2xl border border-rose-200 text-rose-600 space-y-3">
-          <Warning2 className="w-10 h-10 mx-auto" />
+          <Warning2 color="currentColor" className="w-10 h-10 mx-auto" />
           <p className="font-bold">{error}</p>
           <Button variant="outline" size="sm" onClick={fetchHotBakes} className="border-rose-300">
             Retry
@@ -548,7 +595,7 @@ export default function HotBakesAdminPage() {
             onClick={handleOpenCreateModal}
             className="bg-[#C5A059] hover:bg-[#b08e4d] text-[#3E2723] font-bold shadow-md shadow-[#C5A059]/20"
           >
-            <Add className="w-4 h-4 mr-1.5" variant="Bold" /> Add First Hot Bake
+            <Add color="currentColor" className="w-4 h-4 mr-1.5" variant="Bold" /> Add First Hot Bake
           </Button>
         </div>
       ) : viewMode === "grid" ? (
@@ -631,27 +678,60 @@ export default function HotBakesAdminPage() {
                   >
                     {product.availableForSale ? (
                       <>
-                        <Eye className="w-3.5 h-3.5" variant="Bold" />
+                        <Eye color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
                         <span>Enabled</span>
                       </>
                     ) : (
                       <>
-                        <EyeSlash className="w-3.5 h-3.5" variant="Bold" />
+                        <EyeSlash color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
                         <span>Disabled</span>
                       </>
                     )}
                   </button>
                 </div>
 
+                {/* Live Inventory Batch Count */}
+                {(() => {
+                  const stock = stockMap[product.id];
+                  const qty = stock?.totalInStock || 0;
+                  const branchPills = stock ? Object.values(stock.byBranch) : [];
+                  return (
+                    <div className={`px-2.5 py-1.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 ${
+                      qty > 0
+                        ? "bg-amber-50/80 border-amber-200 text-amber-900"
+                        : "bg-black/[0.02] border-black/5 text-muted-foreground"
+                    }`}>
+                      <span className="font-bold flex items-center gap-1">
+                        <Box color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
+                        {qty > 0 ? `${qty} pcs in stock` : "0 in batch stock"}
+                      </span>
+                      {branchPills.length > 0 && (
+                        <span className="text-[10px] font-semibold truncate">
+                          {branchPills.map((b) => `${b.branchName}: ${b.count}`).join(" · ")}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Actions */}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-1.5 pt-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setInwardModalProduct(product)}
+                    className="text-xs font-bold bg-amber-50/70 border-amber-200 text-amber-900 hover:bg-amber-100 px-2.5"
+                    title="Add counter batch stock in Inventory"
+                  >
+                    <Add color="currentColor" className="w-3.5 h-3.5 mr-1" /> Stock
+                  </Button>
                   <Button 
                     variant="outline" 
                     size="sm" 
                     onClick={() => handleOpenEditModal(product)}
                     className="flex-1 text-xs font-bold border-black/10 hover:bg-black/5"
                   >
-                    <Edit2 className="w-3.5 h-3.5 mr-1 text-[#3E2723]" /> Edit
+                    <Edit2 color="currentColor" className="w-3.5 h-3.5 mr-1 text-[#3E2723]" /> Edit
                   </Button>
                   <Button 
                     variant="outline" 
@@ -660,7 +740,7 @@ export default function HotBakesAdminPage() {
                     className="text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300 p-2"
                     title="Delete product"
                   >
-                    <Trash className="w-3.5 h-3.5" />
+                    <Trash color="currentColor" className="w-3.5 h-3.5" />
                   </Button>
                 </div>
               </div>
@@ -678,6 +758,7 @@ export default function HotBakesAdminPage() {
                   <th className="py-3 px-4">SKU</th>
                   <th className="py-3 px-4">Price</th>
                   <th className="py-3 px-4">Bake Route</th>
+                  <th className="py-3 px-4">Inventory Stock</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -710,6 +791,28 @@ export default function HotBakesAdminPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4">
+                      {(() => {
+                        const stock = stockMap[product.id];
+                        const qty = stock?.totalInStock || 0;
+                        return (
+                          <div className="flex items-center gap-2">
+                            <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md ${
+                              qty > 0 ? "bg-amber-100 text-amber-900" : "bg-black/5 text-muted-foreground"
+                            }`}>
+                              {qty} pcs
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setInwardModalProduct(product)}
+                              className="text-[11px] font-bold text-[#3E2723] hover:underline"
+                            >
+                              + Batch
+                            </button>
+                          </div>
+                        );
+                      })()}
+                    </td>
+                    <td className="py-3 px-4">
                       <button
                         onClick={() => handleToggleAvailability(product)}
                         className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border transition-all ${
@@ -720,11 +823,11 @@ export default function HotBakesAdminPage() {
                       >
                         {product.availableForSale ? (
                           <>
-                            <TickCircle className="w-3 h-3" variant="Bold" /> Available
+                            <TickCircle color="currentColor" className="w-3 h-3" variant="Bold" /> Available
                           </>
                         ) : (
                           <>
-                            <CloseCircle className="w-3 h-3" variant="Bold" /> Out of Stock
+                            <CloseCircle color="currentColor" className="w-3 h-3" variant="Bold" /> Out of Stock
                           </>
                         )}
                       </button>
@@ -736,7 +839,7 @@ export default function HotBakesAdminPage() {
                         onClick={() => handleOpenEditModal(product)}
                         className="text-[#3E2723] hover:bg-black/5"
                       >
-                        <Edit2 className="w-4 h-4" />
+                        <Edit2 color="currentColor" className="w-4 h-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -744,7 +847,7 @@ export default function HotBakesAdminPage() {
                         onClick={() => setProductToDelete(product)}
                         className="text-rose-600 hover:bg-rose-50"
                       >
-                        <Trash className="w-4 h-4" />
+                        <Trash color="currentColor" className="w-4 h-4" />
                       </Button>
                     </td>
                   </tr>
@@ -774,7 +877,7 @@ export default function HotBakesAdminPage() {
               <div className="flex items-center justify-between pb-4 border-b border-black/5">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-[#C5A059]/20 text-[#3E2723] flex items-center justify-center font-bold">
-                    <Coffee className="w-5 h-5 text-[#C5A059]" variant="Bold" />
+                    <Coffee color="currentColor" className="w-5 h-5 text-[#C5A059]" variant="Bold" />
                   </div>
                   <div>
                     <h2 className="text-lg font-black text-[#3E2723] font-serif">
@@ -789,7 +892,7 @@ export default function HotBakesAdminPage() {
                   disabled={isSaving}
                   className="p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-black/5 transition-colors"
                 >
-                  <CloseSquare className="w-5 h-5" variant="Bold" />
+                  <CloseSquare color="currentColor" className="w-5 h-5" variant="Bold" />
                 </button>
               </div>
 
@@ -797,7 +900,7 @@ export default function HotBakesAdminPage() {
               <form onSubmit={handleSaveProduct} className="space-y-4 pt-4">
                 {formError && (
                   <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold flex items-center gap-2">
-                    <Warning2 className="w-4 h-4 shrink-0" />
+                    <Warning2 color="currentColor" className="w-4 h-4 shrink-0" />
                     <span>{formError}</span>
                   </div>
                 )}
@@ -887,7 +990,7 @@ export default function HotBakesAdminPage() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <CloudPlus className="w-3.5 h-3.5 text-[#C5A059]" />
+                      <CloudPlus color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" />
                       <span>Upload Device</span>
                     </button>
                     <button
@@ -899,7 +1002,7 @@ export default function HotBakesAdminPage() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Gallery className="w-3.5 h-3.5 text-[#C5A059]" />
+                      <Gallery color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" />
                       <span>Media Library</span>
                     </button>
                     <button
@@ -965,7 +1068,7 @@ export default function HotBakesAdminPage() {
                           onClick={() => setFormThumbnail("")}
                           className="p-2 text-muted-foreground hover:text-foreground"
                         >
-                          <CloseSquare className="w-4 h-4" />
+                          <CloseSquare color="currentColor" className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -1041,7 +1144,7 @@ export default function HotBakesAdminPage() {
                       </>
                     ) : (
                       <>
-                        <TickCircle className="w-4 h-4" variant="Bold" />
+                        <TickCircle color="currentColor" className="w-4 h-4" variant="Bold" />
                         <span>{editingProduct ? "Save Changes" : "Create Hot Bake"}</span>
                       </>
                     )}
@@ -1064,6 +1167,18 @@ export default function HotBakesAdminPage() {
         cancelText="Cancel"
         variant="danger"
         isLoading={isDeleting}
+      />
+
+      <QuickInwardStockModal
+        isOpen={!!inwardModalProduct}
+        mode="HOT_BAKES"
+        product={inwardModalProduct}
+        branches={stockBranches}
+        onClose={() => setInwardModalProduct(null)}
+        onSuccess={(msg) => {
+          showToast(msg);
+          fetchCatalogStock();
+        }}
       />
     </div>
   );

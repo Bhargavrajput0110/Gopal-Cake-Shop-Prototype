@@ -24,11 +24,11 @@ export function FailureReasonModal({ onClose, onConfirm }: FailureReasonModalPro
       <div className="bg-card w-full max-w-sm rounded-xl border-2 border-destructive shadow-2xl overflow-hidden flex flex-col">
         <div className="p-4 border-b bg-destructive/10 flex justify-between items-center text-destructive">
           <div className="flex items-center gap-2">
-            <Danger className="w-5 h-5" />
+            <Danger color="currentColor" className="w-5 h-5" />
             <h3 className="font-black text-lg">Report Failure</h3>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-destructive/20 rounded-full">
-            <CloseSquare className="w-5 h-5" />
+            <CloseSquare color="currentColor" className="w-5 h-5" />
           </button>
         </div>
 

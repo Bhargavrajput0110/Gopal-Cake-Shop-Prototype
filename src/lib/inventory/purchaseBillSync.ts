@@ -44,7 +44,7 @@ export function matchBranchFromList(
         spec.aliases.some((a) => a.toLowerCase() === b.id.toLowerCase() || a.toLowerCase() === b.code.toLowerCase()) ||
         b.name.toLowerCase().includes(spec.shortName.toLowerCase()) ||
         (spec.id === 'elora' && b.name.toLowerCase().includes('elora')) ||
-        (spec.id === 'varasiya' && (b.name.toLowerCase().includes('varas') || b.name.toLowerCase().includes('waras')))
+        (spec.id === 'varasiya' && (b.name.toLowerCase().includes('varas') || b.name.toLowerCase().includes('waras') || b.name.toLowerCase().includes('warash')))
     ) || null
   );
 }

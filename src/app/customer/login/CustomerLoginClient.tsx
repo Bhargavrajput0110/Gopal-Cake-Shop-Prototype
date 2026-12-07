@@ -137,7 +137,7 @@ export default function CustomerLoginClient() {
       >
         <div className="text-center mb-10">
           <div className="w-12 h-12 bg-primary/10 rounded-full mx-auto flex items-center justify-center mb-6">
-            <MagicStar className="w-5 h-5 text-primary" />
+            <MagicStar color="currentColor" className="w-5 h-5 text-primary" />
           </div>
 
           <h1 className="font-serif text-4xl font-bold text-foreground leading-[1.1]">
@@ -157,7 +157,7 @@ export default function CustomerLoginClient() {
           {error && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mb-6">
               <div className="p-4 bg-rose-50 border border-rose-100 rounded-xl flex items-start gap-3 text-rose-700 text-sm font-medium">
-                <Danger className="w-5 h-5 shrink-0" />
+                <Danger color="currentColor" className="w-5 h-5 shrink-0" />
                 <span>{error}</span>
               </div>
             </motion.div>
@@ -166,7 +166,7 @@ export default function CustomerLoginClient() {
           {success && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="mb-6">
               <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-xl flex items-start gap-3 text-emerald-700 text-sm font-medium">
-                <TickCircle className="w-5 h-5 shrink-0" />
+                <TickCircle color="currentColor" className="w-5 h-5 shrink-0" />
                 <span>{success}</span>
               </div>
             </motion.div>
@@ -180,7 +180,7 @@ export default function CustomerLoginClient() {
               <div className="space-y-1">
                 <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50">Full Name</label>
                 <div className="relative">
-                  <User className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
+                  <User color="currentColor" className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
                   <input type="text" placeholder="John Doe" value={name} onChange={(e) => setName(e.target.value)} disabled={isLoading} required
                     className="w-full bg-transparent border-0 border-b-2 border-border/40 focus:border-primary focus:ring-0 px-0 py-3 text-lg font-serif text-foreground transition-colors placeholder:text-foreground/30" />
                 </div>
@@ -188,7 +188,7 @@ export default function CustomerLoginClient() {
               <div className="space-y-1">
                 <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50">Phone Number</label>
                 <div className="relative">
-                  <Call className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
+                  <Call color="currentColor" className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
                   <input type="tel" placeholder="+91 98765 43210" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={isLoading} required
                     className="w-full bg-transparent border-0 border-b-2 border-border/40 focus:border-primary focus:ring-0 px-0 py-3 text-lg font-serif text-foreground transition-colors placeholder:text-foreground/30" />
                 </div>
@@ -199,7 +199,7 @@ export default function CustomerLoginClient() {
           <div className="space-y-1">
             <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50">Email Address</label>
             <div className="relative">
-              <Sms className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
+              <Sms color="currentColor" className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
               <input type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} disabled={isLoading} required
                 className="w-full bg-transparent border-0 border-b-2 border-border/40 focus:border-primary focus:ring-0 px-0 py-3 text-lg font-serif text-foreground transition-colors placeholder:text-foreground/30" />
             </div>
@@ -209,7 +209,7 @@ export default function CustomerLoginClient() {
             <div className="space-y-1">
               <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50">Password</label>
               <div className="relative">
-                <Lock1 className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
+                <Lock1 color="currentColor" className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/30" />
                 <input type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} disabled={isLoading} required
                   className="w-full bg-transparent border-0 border-b-2 border-border/40 focus:border-primary focus:ring-0 px-0 py-3 text-lg font-serif text-foreground transition-colors placeholder:text-foreground/30" />
               </div>
@@ -223,7 +223,7 @@ export default function CustomerLoginClient() {
                   {mode === "login" && "Log In"}
                   {mode === "signup" && "Create Account"}
                   {mode === "magic-link" && "Send Magic Link"}
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight color="currentColor" className="w-4 h-4" />
                 </>
               )}
             </button>

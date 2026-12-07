@@ -77,13 +77,13 @@ export function OrderTimelineModal({ orderId, onClose }: OrderTimelineModalProps
       >
         <div className="bg-[#3E2723] p-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 text-white">
-            <Clock className="w-5 h-5" />
+            <Clock color="currentColor" className="w-5 h-5" />
             <div>
               <h3 className="font-black text-sm uppercase tracking-widest">Order Timeline</h3>
               <p className="text-white/60 text-[10px]">{orderId}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-white/80 hover:text-white"><CloseSquare className="w-5 h-5" /></button>
+          <button onClick={onClose} className="text-white/80 hover:text-white"><CloseSquare color="currentColor" className="w-5 h-5" /></button>
         </div>
         
         <div className="flex-1 overflow-y-auto p-5">
@@ -93,7 +93,7 @@ export function OrderTimelineModal({ orderId, onClose }: OrderTimelineModalProps
              </div>
           ) : error ? (
              <div className="text-center py-10 text-rose-500 font-bold">
-               <Warning2 className="w-8 h-8 mx-auto mb-2" />
+               <Warning2 color="currentColor" className="w-8 h-8 mx-auto mb-2" />
                <p>{error}</p>
              </div>
           ) : events.length === 0 ? (

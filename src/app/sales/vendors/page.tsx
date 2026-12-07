@@ -195,7 +195,7 @@ export default function VendorManagementPage() {
         <div className="pt-2 border-t border-border flex flex-col gap-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span className="flex items-center gap-1 font-semibold">
-              <Clock className="w-3.5 h-3.5 text-amber-600" /> 
+              <Clock color="currentColor" className="w-3.5 h-3.5 text-amber-600" /> 
               Due: {dueDateStr}
             </span>
             <span className="text-[10px] uppercase font-bold text-gray-500">{branchName}</span>
@@ -247,16 +247,16 @@ export default function VendorManagementPage() {
             <BackButton fallback="/sales" label="Back to Sales" variant="outline" size="sm" />
           </div>
           <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Shop className="w-6 h-6 text-primary" /> Vendor Coordination
+            <Shop color="currentColor" className="w-6 h-6 text-primary" /> Vendor Coordination
           </h2>
           <p className="text-muted-foreground text-sm">Assign and track external vendors for specialized cakes.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={fetchTasks} className="bg-white border border-border text-foreground px-4 py-2 rounded-lg text-sm font-bold shadow-sm hover:bg-gray-50 flex items-center gap-2">
-            <Refresh2 className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+            <Refresh2 color="currentColor" className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button className="bg-primary text-primary-foreground px-4 py-2 rounded-lg text-sm font-bold shadow-sm hover:bg-primary/90 flex items-center gap-2">
-            <Add className="w-4 h-4" /> Register New Vendor
+            <Add color="currentColor" className="w-4 h-4" /> Register New Vendor
           </button>
         </div>
       </div>
@@ -272,7 +272,7 @@ export default function VendorManagementPage() {
                 : 'text-[#3E2723]/70 hover:text-[#3E2723] hover:bg-black/5'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5" />
+            <Calendar color="currentColor" className="w-3.5 h-3.5" />
             <span>Today</span>
             <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
               dayFilter === 'TODAY' ? 'bg-amber-400 text-[#3E2723]' : 'bg-black/10 text-gray-700'
@@ -330,7 +330,7 @@ export default function VendorManagementPage() {
           <div className="bg-secondary/20 border border-border rounded-xl flex flex-col h-[70vh]">
             <div className="p-4 border-b border-border/50 bg-card rounded-t-xl shrink-0 flex items-center justify-between">
               <h3 className="font-bold flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
-                <Camera className="w-5 h-5" /> Photographers
+                <Camera color="currentColor" className="w-5 h-5" /> Photographers
               </h3>
               <span className="text-xs bg-secondary px-2 py-1 rounded-full font-bold">{photographers.length} Tasks</span>
             </div>
@@ -352,7 +352,7 @@ export default function VendorManagementPage() {
           <div className="bg-rose-500/5 border border-rose-500/20 rounded-xl flex flex-col h-[70vh]">
             <div className="p-4 border-b border-rose-500/20 bg-rose-500/10 rounded-t-xl shrink-0 flex items-center justify-between">
               <h3 className="font-bold flex items-center gap-2 text-rose-600 dark:text-rose-400">
-                <Reserve className="w-5 h-5" /> Florists
+                <Reserve color="currentColor" className="w-5 h-5" /> Florists
               </h3>
               <span className="text-xs bg-rose-500 text-white px-2 py-1 rounded-full font-bold">{florists.length} Tasks</span>
             </div>
@@ -374,7 +374,7 @@ export default function VendorManagementPage() {
           <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl flex flex-col h-[70vh]">
             <div className="p-4 border-b border-blue-500/20 bg-blue-500/10 rounded-t-xl shrink-0 flex items-center justify-between">
               <h3 className="font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                <MagicStar className="w-5 h-5" /> Acrylic Toppers
+                <MagicStar color="currentColor" className="w-5 h-5" /> Acrylic Toppers
               </h3>
               <span className="text-xs bg-blue-500 text-white px-2 py-1 rounded-full font-bold">{acrylics.length} Tasks</span>
             </div>

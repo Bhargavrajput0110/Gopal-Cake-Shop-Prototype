@@ -179,16 +179,16 @@ export default function AdminSettings() {
         {/* Tab Navigation */}
         <div className="flex overflow-x-auto hide-scrollbar gap-2 p-1 bg-[var(--muted)]/50 rounded-2xl border border-[var(--border)] w-fit mb-8">
           <button onClick={() => setActiveTab("operations")} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'operations' ? 'bg-white shadow-sm text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`}>
-            <Setting2 className="w-4 h-4" /> Store Operations
+            <Setting2 color="currentColor" className="w-4 h-4" /> Store Operations
           </button>
           <button onClick={() => setActiveTab("logistics")} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'logistics' ? 'bg-white shadow-sm text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`}>
-            <TruckFast className="w-4 h-4" /> Logistics & Delivery
+            <TruckFast color="currentColor" className="w-4 h-4" /> Logistics & Delivery
           </button>
           <button onClick={() => setActiveTab("business")} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'business' ? 'bg-white shadow-sm text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`}>
-            <Moneys className="w-4 h-4" /> Business & Payments
+            <Moneys color="currentColor" className="w-4 h-4" /> Business & Payments
           </button>
           <button onClick={() => setActiveTab("advanced")} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${activeTab === 'advanced' ? 'bg-white shadow-sm text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}`}>
-            <BoxSearch className="w-4 h-4" /> Advanced (Raw Data)
+            <BoxSearch color="currentColor" className="w-4 h-4" /> Advanced (Raw Data)
           </button>
         </div>
 
@@ -304,7 +304,7 @@ export default function AdminSettings() {
                     <p className="text-xs text-muted-foreground">Manage raw keys and values directly in the database.</p>
                   </div>
                   <Button onClick={() => handleOpenModal()} size="sm">
-                    <Add className="w-4 h-4 mr-2" /> Add Key
+                    <Add color="currentColor" className="w-4 h-4 mr-2" /> Add Key
                   </Button>
                 </div>
                 <DataTable

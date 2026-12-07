@@ -8,7 +8,7 @@ export function PaymentDetailsViewer({ payments }: { payments: any[] }) {
     return (
       <Card className="bg-secondary/20">
         <CardContent className="p-4 text-sm text-muted-foreground flex items-center gap-2">
-          <Danger className="w-4 h-4" /> No payment records found for this order.
+          <Danger color="currentColor" className="w-4 h-4" /> No payment records found for this order.
         </CardContent>
       </Card>
     );
@@ -21,7 +21,7 @@ export function PaymentDetailsViewer({ payments }: { payments: any[] }) {
           <CardHeader className="p-4 pb-2 border-b">
             <div className="flex justify-between items-center">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Receipt21 className="w-4 h-4 text-primary" />
+                <Receipt21 color="currentColor" className="w-4 h-4 text-primary" />
                 Ledger Entry
               </CardTitle>
               <Badge variant={
@@ -45,7 +45,7 @@ export function PaymentDetailsViewer({ payments }: { payments: any[] }) {
             {payment.referenceId && (
               <div className="col-span-2 pt-2 border-t border-border/50">
                 <p className="text-muted-foreground mb-1 flex items-center gap-1 font-semibold">
-                  <Code className="w-3 h-3" /> Reference ID
+                  <Code color="currentColor" className="w-3 h-3" /> Reference ID
                 </p>
                 <p className="font-mono text-muted-foreground break-all">{payment.referenceId}</p>
               </div>
@@ -54,7 +54,7 @@ export function PaymentDetailsViewer({ payments }: { payments: any[] }) {
             {payment.notes && (
               <div className="col-span-2 pt-2 border-t border-border/50">
                 <p className="text-muted-foreground mb-1 flex items-center gap-1 font-semibold">
-                  <Code className="w-3 h-3" /> Notes
+                  <Code color="currentColor" className="w-3 h-3" /> Notes
                 </p>
                 <p className="font-mono text-muted-foreground break-all">{payment.notes}</p>
               </div>

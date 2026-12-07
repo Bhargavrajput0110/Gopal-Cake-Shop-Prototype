@@ -217,7 +217,7 @@ export default function OrderStatusPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
-        <Refresh2 className="w-8 h-8 animate-spin text-primary" />
+        <Refresh2 color="currentColor" className="w-8 h-8 animate-spin text-primary" />
         <p className="font-serif italic text-foreground/70">Fetching your bespoke order...</p>
       </div>
     );
@@ -226,7 +226,7 @@ export default function OrderStatusPage() {
   if (!order) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 text-center">
-        <Danger className="w-12 h-12 text-rose-300 mb-6" />
+        <Danger color="currentColor" className="w-12 h-12 text-rose-300 mb-6" />
         <h1 className="font-serif text-4xl font-bold text-foreground mb-4">Order Not Found</h1>
         <p className="font-serif italic text-foreground/70 mb-8">Double check the order ID or contact our artisan support.</p>
         <Link href="/menu" className="bg-primary hover:bg-primary/90 text-primary-foreground text-[10px] font-bold uppercase tracking-widest py-3 px-8 rounded-full shadow-lg transition-transform hover:scale-105">
@@ -260,7 +260,7 @@ export default function OrderStatusPage() {
               onClick={handleDownloadInvoice}
               className="border border-border/40 text-foreground/70 hover:text-foreground hover:border-foreground/30 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-2 transition-colors ml-auto md:ml-0"
             >
-              <DocumentText className="w-3 h-3" />
+              <DocumentText color="currentColor" className="w-3 h-3" />
               Invoice
             </button>
           </div>
@@ -300,7 +300,7 @@ export default function OrderStatusPage() {
                 onClick={handlePayAdvance}
                 className="w-full md:w-auto bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-[10px] uppercase tracking-widest py-4 px-10 rounded-full shadow-lg flex items-center justify-center gap-2 transition-transform hover:scale-105 disabled:opacity-50 disabled:scale-100"
               >
-                {paying ? <Refresh2 className="w-4 h-4 animate-spin" /> : <Card className="w-4 h-4" />}
+                {paying ? <Refresh2 color="currentColor" className="w-4 h-4 animate-spin" /> : <Card color="currentColor" className="w-4 h-4" />}
                 Pay ₹{discountAdvance} Now
               </button>
             </div>

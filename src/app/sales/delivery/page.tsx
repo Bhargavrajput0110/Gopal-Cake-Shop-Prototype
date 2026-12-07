@@ -25,7 +25,7 @@ export default function DeliveryCoordinationPage() {
   const userBranchId = (session?.user as any)?.branchId ? toBranchId((session?.user as any).branchId) : null;
   const matchesUserBranch = (branch: any) => isAdmin || !userBranchId || toBranchId(branch) === userBranchId;
 
-  const branchMap: Record<string, string> = { 'khanderao': 'Khanderao Branch', 'cmswuiita00011su3977ajl1z': 'Khanderao Branch', 'uma': 'Uma Branch', 'cmswuiiu000021su3kv1mr41f': 'Varasiya Branch', 'cmswuiiun00031su3vfrn9eq5': 'Ellora Branch' };
+  const branchMap: Record<string, string> = { 'khanderao': 'Khanderao Branch', 'cmswuiita00011su3977ajl1z': 'Khanderao Branch', 'uma': 'Uma Branch', 'cmswuiiu000021su3kv1mr41f': 'Warasiya Branch', 'cmswuiiun00031su3vfrn9eq5': 'Ellora Branch' };
   const currentBranch = branchMap[(session?.user as any)?.branchId] || "Your Branch";
   
   const { orders, assignDriverToOrder } = useOrders();
@@ -118,7 +118,7 @@ export default function DeliveryCoordinationPage() {
           </div>
           <div className="flex justify-between items-center bg-card p-4 rounded-xl shadow-sm border border-border mt-6">
             <h2 className="text-lg font-black tracking-tight flex items-center gap-2 text-foreground">
-              <Car className="w-6 h-6 text-primary" /> Delivery Assignment ({currentBranch})
+              <Car color="currentColor" className="w-6 h-6 text-primary" /> Delivery Assignment ({currentBranch})
             </h2>
           </div>
           <p className="text-muted-foreground text-sm mt-2">Assign ready cakes to riders (including cross-branch driver overrides during high load).</p>
@@ -150,7 +150,7 @@ export default function DeliveryCoordinationPage() {
                     </div>
                     {isOverload ? (
                       <span className="text-[9px] bg-amber-500/10 text-amber-600 border border-amber-500/20 px-2 py-0.5 rounded font-black uppercase tracking-wider flex items-center gap-1 animate-pulse">
-                        <Danger className="w-3 h-3" /> External Branch Load
+                        <Danger color="currentColor" className="w-3 h-3" /> External Branch Load
                       </span>
                     ) : (
                       <span className="text-[10px] bg-amber-500/10 text-amber-600 border border-amber-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-widest">{order.status.replace(/_/g, " ")}</span>
@@ -163,7 +163,7 @@ export default function DeliveryCoordinationPage() {
                     Target: {new Date(order.timeTarget).toLocaleDateString()} {new Date(order.timeTarget).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1.5">
-                    <Location className="w-3.5 h-3.5 text-primary" /> Deliver to: {order.delivery?.address || "Address Not Available"}
+                    <Location color="currentColor" className="w-3.5 h-3.5 text-primary" /> Deliver to: {order.delivery?.address || "Address Not Available"}
                   </p>
                   
                   <div className="mt-4 pt-4 border-t border-border flex gap-2">
@@ -269,7 +269,7 @@ export default function DeliveryCoordinationPage() {
                       </span>
                     </div>
                     <span className="text-[10px] bg-blue-500/10 text-blue-600 border border-blue-500/20 px-2 py-0.5 rounded font-bold uppercase tracking-widest flex items-center gap-1">
-                      <Box className="w-3 h-3" /> {order.status.replace(/_/g, " ")}
+                      <Box color="currentColor" className="w-3 h-3" /> {order.status.replace(/_/g, " ")}
                     </span>
                   </div>
                   <div className="flex justify-between items-end">
@@ -297,7 +297,7 @@ export default function DeliveryCoordinationPage() {
                     <p className="text-[10px] text-muted-foreground">Rider: {order.assignedDriverName || "Unknown"}</p>
                   </div>
                   <span className="text-[10px] bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded font-bold uppercase tracking-widest flex items-center gap-1">
-                    <TickCircle className="w-3 h-3" /> Delivered
+                    <TickCircle color="currentColor" className="w-3 h-3" /> Delivered
                   </span>
                 </div>
               ))}

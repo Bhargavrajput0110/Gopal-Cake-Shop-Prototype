@@ -321,7 +321,7 @@ function ReelCard({ reel, isActiveSound, onToggleSound, isInView }: ReelCardProp
           className="w-10 h-10 rounded-full bg-black/50 hover:bg-gradient-to-tr hover:from-amber-500 hover:via-rose-500 hover:to-purple-600 backdrop-blur-md border border-white/20 text-white flex items-center justify-center transition-all duration-300 hover:scale-105 shadow-md"
           title="Open in Instagram"
         >
-          <Instagram className="w-5 h-5 text-white" variant="Bold" />
+          <Instagram color="currentColor" className="w-5 h-5 text-white" variant="Bold" />
         </a>
       </div>
 
@@ -407,7 +407,7 @@ export function CakeReelsSection() {
         <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
           {/* Shimmering Instagram Pill */}
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold tracking-widest uppercase border border-[var(--brand-champagne)]/40 bg-[var(--brand-champagne)]/10 text-foreground mb-4 backdrop-blur-xs shadow-xs">
-            <Instagram className="w-4 h-4 text-rose-600" variant="Bold" />
+            <Instagram color="currentColor" className="w-4 h-4 text-rose-600" variant="Bold" />
             <span className="font-sans">Bakery Studio &bull; Live Reels</span>
           </div>
 
@@ -456,7 +456,7 @@ export function CakeReelsSection() {
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 p-[2px] shadow-md shrink-0">
               <div className="w-full h-full rounded-[14px] bg-white flex items-center justify-center">
-                <Instagram className="w-6 h-6 text-rose-600" variant="Bold" />
+                <Instagram color="currentColor" className="w-6 h-6 text-rose-600" variant="Bold" />
               </div>
             </div>
             <div>
@@ -479,7 +479,7 @@ export function CakeReelsSection() {
               rel="noopener noreferrer"
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-gradient-to-r from-purple-600 via-rose-600 to-amber-600 hover:opacity-95 shadow-md hover:shadow-lg transition-all active:scale-95"
             >
-              <Instagram className="w-4 h-4 text-white" variant="Bold" />
+              <Instagram color="currentColor" className="w-4 h-4 text-white" variant="Bold" />
               <span>Watch on Instagram</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>

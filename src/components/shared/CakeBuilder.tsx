@@ -191,7 +191,7 @@ export function CakeBuilder({ initialData, onChange, allowMediaUpload = true }: 
               <p className="text-xs text-muted-foreground">Upload Pinterest images, sketches, etc. Visible to Chef only.</p>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setIsGalleryOpen(!isGalleryOpen)}>
-              <Gallery className="w-4 h-4 mr-2" />
+              <Gallery color="currentColor" className="w-4 h-4 mr-2" />
               {isGalleryOpen ? 'Close Gallery' : 'Add Image'}
             </Button>
           </div>
@@ -216,7 +216,7 @@ export function CakeBuilder({ initialData, onChange, allowMediaUpload = true }: 
                     onClick={() => handleRemoveImage(idx)}
                     className="absolute top-1 right-1 bg-destructive text-destructive-foreground p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
                   >
-                    <CloseSquare className="w-4 h-4" />
+                    <CloseSquare color="currentColor" className="w-4 h-4" />
                   </button>
                 </div>
               ))}

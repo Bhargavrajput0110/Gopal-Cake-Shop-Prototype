@@ -18,7 +18,7 @@ const IngredientRequestUpdateSchema = z.object({
 export const GET = withApiHandler(async ({ req, params, appRole }) => {
   const { id: orderId } = params;
 
-  if (!appRole || !['ADMIN', 'MANAGER', 'CHEF', 'KITCHEN', 'SALESPERSON'].includes(appRole)) {
+  if (!appRole || !['ADMIN', 'MANAGER', 'CHEF', 'KITCHEN', 'SALESPERSON', 'VENDOR_FLORIST', 'VENDOR_PHOTO', 'VENDOR_ACRYLIC'].includes(appRole)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
@@ -62,7 +62,7 @@ export const POST = withApiHandler(async ({ req, params, appRole, user }) => {
 export const PATCH = withApiHandler(async ({ req, params, appRole }) => {
   const { id: orderId } = params;
 
-  if (!appRole || !['ADMIN', 'MANAGER', 'CHEF', 'KITCHEN', 'SALESPERSON'].includes(appRole)) {
+  if (!appRole || !['ADMIN', 'MANAGER', 'CHEF', 'KITCHEN', 'SALESPERSON', 'VENDOR_FLORIST', 'VENDOR_PHOTO', 'VENDOR_ACRYLIC'].includes(appRole)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 

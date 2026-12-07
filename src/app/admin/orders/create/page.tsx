@@ -99,7 +99,7 @@ export default function AdminCreateOrderPage() {
           <div className="relative w-full max-w-md z-10">
             <div className="bg-white border border-border shadow-xl rounded-[2.5rem] p-10 text-center relative overflow-hidden flex flex-col items-center">
               <div className="w-24 h-24 bg-purple-100 rounded-3xl flex items-center justify-center mb-8 border border-purple-200 shadow-sm">
-                <DocumentDownload className="w-12 h-12 text-purple-600" variant="Bold" />
+                <DocumentDownload color="currentColor" className="w-12 h-12 text-purple-600" variant="Bold" />
               </div>
               <h1 className="font-display text-4xl font-black text-foreground mb-2">Quote Generated</h1>
               <p className="font-editorial italic text-muted-foreground mb-8 text-xl">Ready to send to customer!</p>
@@ -110,7 +110,7 @@ export default function AdminCreateOrderPage() {
                 </div>
                 <button className="w-full py-5 bg-purple-600 text-white rounded-2xl font-ui text-[11px] uppercase font-black tracking-[0.2em] hover:opacity-90 transition-all active:scale-[0.98] shadow-lg flex items-center justify-center gap-2"
                   onClick={() => { navigator.clipboard.writeText(quoteUrl); alert('Copied to clipboard!'); }}>
-                  <Copy className="w-5 h-5" /> Copy Link
+                  <Copy color="currentColor" className="w-5 h-5" /> Copy Link
                 </button>
                 <button className="w-full py-4 bg-white text-muted-foreground border border-border rounded-2xl font-ui text-[11px] uppercase font-black tracking-[0.2em] hover:bg-muted transition-all active:scale-[0.98]"
                   onClick={() => { setSuccessOrder(null); setIsQuoteOrder(false) }}>
@@ -128,7 +128,7 @@ export default function AdminCreateOrderPage() {
         <div className="relative w-full max-w-md z-10">
           <div className="bg-white border border-border shadow-xl rounded-[2.5rem] p-10 text-center relative overflow-hidden flex flex-col items-center">
             <div className="w-24 h-24 bg-emerald-100 rounded-3xl flex items-center justify-center mb-8 border border-emerald-200 shadow-sm">
-              <TickCircle className="w-12 h-12 text-emerald-600" variant="Bold" />
+              <TickCircle color="currentColor" className="w-12 h-12 text-emerald-600" variant="Bold" />
             </div>
             <h1 className="font-display text-4xl font-black text-foreground mb-2">Payment Secured</h1>
             <p className="font-editorial italic text-muted-foreground mb-8 text-xl">
@@ -140,7 +140,7 @@ export default function AdminCreateOrderPage() {
               </div>
               <button className="w-full py-5 bg-[var(--brand-deep-rose)] text-white rounded-2xl font-ui text-[11px] uppercase font-black tracking-[0.2em] hover:opacity-90 transition-all active:scale-[0.98] shadow-lg flex items-center justify-center gap-2"
                 onClick={() => { setSuccessOrder(null); setIsQuoteOrder(false) }}>
-                <Reserve className="w-5 h-5" /> Start New Order
+                <Reserve color="currentColor" className="w-5 h-5" /> Start New Order
               </button>
             </div>
           </div>
@@ -158,13 +158,13 @@ export default function AdminCreateOrderPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 w-full md:w-auto">
           <div className="flex items-center gap-4">
             <Link href="/admin/orders" className="p-3 bg-muted hover:bg-muted/80 border border-border rounded-full text-foreground transition-colors shadow-sm shrink-0">
-              <ArrowLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+              <ArrowLeft color="currentColor" className="w-5 h-5 sm:w-6 sm:h-6" />
             </Link>
             <div>
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-foreground tracking-tight leading-none">Admin Create Order</h1>
                 <div className="flex items-center gap-1.5 sm:gap-2 bg-muted/50 border border-border rounded-xl px-2 py-1 sm:px-3 sm:py-1">
-                  <Shop className="w-4 h-4 text-primary shrink-0" />
+                  <Shop color="currentColor" className="w-4 h-4 text-primary shrink-0" />
                   <span className="font-black text-xs uppercase tracking-wider text-foreground">
                     {BRANCHES.find(b => b.id === activeBranch)?.displayName || 'BRANCH'}
                   </span>
@@ -186,7 +186,7 @@ export default function AdminCreateOrderPage() {
               onClick={() => setIsBulkModalOpen(true)}
               className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-600 via-amber-500 to-[var(--brand-deep-rose)] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 flex items-center gap-2 border border-white/20 transition-all cursor-pointer"
             >
-              <Box className="w-5 h-5 text-white animate-bounce" variant="Bold" />
+              <Box color="currentColor" className="w-5 h-5 text-white animate-bounce" variant="Bold" />
               <span>📦 Retailer Bulk Order</span>
               <span className="text-[9px] bg-white text-amber-950 px-2 py-0.5 rounded-full font-black uppercase tracking-tight shadow-2xs ml-1">WARASIYA B2B</span>
             </motion.button>
@@ -221,7 +221,7 @@ export default function AdminCreateOrderPage() {
         >
           <div className="flex items-center gap-3">
             <div className="relative">
-              <ShoppingCart className="w-6 h-6" variant="Bold" />
+              <ShoppingCart color="currentColor" className="w-6 h-6" variant="Bold" />
               {items.length > 0 && (
                 <span className="absolute -top-2 -right-2 w-5 h-5 bg-white text-[var(--brand-deep-rose)] rounded-full text-[10px] font-black flex items-center justify-center leading-none">
                   {items.length}

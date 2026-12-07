@@ -102,7 +102,7 @@ export default function DesignSystemPage() {
                 <Button size="sm">Small</Button>
                 <Button size="default">Default</Button>
                 <Button size="lg">Large</Button>
-                <Button size="icon" aria-label="Action"><ShieldTick /></Button>
+                <Button size="icon" aria-label="Action"><ShieldTick color="currentColor" /></Button>
               </div>
             </div>
 
@@ -110,13 +110,13 @@ export default function DesignSystemPage() {
               <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">With Icons & States</h4>
               <div className="flex flex-wrap gap-4 items-center">
                 <Button>
-                  <Sms className="mr-2 h-4 w-4" /> Login with Email
+                  <Sms color="currentColor" className="mr-2 h-4 w-4" /> Login with Email
                 </Button>
                 <Button variant="secondary">
-                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                  Continue <ArrowRight color="currentColor" className="ml-2 h-4 w-4" />
                 </Button>
                 <Button disabled>
-                  <Refresh2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Refresh2 color="currentColor" className="mr-2 h-4 w-4 animate-spin" />
                   Please wait
                 </Button>
                 <Button variant="outline" disabled>Disabled</Button>

@@ -81,7 +81,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
                 className="h-14 rounded-full flex gap-2 items-center justify-center border-border/40 bg-white shadow-sm hover:bg-secondary/5 transition-all text-foreground/70"
                 onClick={handleCall}
               >
-                <Call className="w-4 h-4" />
+                <Call color="currentColor" className="w-4 h-4" />
                 <span className="text-[10px] font-bold uppercase tracking-widest">Call</span>
               </Button>
             )}
@@ -90,7 +90,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
               className={`h-14 rounded-full flex gap-2 items-center justify-center bg-white shadow-sm transition-all border-secondary/30 text-secondary hover:bg-secondary hover:text-white ${!isCustomerDelivery ? 'col-span-2' : ''}`}
               onClick={handleNavigate}
             >
-              <Location className="w-4 h-4" />
+              <Location color="currentColor" className="w-4 h-4" />
               <span className="text-[10px] font-bold uppercase tracking-widest">Navigate</span>
             </Button>
           </div>
@@ -99,7 +99,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
             className="h-14 rounded-full w-full font-bold uppercase tracking-[0.2em] shadow-md hover:shadow-lg transition-all bg-emerald-500 hover:bg-emerald-600 text-white flex justify-center items-center gap-2 disabled:opacity-50"
             onClick={() => handleActionClick('DELIVERED')}
           >
-            <TickCircle className="w-5 h-5" /> {isProcessing ? 'Updating...' : 'Delivered'}
+            <TickCircle color="currentColor" className="w-5 h-5" /> {isProcessing ? 'Updating...' : 'Delivered'}
           </Button>
         </div>
       )
@@ -113,7 +113,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
           className="h-14 rounded-full flex gap-2 items-center justify-center bg-white shadow-sm transition-all border-secondary/30 text-secondary hover:bg-secondary hover:text-white"
           onClick={handleNavigate}
         >
-          <Location className="w-4 h-4" />
+          <Location color="currentColor" className="w-4 h-4" />
           <span className="text-[10px] font-bold uppercase tracking-widest">Navigate</span>
         </Button>
         <Button 
@@ -143,7 +143,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
         </div>
         <div className="text-right flex flex-col items-end">
           <span className="font-serif text-base sm:text-xl font-black leading-none flex items-center gap-1.5 text-gray-900">
-            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-70 text-amber-600"/> {formatTime(item.timeTarget)}
+            <Clock color="currentColor" className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-70 text-amber-600"/> {formatTime(item.timeTarget)}
           </span>
           <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded-md mt-1 border border-amber-200/80">
             📅 {formatDayLabel(item.timeTarget)} ({formatDate(item.timeTarget)})
@@ -187,7 +187,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
                 {(item.formattedAddress || item.dropoffLocation) && (
                   <div className="mt-1.5 p-2.5 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-emerald-950">
                     <div className="flex items-start gap-1.5">
-                      <Location className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      <Location color="currentColor" className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                       <div className="min-w-0 flex-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-emerald-700 block leading-tight">
                           Customer Address
@@ -216,7 +216,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
                       onClick={(e) => e.stopPropagation()}
                       className="text-[11px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1"
                     >
-                      <Call className="w-3 h-3" /> {item.customerPhone}
+                      <Call color="currentColor" className="w-3 h-3" /> {item.customerPhone}
                     </a>
                   )}
                 </div>

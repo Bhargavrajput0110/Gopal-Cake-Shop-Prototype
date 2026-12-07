@@ -92,11 +92,11 @@ export function MediaGallery({ onSelect, selectable = false, folder }: MediaGall
         
         {isLoading ? (
           <div className="flex justify-center py-12">
-            <Refresh2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            <Refresh2 color="currentColor" className="w-8 h-8 animate-spin text-muted-foreground" />
           </div>
         ) : assets.length === 0 ? (
           <div className="text-center py-12 border-2 border-dashed rounded-lg bg-secondary/50">
-            <Gallery className="w-12 h-12 mx-auto text-muted-foreground mb-4 opacity-50" />
+            <Gallery color="currentColor" className="w-12 h-12 mx-auto text-muted-foreground mb-4 opacity-50" />
             <p className="text-muted-foreground">No media assets found.</p>
           </div>
         ) : (
@@ -126,7 +126,7 @@ export function MediaGallery({ onSelect, selectable = false, folder }: MediaGall
                         onClick={() => copyToClipboard(asset.url, asset.id)}
                         title="Copy URL"
                       >
-                        {copiedId === asset.id ? <TickSquare className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                        {copiedId === asset.id ? <TickSquare color="currentColor" className="w-4 h-4 text-green-600" /> : <Copy color="currentColor" className="w-4 h-4" />}
                       </Button>
                       <Button 
                         size="icon" 
@@ -136,7 +136,7 @@ export function MediaGallery({ onSelect, selectable = false, folder }: MediaGall
                         disabled={deletingId === asset.id}
                         title="Delete"
                       >
-                        {deletingId === asset.id ? <Refresh2 className="w-4 h-4 animate-spin" /> : <Trash className="w-4 h-4" />}
+                        {deletingId === asset.id ? <Refresh2 color="currentColor" className="w-4 h-4 animate-spin" /> : <Trash color="currentColor" className="w-4 h-4" />}
                       </Button>
                     </div>
                   </div>

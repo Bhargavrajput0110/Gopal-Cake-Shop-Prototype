@@ -309,6 +309,8 @@ export default function InventoryPage() {
   const [showInwardModal, setShowInwardModal] = useState(false);
   const [inwardBranch, setInwardBranch] = useState("");
   const [inwardCategory, setInwardCategory] = useState<"FRESH_BAKES" | "BOUQUETS" | "SIGNATURE_ADDONS">("FRESH_BAKES");
+  const [selectedInwardProductId, setSelectedInwardProductId] = useState("");
+  const [catalogProducts, setCatalogProducts] = useState<{ id: string; name: string; basePrice: number; categoryId?: string | null; category?: { slug?: string | null; name?: string | null } | null }[]>([]);
   const [itemTitle, setItemTitle] = useState("");
   const [flavor, setFlavor] = useState("");
   const [weight, setWeight] = useState("500g");
@@ -486,6 +488,16 @@ export default function InventoryPage() {
     }
   };
 
+  useEffect(() => {
+    fetch("/api/v1/products?limit=250")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        const list = res?.data?.items || res?.data || (Array.isArray(res) ? res : []);
+        if (Array.isArray(list)) setCatalogProducts(list);
+      })
+      .catch(() => {});
+  }, []);
+
   // If salesperson, lock branch to assigned branch
   useEffect(() => {
     if (isSales && userBranchId && selectedBranch !== userBranchId) {
@@ -560,6 +572,7 @@ export default function InventoryPage() {
     if (isSales && userBranchId) setInwardBranch(userBranchId);
     else if (selectedBranch !== "ALL") setInwardBranch(selectedBranch);
     else if (branches.length > 0 && !inwardBranch) setInwardBranch(branches[0].id);
+    setSelectedInwardProductId("");
     setShowInwardModal(true);
   };
 
@@ -615,6 +628,7 @@ export default function InventoryPage() {
           bestBeforeDate: cakeBestBefore,
           items: [
             {
+              productId: selectedInwardProductId || undefined,
               itemTitle,
               flavor: inwardCategory === "FRESH_BAKES" ? flavor : undefined,
               variantWeight: inwardCategory === "FRESH_BAKES" ? weight : "1 Unit",
@@ -629,6 +643,7 @@ export default function InventoryPage() {
       const data = await safeResJson(res);
       if (data.success && data.batch?.units) {
         setShowInwardModal(false);
+        setSelectedInwardProductId("");
         setItemTitle("");
         setFlavor("");
         setQuantity(10);
@@ -2104,7 +2119,7 @@ export default function InventoryPage() {
                                 className="w-8 h-8 rounded-xl bg-secondary hover:bg-rose-500/20 text-muted-foreground hover:text-rose-600 flex items-center justify-center transition-all border border-border/50 active:scale-90"
                                 title="Mark as Damaged / Spoilage"
                               >
-                                <Danger size={15} />
+                                <Danger color="currentColor" size={15} />
                               </button>
                             )}
                             {/* Modify Item (Permission-Gated) */}
@@ -2196,7 +2211,7 @@ export default function InventoryPage() {
           <div className="p-4 rounded-3xl bg-amber-500/10 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-black text-sm text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
-                <Flash size={18} variant="Bold" />
+                <Flash color="currentColor" size={18} variant="Bold" />
                 <span>Quantity-Based Hot Bakes Tracking (No Barcodes Required)</span>
               </h3>
               <p className="text-xs text-amber-800/80 dark:text-amber-400 mt-0.5">
@@ -2246,14 +2261,14 @@ export default function InventoryPage() {
                             className="p-1 hover:text-foreground text-muted-foreground"
                             title="Edit Batch"
                           >
-                            <Edit2 size={15} />
+                            <Edit2 color="currentColor" size={15} />
                           </button>
                           <button
                             onClick={() => handleDeleteItem("BATCH", batch.id, batch.title)}
                             className="p-1 hover:text-rose-600 text-muted-foreground"
                             title="Delete Batch"
                           >
-                            <Trash size={15} />
+                            <Trash color="currentColor" size={15} />
                           </button>
                         </>
                       )}
@@ -2300,7 +2315,7 @@ export default function InventoryPage() {
                 <p className="text-[10px] text-muted-foreground mt-0.5">Across active cut trays</p>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-orange-600/10 text-orange-600 flex items-center justify-center">
-                <Coffee size={24} variant="Bold" />
+                <Coffee color="currentColor" size={24} variant="Bold" />
               </div>
             </div>
 
@@ -2311,7 +2326,7 @@ export default function InventoryPage() {
                 <p className="text-[10px] text-muted-foreground mt-0.5">Counter walk-in pieces</p>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-                <Flash size={24} variant="Bold" />
+                <Flash color="currentColor" size={24} variant="Bold" />
               </div>
             </div>
 
@@ -2322,7 +2337,7 @@ export default function InventoryPage() {
                 <p className="text-[10px] text-muted-foreground mt-0.5">In branch counters</p>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-                <Box size={24} variant="Bold" />
+                <Box color="currentColor" size={24} variant="Bold" />
               </div>
             </div>
           </div>
@@ -2383,14 +2398,14 @@ export default function InventoryPage() {
                             className="p-1 hover:text-foreground text-muted-foreground"
                             title="Edit Tray"
                           >
-                            <Edit2 size={15} />
+                            <Edit2 color="currentColor" size={15} />
                           </button>
                           <button
                             onClick={() => handleDeleteItem("BROWNIE", tray.id, tray.title)}
                             className="p-1 hover:text-rose-600 text-muted-foreground"
                             title="Delete Tray"
                           >
-                            <Trash size={15} />
+                            <Trash color="currentColor" size={15} />
                           </button>
                         </>
                       )}
@@ -2452,7 +2467,7 @@ export default function InventoryPage() {
           <div className="p-4 rounded-3xl bg-indigo-500/10 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-black text-sm text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
-                <Category size={18} variant="Bold" />
+                <Category color="currentColor" size={18} variant="Bold" />
                 <span>Central Kitchen Prep Stocks (Sponges, Creams, Fillings)</span>
               </h3>
               <p className="text-xs text-indigo-800/80 dark:text-indigo-400 mt-0.5">
@@ -2539,14 +2554,14 @@ export default function InventoryPage() {
                             className="p-1 hover:text-foreground text-muted-foreground"
                             title="Edit Item"
                           >
-                            <Edit2 size={15} />
+                            <Edit2 color="currentColor" size={15} />
                           </button>
                           <button
                             onClick={() => handleDeleteItem("PREP", item.id, item.name)}
                             className="p-1 hover:text-rose-600 text-muted-foreground"
                             title="Delete Item"
                           >
-                            <Trash size={15} />
+                            <Trash color="currentColor" size={15} />
                           </button>
                         </>
                       )}
@@ -2573,7 +2588,7 @@ export default function InventoryPage() {
                           className="px-2 py-0.5 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-[10px] font-bold transition-all flex items-center gap-1 active:scale-95 border border-primary/20"
                           title="Click to directly edit available stock"
                         >
-                          <Edit2 size={11} />
+                          <Edit2 color="currentColor" size={11} />
                           <span>Edit</span>
                         </button>
                       </div>
@@ -2750,7 +2765,7 @@ export default function InventoryPage() {
           <div className="bg-card border border-border w-full max-w-lg rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5 my-auto max-h-[95vh] overflow-y-auto cursor-default">
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <ScanBarcode size={22} className="text-[var(--brand-deep-rose)] shrink-0" variant="Bold" />
+                <ScanBarcode color="currentColor" size={22} className="text-[var(--brand-deep-rose)] shrink-0" variant="Bold" />
                 <div className="min-w-0">
                   <h3 className="font-black text-base sm:text-lg text-foreground truncate">Morning Inward & Print</h3>
                   <p className="text-[11px] text-muted-foreground truncate">Make counter items, set best before & print serial barcode stickers</p>
@@ -2769,7 +2784,7 @@ export default function InventoryPage() {
             <form onSubmit={handleCreateInward} className="space-y-4 text-xs">
               <div className="space-y-2">
                 <label className="font-black text-foreground text-xs uppercase tracking-wider flex items-center gap-1.5">
-                  <Shop size={16} className="text-[var(--brand-deep-rose)]" variant="Bold" />
+                  <Shop color="currentColor" size={16} className="text-[var(--brand-deep-rose)]" variant="Bold" />
                   <span>Select Branch *</span>
                 </label>
                 {isSales ? (
@@ -2796,6 +2811,34 @@ export default function InventoryPage() {
                   </div>
                 )}
               </div>
+
+              {inwardCategory === "FRESH_BAKES" && catalogProducts.length > 0 && (
+                <div>
+                  <label className="font-bold text-foreground mb-1 block">Link Catalog Product (Optional)</label>
+                  <select
+                    value={selectedInwardProductId}
+                    onChange={(e) => {
+                      const pid = e.target.value;
+                      setSelectedInwardProductId(pid);
+                      const picked = catalogProducts.find((p) => p.id === pid);
+                      if (picked) {
+                        setItemTitle(picked.name);
+                        if (Number(picked.basePrice) > 0) setSellingPrice(Number(picked.basePrice));
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-semibold focus:outline-none"
+                  >
+                    <option value="">-- Enter manually or pick Fresh Cake --</option>
+                    {catalogProducts
+                      .filter((p) => p.categoryId === "cmv94ork70000lou35ftrwfno" || p.category?.slug === "fresh-cakes" || !p.categoryId)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (₹{Number(p.basePrice || 0)})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="font-bold text-foreground mb-1 block">Cake / Product Name</label>
@@ -2846,7 +2889,7 @@ export default function InventoryPage() {
               <div className="space-y-1.5 p-3 rounded-2xl bg-secondary/30 border border-border">
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                    <Calendar size={14} className="text-[var(--brand-deep-rose)]" />
+                    <Calendar color="currentColor" size={14} className="text-[var(--brand-deep-rose)]" />
                     <span>Best Before / Expiry Date *</span>
                   </label>
                   <span className="text-[10px] text-muted-foreground font-semibold">POS sale blocked after this</span>
@@ -2941,7 +2984,7 @@ export default function InventoryPage() {
           <div className="bg-card border border-border w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 text-xs my-auto cursor-default">
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Flash size={20} className="text-amber-600 shrink-0" variant="Bold" />
+                <Flash color="currentColor" size={20} className="text-amber-600 shrink-0" variant="Bold" />
                 <h3 className="font-black text-base sm:text-lg text-foreground truncate">Inward Hot Bakes (Puffs)</h3>
               </div>
               <button
@@ -2980,6 +3023,32 @@ export default function InventoryPage() {
                 )}
               </div>
 
+              {catalogProducts.some((p) => p.categoryId === "cmuts899k0000ygu3pigymkyy" || p.category?.slug === "hot-bakes") && (
+                <div>
+                  <label className="font-bold text-foreground mb-1 block">Pick Catalog Hot Bake (Links Batch)</label>
+                  <select
+                    value={catalogProducts.find((p) => p.name.toLowerCase() === hotBakeName.toLowerCase())?.id || ""}
+                    onChange={(e) => {
+                      const picked = catalogProducts.find((p) => p.id === e.target.value);
+                      if (picked) {
+                        setHotBakeName(picked.name);
+                        if (Number(picked.basePrice) > 0) setHotBakePrice(Number(picked.basePrice));
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-semibold"
+                  >
+                    <option value="">-- Custom name or pick Hot Bake --</option>
+                    {catalogProducts
+                      .filter((p) => p.categoryId === "cmuts899k0000ygu3pigymkyy" || p.category?.slug === "hot-bakes")
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (₹{Number(p.basePrice || 0)})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="font-bold text-foreground mb-1 block">Item Name</label>
                 <input
@@ -2995,7 +3064,7 @@ export default function InventoryPage() {
               <div className="space-y-1.5 p-3 rounded-2xl bg-secondary/30 border border-border">
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                    <Calendar size={14} className="text-amber-600" />
+                    <Calendar color="currentColor" size={14} className="text-amber-600" />
                     <span>Best Before Date</span>
                   </label>
                 </div>
@@ -3089,7 +3158,7 @@ export default function InventoryPage() {
           <div className="bg-card border border-border w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 text-xs my-auto cursor-default">
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Coffee size={20} className="text-orange-700 shrink-0" variant="Bold" />
+                <Coffee color="currentColor" size={20} className="text-orange-700 shrink-0" variant="Bold" />
                 <h3 className="font-black text-base sm:text-lg text-foreground truncate">Inward Brownie Tray</h3>
               </div>
               <button
@@ -3153,7 +3222,7 @@ export default function InventoryPage() {
               <div className="space-y-1.5 p-3 rounded-2xl bg-secondary/30 border border-border">
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                    <Calendar size={14} className="text-orange-700" />
+                    <Calendar color="currentColor" size={14} className="text-orange-700" />
                     <span>Best Before Date</span>
                   </label>
                 </div>
@@ -3258,7 +3327,7 @@ export default function InventoryPage() {
           <div className="bg-card border border-border w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 text-xs my-auto cursor-default">
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Category size={20} className="text-indigo-600 shrink-0" variant="Bold" />
+                <Category color="currentColor" size={20} className="text-indigo-600 shrink-0" variant="Bold" />
                 <h3 className="font-black text-base sm:text-lg text-foreground truncate">Add Prep Stock (Sponge / Cream)</h3>
               </div>
               <button
@@ -3272,6 +3341,32 @@ export default function InventoryPage() {
             </div>
 
             <form onSubmit={handleSavePrepItem} className="space-y-3">
+              {catalogProducts.some((p) => p.categoryId === "cmuts899k0000ygu3pigymkyy" || p.category?.slug === "hot-bakes") && (
+                <div>
+                  <label className="font-bold text-foreground mb-1 block">Pick Catalog Hot Bake (Links Batch)</label>
+                  <select
+                    value={catalogProducts.find((p) => p.name.toLowerCase() === hotBakeName.toLowerCase())?.id || ""}
+                    onChange={(e) => {
+                      const picked = catalogProducts.find((p) => p.id === e.target.value);
+                      if (picked) {
+                        setHotBakeName(picked.name);
+                        if (Number(picked.basePrice) > 0) setHotBakePrice(Number(picked.basePrice));
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-semibold"
+                  >
+                    <option value="">-- Custom name or pick Hot Bake --</option>
+                    {catalogProducts
+                      .filter((p) => p.categoryId === "cmuts899k0000ygu3pigymkyy" || p.category?.slug === "hot-bakes")
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (₹{Number(p.basePrice || 0)})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="font-bold text-foreground mb-1 block">Item Name</label>
                 <input
@@ -3315,7 +3410,7 @@ export default function InventoryPage() {
               <div className="space-y-1.5 p-3 rounded-2xl bg-secondary/30 border border-border">
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                    <Calendar size={14} className="text-indigo-600" />
+                    <Calendar color="currentColor" size={14} className="text-indigo-600" />
                     <span>Best Before Date</span>
                   </label>
                 </div>
@@ -3424,7 +3519,7 @@ export default function InventoryPage() {
           <div className="bg-card border border-border w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 text-xs my-auto cursor-default">
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Layer size={20} className="text-zinc-800 dark:text-zinc-200 shrink-0" variant="Bold" />
+                <Layer color="currentColor" size={20} className="text-zinc-800 dark:text-zinc-200 shrink-0" variant="Bold" />
                 <h3 className="font-black text-base sm:text-lg text-foreground truncate">Add Raw Material / Packaging</h3>
               </div>
               <button
@@ -3512,7 +3607,7 @@ export default function InventoryPage() {
               {/* Best Before */}
               <div className="space-y-1.5 p-3 rounded-2xl bg-[#FAF5EE] dark:bg-zinc-800/60 border border-[#E8D5C4] dark:border-zinc-700">
                 <label className="font-bold text-foreground text-xs flex items-center gap-1.5">
-                  <Calendar size={14} className="text-[var(--brand-deep-rose)]" />
+                  <Calendar color="currentColor" size={14} className="text-[var(--brand-deep-rose)]" />
                   <span>Expiry / Best Before Date</span>
                 </label>
                 <input
@@ -3604,7 +3699,7 @@ export default function InventoryPage() {
           <div className="bg-card border border-border w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 text-xs my-auto cursor-default">
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Edit2 size={20} className="text-[var(--brand-deep-rose)] shrink-0" variant="Bold" />
+                <Edit2 color="currentColor" size={20} className="text-[var(--brand-deep-rose)] shrink-0" variant="Bold" />
                 <div className="min-w-0">
                   <h3 className="font-black text-base sm:text-lg text-foreground truncate">Modify Inventory Entry</h3>
                   <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider truncate">
@@ -3818,7 +3913,7 @@ export default function InventoryPage() {
               {/* Best Before Date */}
               <div>
                 <label className="font-bold text-foreground mb-1 block flex items-center gap-1.5">
-                  <Calendar size={14} className="text-[var(--brand-deep-rose)]" />
+                  <Calendar color="currentColor" size={14} className="text-[var(--brand-deep-rose)]" />
                   <span>Best Before / Expiry Date</span>
                 </label>
                 <input
@@ -3863,7 +3958,7 @@ export default function InventoryPage() {
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="min-w-0">
                 <h3 className="font-black text-base sm:text-lg text-foreground flex items-center gap-2 truncate">
-                  <Printer size={22} className="text-[var(--brand-deep-rose)] shrink-0" />
+                  <Printer color="currentColor" size={22} className="text-[var(--brand-deep-rose)] shrink-0" />
                   <span>Direct Thermal Label Printing Preview</span>
                 </h3>
                 <p className="text-xs text-muted-foreground truncate">
@@ -3918,7 +4013,7 @@ export default function InventoryPage() {
                 onClick={() => window.print()}
                 className="px-6 py-2.5 rounded-xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-bold text-xs uppercase tracking-wider shadow-md flex items-center gap-2 active:scale-95 transition-all"
               >
-                <Printer size={16} />
+                <Printer color="currentColor" size={16} />
                 <span>Print All {printUnits.length} Stickers</span>
               </button>
             </div>
@@ -3936,7 +4031,7 @@ export default function InventoryPage() {
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="p-2 bg-rose-500/10 text-rose-600 rounded-xl shrink-0">
-                  <Danger size={20} variant="Bold" />
+                  <Danger color="currentColor" size={20} variant="Bold" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-black text-base text-foreground truncate">Mark Item as Damaged</h3>
@@ -3982,7 +4077,7 @@ export default function InventoryPage() {
                         }`}
                     >
                       <span>{r.label}</span>
-                      {selectedDamageReason === r.val && <TickCircle size={14} className="text-rose-600" variant="Bold" />}
+                      {selectedDamageReason === r.val && <TickCircle color="currentColor" size={14} className="text-rose-600" variant="Bold" />}
                     </button>
                   ))}
                 </div>
@@ -4033,7 +4128,7 @@ export default function InventoryPage() {
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="p-2 bg-rose-500/10 text-rose-600 rounded-xl shrink-0">
-                  <Danger size={22} variant="Bold" />
+                  <Danger color="currentColor" size={22} variant="Bold" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-black text-base sm:text-lg text-foreground truncate">Wastage & Spoilage Analysis</h3>
@@ -4139,7 +4234,7 @@ export default function InventoryPage() {
             {eodSuccessSummary ? (
               <div className="text-center py-6 space-y-4">
                 <div className="w-16 h-16 rounded-3xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-500/20">
-                  <TickCircle size={36} variant="Bold" />
+                  <TickCircle color="currentColor" size={36} variant="Bold" />
                 </div>
                 <div>
                   <h4 className="text-xl font-black text-foreground">Day Shift Successfully Closed!</h4>
@@ -4311,7 +4406,7 @@ export default function InventoryPage() {
                     </div>
 
                     <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 flex items-start gap-2.5">
-                      <TickCircle size={18} className="shrink-0 mt-0.5" />
+                      <TickCircle color="currentColor" size={18} className="shrink-0 mt-0.5" />
                       <div>
                         <p className="font-bold">Chiller display count verified</p>
                         <p className="text-[11px] opacity-90 mt-0.5">
@@ -4460,7 +4555,7 @@ export default function InventoryPage() {
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
-                  <ArchiveBook size={20} variant="Bold" />
+                  <ArchiveBook color="currentColor" size={20} variant="Bold" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-black text-base sm:text-lg text-foreground truncate">
@@ -4536,7 +4631,7 @@ export default function InventoryPage() {
                   disabled={!monthlyReportData}
                   className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
                 >
-                  <Printer size={14} />
+                  <Printer color="currentColor" size={14} />
                   <span>Print Statement</span>
                 </button>
               </div>

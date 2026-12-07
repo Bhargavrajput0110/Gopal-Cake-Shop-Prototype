@@ -122,15 +122,15 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
         <div className="px-5 py-4 border-b border-border bg-gradient-to-r from-[var(--brand-deep-rose)]/10 via-amber-500/10 to-amber-50 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[var(--brand-deep-rose)] text-white flex items-center justify-center shadow-md">
-              <Box className="w-5 h-5" variant="Bold" />
+              <Box color="currentColor" className="w-5 h-5" variant="Bold" />
             </div>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-amber-800">Warashiya B2B Portal</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-amber-800">Warasiya B2B Portal</p>
               <h2 className="text-base font-black font-display text-foreground leading-tight">Retailer Bulk Order</h2>
             </div>
           </div>
           <button onClick={onClose} className="w-9 h-9 rounded-full bg-white border border-border flex items-center justify-center text-muted-foreground hover:bg-muted transition-all shadow-sm">
-            <CloseCircle className="w-5 h-5" />
+            <CloseCircle color="currentColor" className="w-5 h-5" />
           </button>
         </div>
 
@@ -186,7 +186,7 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
                   </div>
                   {isSelected && (
                     <div className="mt-2 pt-2 border-t border-[var(--brand-deep-rose)]/20 text-[11px] font-black text-[var(--brand-deep-rose)] flex items-center gap-1">
-                      <TickCircle className="w-4 h-4" variant="Bold" /> Selected — tap Continue below
+                      <TickCircle color="currentColor" className="w-4 h-4" variant="Bold" /> Selected — tap Continue below
                     </div>
                   )}
                 </div>
@@ -247,7 +247,7 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
                 className="w-full py-4 rounded-2xl bg-[var(--brand-deep-rose)] text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-[var(--brand-deep-rose)]/25 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
               >
                 Continue — Select Items
-                <ArrowRight className="w-5 h-5" />
+                <ArrowRight color="currentColor" className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -302,7 +302,7 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
                           onClick={() => handleQtyChange(prod.id, qty - step)}
                           className="w-10 h-10 flex items-center justify-center hover:bg-muted active:bg-muted/80 transition-colors"
                         >
-                          {qty <= 0 ? <Trash className="w-4 h-4 text-muted-foreground opacity-40" /> : <Minus className="w-4 h-4 text-foreground" />}
+                          {qty <= 0 ? <Trash color="currentColor" className="w-4 h-4 text-muted-foreground opacity-40" /> : <Minus color="currentColor" className="w-4 h-4 text-foreground" />}
                         </button>
                         <input
                           type="number"
@@ -316,7 +316,7 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
                           onClick={() => handleQtyChange(prod.id, qty + step)}
                           className="w-10 h-10 flex items-center justify-center hover:bg-muted active:bg-muted/80 transition-colors"
                         >
-                          <Add className="w-4 h-4 text-[var(--brand-deep-rose)]" />
+                          <Add color="currentColor" className="w-4 h-4 text-[var(--brand-deep-rose)]" />
                         </button>
                       </div>
                     </div>
@@ -378,7 +378,7 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
                   onClick={() => setStep(1)}
                   className="px-4 py-3.5 rounded-xl border-2 border-border bg-white font-bold text-xs uppercase tracking-wider text-foreground flex items-center gap-1.5 hover:bg-muted transition-all active:scale-[0.97]"
                 >
-                  <ArrowLeft className="w-4 h-4" /> Back
+                  <ArrowLeft color="currentColor" className="w-4 h-4" /> Back
                 </button>
                 <button
                   type="button"
@@ -398,7 +398,7 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
           <div className="absolute inset-0 z-50 bg-black/60 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in duration-200">
             <div className="bg-white rounded-3xl p-8 text-center max-w-sm w-full shadow-2xl border border-border animate-in zoom-in-95 duration-200">
               <div className="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-3xl flex items-center justify-center mx-auto mb-5 border border-emerald-200">
-                <TickCircle className="w-12 h-12" variant="Bold" />
+                <TickCircle color="currentColor" className="w-12 h-12" variant="Bold" />
               </div>
               <h3 className="text-2xl font-black text-foreground mb-2">Bulk Order Loaded!</h3>
               <p className="text-sm text-muted-foreground font-medium mb-4">

@@ -171,7 +171,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
       {/* Search Header */}
       <div className="p-6 border-b border-border bg-muted/30 space-y-4 relative z-10">
         <div className="relative">
-          <SearchNormal1 className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+          <SearchNormal1 color="currentColor" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
           <input 
             type="text" 
             placeholder="Search by Name, SKU, or Barcode..."
@@ -223,7 +223,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-xs">
-                    <Flash size={14} variant="Bold" />
+                    <Flash color="currentColor" size={14} variant="Bold" />
                   </div>
                   <div>
                     <h3 className="font-ui text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-2">

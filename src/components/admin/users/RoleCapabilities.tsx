@@ -625,7 +625,7 @@ export function RoleCapabilities({
         {/* Scope Context Banner */}
         <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-xs">
           <div className="flex items-center gap-1.5 text-foreground font-medium">
-            <InfoCircle className="w-4 h-4 text-primary shrink-0" />
+            <InfoCircle color="currentColor" className="w-4 h-4 text-primary shrink-0" />
             <span>
               Effective Data Scope:{" "}
               {role === "ADMIN" ? (
@@ -797,7 +797,7 @@ export function RoleCapabilities({
                         }`}
                         title={`Grant "${item.title}" to this user`}
                       >
-                        <TickCircle className="w-3.5 h-3.5" variant={isEffectiveAllowed ? "Bold" : "Linear"} />
+                        <TickCircle color="currentColor" className="w-3.5 h-3.5" variant={isEffectiveAllowed ? "Bold" : "Linear"} />
                         YES
                       </button>
                       <button
@@ -810,7 +810,7 @@ export function RoleCapabilities({
                         }`}
                         title={`Revoke "${item.title}" from this user`}
                       >
-                        <CloseCircle className="w-3.5 h-3.5" variant={!isEffectiveAllowed ? "Bold" : "Linear"} />
+                        <CloseCircle color="currentColor" className="w-3.5 h-3.5" variant={!isEffectiveAllowed ? "Bold" : "Linear"} />
                         NO
                       </button>
                     </div>
@@ -818,12 +818,12 @@ export function RoleCapabilities({
                     <div>
                       {isEffectiveAllowed ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-md">
-                          <TickCircle className="w-3.5 h-3.5 shrink-0" variant="Bold" />
+                          <TickCircle color="currentColor" className="w-3.5 h-3.5 shrink-0" variant="Bold" />
                           YES (Allowed)
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-700 bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 rounded-md">
-                          <CloseCircle className="w-3.5 h-3.5 shrink-0" />
+                          <CloseCircle color="currentColor" className="w-3.5 h-3.5 shrink-0" />
                           NO (Denied)
                         </span>
                       )}

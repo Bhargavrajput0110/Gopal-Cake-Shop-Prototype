@@ -106,7 +106,7 @@ export default function POSPage() {
           <div className="bg-white border border-border shadow-xl rounded-[2.5rem] p-10 text-center relative overflow-hidden flex flex-col items-center">
             
             <div className="w-24 h-24 bg-emerald-100 rounded-3xl flex items-center justify-center mb-8 border border-emerald-200 shadow-sm">
-              <TickCircle className="w-12 h-12 text-emerald-600" variant="Bold" />
+              <TickCircle color="currentColor" className="w-12 h-12 text-emerald-600" variant="Bold" />
             </div>
             
             <h1 className="font-display text-4xl font-black text-foreground mb-2">Payment Secured</h1>
@@ -122,7 +122,7 @@ export default function POSPage() {
                 className="w-full py-5 bg-[var(--brand-deep-rose)] text-white rounded-2xl font-ui text-[11px] uppercase font-black tracking-[0.2em] hover:opacity-90 transition-all active:scale-[0.98] shadow-lg flex items-center justify-center gap-2"
                 onClick={() => setSuccessOrder(null)}
               >
-                <Reserve className="w-5 h-5" /> Start New Order
+                <Reserve color="currentColor" className="w-5 h-5" /> Start New Order
               </button>
             </div>
           </div>
@@ -139,7 +139,7 @@ export default function POSPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 w-full md:w-auto">
           <div className="flex items-center gap-4">
             <Link href="/sales" className="p-3 bg-muted hover:bg-muted/80 border border-border rounded-full text-foreground transition-colors shadow-sm shrink-0">
-              <ArrowLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+              <ArrowLeft color="currentColor" className="w-5 h-5 sm:w-6 sm:h-6" />
             </Link>
             <div>
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -147,7 +147,7 @@ export default function POSPage() {
                 
                 {/* Active Branch Terminal Switcher */}
                 <div className="flex items-center gap-1.5 sm:gap-2 bg-muted/50 border border-border rounded-xl px-2 py-1 sm:px-3 sm:py-1">
-                  <Shop className="w-4 h-4 text-primary shrink-0" />
+                  <Shop color="currentColor" className="w-4 h-4 text-primary shrink-0" />
                   <span className="font-black text-xs uppercase tracking-wider text-foreground">
                     {BRANCHES.find(b => b.id === canonicalBranch)?.displayName || 'BRANCH'}
                   </span>
@@ -167,7 +167,7 @@ export default function POSPage() {
             onClick={() => setIsBarcodeScannerOpen(true)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[var(--brand-deep-rose)]/25 transition-all active:scale-95 shrink-0"
           >
-            <ScanBarcode size={18} variant="Bold" />
+            <ScanBarcode color="currentColor" size={18} variant="Bold" />
             <span className="hidden sm:inline">Scan Cake Barcode</span>
             <span className="sm:hidden">Scan</span>
           </button>
@@ -182,7 +182,7 @@ export default function POSPage() {
               onClick={() => setIsBulkModalOpen(true)}
               className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-600 via-amber-500 to-[var(--brand-deep-rose)] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 flex items-center gap-2 border border-white/20 transition-all cursor-pointer"
             >
-              <Box className="w-5 h-5 text-white animate-bounce" variant="Bold" />
+              <Box color="currentColor" className="w-5 h-5 text-white animate-bounce" variant="Bold" />
               <span>📦 Retailer Bulk Order</span>
               <span className="text-[9px] bg-white text-amber-950 px-2 py-0.5 rounded-full font-black uppercase tracking-tight shadow-2xs ml-1">
                 WARASIYA B2B
@@ -290,7 +290,7 @@ export default function POSPage() {
       {/* Toast Alert for Barcode Scan */}
       {scannedAlert && (
         <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[200] px-5 py-3 rounded-2xl bg-emerald-600 text-white font-black text-xs uppercase tracking-wider shadow-2xl flex items-center gap-2 animate-in slide-in-from-top duration-200">
-          <TickCircle size={18} variant="Bold" />
+          <TickCircle color="currentColor" size={18} variant="Bold" />
           <span>{scannedAlert}</span>
         </div>
       )}

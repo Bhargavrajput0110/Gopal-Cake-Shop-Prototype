@@ -219,7 +219,7 @@ export default function VendorPurchaseBillModal({
         <div className="flex items-center justify-between border-b border-[#E8D5C4]/70 dark:border-zinc-800 pb-3 gap-2">
           <div className="flex items-center gap-2.5">
             <span className="p-2 rounded-xl bg-[var(--brand-deep-rose)]/10 text-[var(--brand-deep-rose)]">
-              <Receipt21 size={22} variant="Bold" />
+              <Receipt21 color="currentColor" size={22} variant="Bold" />
             </span>
             <div>
               <h3 className="font-black text-base sm:text-lg text-foreground">

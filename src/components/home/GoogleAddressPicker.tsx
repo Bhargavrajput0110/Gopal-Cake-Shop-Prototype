@@ -8,7 +8,7 @@ const LeafletMapInner = dynamic(() => import("./LeafletMapInner"), {
   ssr: false,
   loading: () => (
     <div className="h-[300px] w-full flex items-center justify-center bg-rose-50 text-[var(--brand-deep-rose)] rounded-xl border border-border">
-      <Refresh2 className="w-6 h-6 animate-spin" />
+      <Refresh2 color="currentColor" className="w-6 h-6 animate-spin" />
     </div>
   )
 });
@@ -36,7 +36,7 @@ class MapErrorBoundary extends Component<{ children: ReactNode, fallback: ReactN
 const branchLocations = [
   { name: "Uma Char Rasta", coords: [73.2185, 22.3025], isMain: true },
   { name: "Khanderao Market", coords: [73.20194, 22.29745], isMain: false },
-  { name: "Factory Warashiya", coords: [73.2115, 22.3245], isMain: false },
+  { name: "Factory Warasiya", coords: [73.2115, 22.3245], isMain: false },
   { name: "Ellora Park", coords: [73.1610, 22.3182], isMain: false }
 ];
 
@@ -187,7 +187,7 @@ function PlacesAutocomplete({
 
   return (
     <div className="relative z-[200] group">
-      <SearchNormal className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-[var(--brand-deep-rose)] transition-colors z-[51]" />
+      <SearchNormal color="currentColor" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-[var(--brand-deep-rose)] transition-colors z-[51]" />
       <input
         type="text"
         value={value}
@@ -200,7 +200,7 @@ function PlacesAutocomplete({
         className="w-full pl-11 pr-10 py-3.5 rounded-xl border-2 border-primary/30 bg-white focus:border-[var(--brand-deep-rose)] focus:ring-0 text-base font-serif transition-colors relative z-[200] outline-none text-foreground placeholder:text-muted-foreground shadow-sm"
       />
       {isSearching && (
-        <Refresh2 className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-[var(--brand-deep-rose)] z-[201]" />
+        <Refresh2 color="currentColor" className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-[var(--brand-deep-rose)] z-[201]" />
       )}
 
       {showMenu && (
@@ -227,7 +227,7 @@ function PlacesAutocomplete({
 
           {isSearching && results.length === 0 && (
             <div className="p-4 text-xs text-muted-foreground font-serif flex items-center justify-center gap-2">
-              <Refresh2 className="w-3.5 h-3.5 animate-spin text-[var(--brand-deep-rose)]" />
+              <Refresh2 color="currentColor" className="w-3.5 h-3.5 animate-spin text-[var(--brand-deep-rose)]" />
               Searching matching locations in Vadodara...
             </div>
           )}
@@ -420,7 +420,7 @@ export function GoogleAddressPicker(props: GoogleAddressPickerProps) {
           onClick={handleDetectLocation}
           className="flex items-center gap-2 text-[11px] font-sans font-bold text-[var(--brand-deep-rose)] hover:text-[var(--brand-deep-rose)]/80 transition-colors uppercase tracking-widest mt-1 cursor-pointer"
         >
-          {isDetecting ? <Refresh2 className="w-4 h-4 animate-spin" /> : (
+          {isDetecting ? <Refresh2 color="currentColor" className="w-4 h-4 animate-spin" /> : (
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 11c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm0 0c0 1.1.9 2 2 2s2-.9 2-2-.9-2-2-2-2 .9-2 2zm0 0V3m0 18v-8M3 12h8m10 0h-8" />
             </svg>

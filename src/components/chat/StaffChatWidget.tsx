@@ -142,7 +142,7 @@ export function StaffChatWidget({ senderId, senderName, senderRole, branch, chan
             onClick={() => setIsOpen(true)}
             className="flex items-center gap-2 px-5 py-3.5 bg-gradient-to-r from-[#3E2723] to-[#1E120C] text-white rounded-full shadow-2xl hover:scale-105 active:scale-95 transition-all border border-[#D4AF37]/35 cursor-pointer font-bold text-sm tracking-wider"
           >
-            <Message className="w-5 h-5 text-[#D4AF37]" />
+            <Message color="currentColor" className="w-5 h-5 text-[#D4AF37]" />
             Staff Chat ({branchLabel})
           </motion.button>
         )}
@@ -155,14 +155,14 @@ export function StaffChatWidget({ senderId, senderName, senderRole, branch, chan
             {/* Header */}
             <div className="p-4 bg-gradient-to-r from-[#3E2723] to-[#1E120C] text-white flex justify-between items-center shrink-0 border-b border-[#D4AF37]/20">
               <div className="flex items-center gap-2">
-                <Message className="w-5 h-5 text-[#D4AF37]" />
+                <Message color="currentColor" className="w-5 h-5 text-[#D4AF37]" />
                 <div>
                   <h3 className="text-xs font-black tracking-widest uppercase text-white">Internal Staff Chat</h3>
                   <p className="text-[10px] text-white/60 font-bold uppercase tracking-wider">{branchLabel}</p>
                 </div>
               </div>
               <button onClick={() => setIsOpen(false)} className="text-white/80 hover:text-white transition-colors">
-                <CloseSquare className="w-5 h-5" />
+                <CloseSquare color="currentColor" className="w-5 h-5" />
               </button>
             </div>
 
@@ -187,13 +187,13 @@ export function StaffChatWidget({ senderId, senderName, senderRole, branch, chan
             <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0 bg-[#FDFCF7]">
               {fetchError ? (
                 <div className="text-center py-16 opacity-60 flex flex-col items-center gap-2">
-                  <Danger className="w-6 h-6 text-amber-400" />
+                  <Danger color="currentColor" className="w-6 h-6 text-amber-400" />
                   <p className="text-xs font-bold uppercase tracking-widest text-gray-500">Chat Unavailable</p>
                   <p className="text-[10px] text-gray-400">Could not connect to chat server.</p>
                 </div>
               ) : messages.length === 0 ? (
                 <div className="text-center py-16 opacity-50 flex flex-col items-center gap-1.5">
-                  <Danger className="w-6 h-6 text-gray-400" />
+                  <Danger color="currentColor" className="w-6 h-6 text-gray-400" />
                   <p className="text-xs font-bold uppercase tracking-widest text-gray-500">No Messages Yet</p>
                 </div>
               ) : (
@@ -233,7 +233,7 @@ export function StaffChatWidget({ senderId, senderName, senderRole, branch, chan
                 disabled={!text.trim()}
                 className="p-2.5 bg-[#3E2723] text-white rounded-xl hover:bg-[#2B1B18] transition-colors disabled:opacity-40"
               >
-                <Send className="w-4 h-4 text-[#D4AF37]" />
+                <Send color="currentColor" className="w-4 h-4 text-[#D4AF37]" />
               </button>
             </form>
           </motion.div>

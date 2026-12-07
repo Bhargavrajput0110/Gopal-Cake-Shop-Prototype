@@ -50,7 +50,7 @@ export class OrderService {
       const normalizedRole = (role || '').toUpperCase();
       const isSalesOrManager = ['SALES', 'SALESPERSON', 'MANAGER', 'ADMIN'].includes(normalizedRole);
       const isWarasiya = targetBranchValues.some(b => 
-        ['varasiya', 'warasiya', 'cmswuiiu000021su3kv1mr41f'].includes(b.toLowerCase())
+        ['varasiya', 'warasiya', 'warashiya', 'cmswuiiu000021su3kv1mr41f'].includes(b.toLowerCase())
       );
 
       if (isSalesOrManager && isWarasiya) {

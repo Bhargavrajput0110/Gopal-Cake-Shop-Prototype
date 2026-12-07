@@ -120,7 +120,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               </span>
               {reviews.length > 0 && (
                 <span className="flex items-center gap-1 text-xs font-bold text-secondary bg-secondary/10 px-3 py-1.5 rounded-full">
-                  <Star1 className="w-3.5 h-3.5 fill-secondary" />
+                  <Star1 color="currentColor" className="w-3.5 h-3.5 fill-secondary" />
                   {averageRating} ({reviews.length} review{reviews.length > 1 ? "s" : ""})
                 </span>
               )}
@@ -152,7 +152,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
 
           {/* Ingredients & Allergens Section */}
           <div className="bg-muted/30 border border-border rounded-2xl p-5 flex gap-4">
-            <ShieldCross className="w-6 h-6 text-secondary shrink-0 mt-0.5" />
+            <ShieldCross color="currentColor" className="w-6 h-6 text-secondary shrink-0 mt-0.5" />
             <div className="space-y-1">
               <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">Ingredients & Allergens</h4>
               <p className="text-[11px] text-foreground/70 leading-relaxed font-medium">
@@ -166,7 +166,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
           <div className="pt-2">
             <Link href={`/custom?weight=1kg&flavour=Chocolate&slug=${product.slug}`}>
               <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold uppercase tracking-widest py-7 rounded-2xl shadow-lg shadow-primary/20 flex items-center justify-center gap-3 transition-transform hover:-translate-y-1">
-                <ShoppingCart className="w-5 h-5" />
+                <ShoppingCart color="currentColor" className="w-5 h-5" />
                 Order This Cake (Customize)
               </Button>
             </Link>
@@ -182,7 +182,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
 
             {loadingReviews ? (
               <div className="flex items-center gap-2 text-xs text-foreground/60 py-4">
-                <Refresh2 className="w-4 h-4 animate-spin text-primary" /> Loading reviews...
+                <Refresh2 color="currentColor" className="w-4 h-4 animate-spin text-primary" /> Loading reviews...
               </div>
             ) : reviews.length === 0 ? (
               <div className="bg-card border border-dashed border-border rounded-2xl p-6 text-center text-xs text-foreground/60">
@@ -197,7 +197,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                         <span className="font-bold text-xs text-foreground">{review.reviewerName}</span>
                         <div className="flex gap-0.5 mt-1">
                           {Array.from({ length: 5 }).map((_, i) => (
-                            <Star1
+                            <Star1 color="currentColor"
                               key={i}
                               className={`w-3 h-3 ${
                                 i < review.rating ? "fill-secondary text-secondary" : "text-border fill-muted"

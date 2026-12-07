@@ -256,6 +256,7 @@ export class OrderTransitionService {
                 OR: [
                   { id: 'cmswuiiu000021su3kv1mr41f' },
                   { name: { contains: 'warasiya', mode: 'insensitive' } },
+                  { name: { contains: 'warashiya', mode: 'insensitive' } },
                   { name: { contains: 'varasiya', mode: 'insensitive' } }
                 ]
               }

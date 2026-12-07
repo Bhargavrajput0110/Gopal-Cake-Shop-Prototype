@@ -176,7 +176,7 @@ export function WarningSiren() {
         className="p-1 bg-black/30 rounded-full hover:bg-black/50 transition-colors"
         title={isMuted ? "Unmute Siren" : "Mute Siren"}
       >
-        {isMuted ? <VolumeSlash size={16} variant="Bold" /> : <VolumeHigh size={16} variant="Bold" />}
+        {isMuted ? <VolumeSlash color="currentColor" size={16} variant="Bold" /> : <VolumeHigh color="currentColor" size={16} variant="Bold" />}
       </button>
     </div>
   );

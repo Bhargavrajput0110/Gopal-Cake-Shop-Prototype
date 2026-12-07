@@ -7,14 +7,14 @@ import dynamic from "next/dynamic";
 // Dynamically import the map to avoid SSR and Hook issues
 const LeafletMapInner = dynamic(() => import("./LeafletMapInner"), { 
   ssr: false,
-  loading: () => <div className="h-full w-full flex items-center justify-center bg-secondary text-muted-foreground"><Refresh2 className="w-6 h-6 animate-spin" /></div>
+  loading: () => <div className="h-full w-full flex items-center justify-center bg-secondary text-muted-foreground"><Refresh2 color="currentColor" className="w-6 h-6 animate-spin" /></div>
 });
 
 // The 4 Branches of Gopal Bakery [lng, lat] for OSRM
 const branchLocations = [
   { name: "Uma Char Rasta", coords: [73.2185, 22.3025] },
   { name: "Khanderao Market", coords: [73.20194, 22.29745] },
-  { name: "Factory Warashiya", coords: [73.2115, 22.3245] },
+  { name: "Factory Warasiya", coords: [73.2115, 22.3245] },
   { name: "Ellora Park", coords: [73.1610, 22.3182] }
 ];
 
@@ -186,7 +186,7 @@ export function LeafletAddressPicker({ onDistancesCalculated, onAddressChange, o
         </label>
         
         <div className="relative z-50 group">
-          <Location className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-[var(--brand-deep-rose)] transition-colors" />
+          <Location color="currentColor" className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground group-focus-within:text-[var(--brand-deep-rose)] transition-colors" />
           <input
             type="text"
             value={searchQuery}
@@ -194,7 +194,7 @@ export function LeafletAddressPicker({ onDistancesCalculated, onAddressChange, o
             placeholder="Search society, building, or area..."
             className="w-full pl-11 pr-4 py-3.5 rounded-xl border-2 border-primary/30 bg-transparent focus:border-[var(--brand-deep-rose)] focus:ring-0 text-base font-serif transition-colors relative z-50 outline-none"
           />
-          {isSearching && <Refresh2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-muted-foreground" />}
+          {isSearching && <Refresh2 color="currentColor" className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-muted-foreground" />}
         </div>
         
         <button 

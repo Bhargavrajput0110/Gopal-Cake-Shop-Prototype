@@ -74,7 +74,7 @@ export function ProductionCard({ item, queueNumber }: ProductionCardProps) {
           {item.pauseReason && (
             <>
               <div className="bg-rose-100 text-rose-700 text-[9px] font-bold px-3 py-1 rounded-full uppercase tracking-widest inline-flex items-center gap-1.5 mb-2">
-                <Pause className="w-3 h-3" /> Blocked
+                <Pause color="currentColor" className="w-3 h-3" /> Blocked
               </div>
               <p className="font-serif italic text-sm text-rose-900">{item.pauseReason}</p>
             </>
@@ -94,7 +94,7 @@ export function ProductionCard({ item, queueNumber }: ProductionCardProps) {
       <div className={`px-4 py-2 flex justify-between items-center text-[10px] uppercase tracking-widest font-bold ${isLate ? 'bg-rose-600 text-white' : isUrgent ? 'bg-amber-500 text-white' : 'bg-primary/5 text-primary border-b border-primary/10'}`}>
         <span>{queueNumber ? `#${queueNumber} • ` : ''}{item.orderNumber} • Seq #{item.sequenceNumber}</span>
         <div className="flex items-center gap-1.5">
-          <Clock className="w-3 h-3" />
+          <Clock color="currentColor" className="w-3 h-3" />
           {isLate ? `LATE BY ${Math.abs(minsUntilDue)}M` : `DUE IN ${minsUntilDue}M`}
         </div>
       </div>
@@ -106,7 +106,7 @@ export function ProductionCard({ item, queueNumber }: ProductionCardProps) {
             {item.designImageUrl ? (
               <img src={item.designImageUrl} className="w-full h-full object-cover" />
             ) : (
-              <Gallery className="w-6 h-6 text-muted-foreground/50" />
+              <Gallery color="currentColor" className="w-6 h-6 text-muted-foreground/50" />
             )}
           </div>
           <div className="flex-1 min-w-0">
@@ -185,7 +185,7 @@ export function ProductionCard({ item, queueNumber }: ProductionCardProps) {
                    {item.designImageUrl ? (
                       <img src={item.designImageUrl} className="w-12 h-12 rounded object-cover cursor-pointer hover:opacity-80 border border-border" onClick={() => setFullscreenImage(item.designImageUrl!)} />
                    ) : (
-                      <div className="w-12 h-12 rounded bg-muted flex items-center justify-center border border-border"><Gallery className="w-4 h-4 opacity-50" /></div>
+                      <div className="w-12 h-12 rounded bg-muted flex items-center justify-center border border-border"><Gallery color="currentColor" className="w-4 h-4 opacity-50" /></div>
                    )}
                    <div>
                      <p className="text-sm font-bold">{item.designName}</p>
@@ -221,7 +221,7 @@ export function ProductionCard({ item, queueNumber }: ProductionCardProps) {
             onClick={() => setExpanded(!expanded)}
             className="p-2 hover:bg-muted rounded text-muted-foreground transition-colors shrink-0"
           >
-            {expanded ? <ArrowUp2 className="w-4 h-4" /> : <ArrowDown2 className="w-4 h-4" />}
+            {expanded ? <ArrowUp2 color="currentColor" className="w-4 h-4" /> : <ArrowDown2 color="currentColor" className="w-4 h-4" />}
           </button>
           
           <div className="flex-1 flex gap-2">
@@ -253,15 +253,15 @@ export function ProductionCard({ item, queueNumber }: ProductionCardProps) {
         {expanded && !item.pauseReason && item.status !== 'WAITING_FOR_CHEF' && (
           <div className="flex justify-between border-t border-border mt-3 pt-3">
             <button className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1" onClick={() => fileInputRef.current?.click()}>
-              <Camera className="w-3 h-3" /> Add Photo
+              <Camera color="currentColor" className="w-3 h-3" /> Add Photo
             </button>
             <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handlePhotoUpload} />
             
             <button className="text-xs font-bold text-muted-foreground hover:text-warning flex items-center gap-1" onClick={() => setShowPauseModal(true)}>
-              <Pause className="w-3 h-3" /> Block
+              <Pause color="currentColor" className="w-3 h-3" /> Block
             </button>
             <button className="text-xs font-bold text-muted-foreground hover:text-destructive flex items-center gap-1" onClick={() => setShowHelpModal(true)}>
-              <Warning2 className="w-3 h-3" /> Need Help
+              <Warning2 color="currentColor" className="w-3 h-3" /> Need Help
             </button>
           </div>
         )}

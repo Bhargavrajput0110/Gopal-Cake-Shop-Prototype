@@ -113,14 +113,14 @@ export function BarcodeScannerModal({ isOpen, onClose, onScanSuccess }: BarcodeS
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border/50 pb-3">
           <div className="flex items-center gap-2">
-            <ScanBarcode size={22} className="text-[var(--brand-deep-rose)]" variant="Bold" />
+            <ScanBarcode color="currentColor" size={22} className="text-[var(--brand-deep-rose)]" variant="Bold" />
             <h3 className="font-black text-lg text-foreground">Scan Cake Barcode</h3>
           </div>
           <button
             onClick={onClose}
             className="text-muted-foreground hover:text-foreground p-1 rounded-xl hover:bg-secondary/50"
           >
-            <CloseSquare size={22} />
+            <CloseSquare color="currentColor" size={22} />
           </button>
         </div>
 
@@ -134,14 +134,14 @@ export function BarcodeScannerModal({ isOpen, onClose, onScanSuccess }: BarcodeS
           {/* Toast inside camera view */}
           {successMsg && (
             <div className="absolute bottom-4 inset-x-4 p-3 bg-emerald-600/95 text-white rounded-xl text-center text-xs font-bold shadow-lg flex items-center justify-center gap-1.5">
-              <TickCircle size={16} />
+              <TickCircle color="currentColor" size={16} />
               <span>{successMsg}</span>
             </div>
           )}
 
           {errorMsg && (
             <div className="absolute bottom-4 inset-x-4 p-3 bg-rose-600/95 text-white rounded-xl text-center text-xs font-bold shadow-lg flex items-center justify-center gap-1.5">
-              <Warning2 size={16} />
+              <Warning2 color="currentColor" size={16} />
               <span>{errorMsg}</span>
             </div>
           )}

@@ -118,7 +118,7 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
               onClick={() => setShowReceipt(true)}
               className="px-3.5 py-2 bg-[#3E2723] text-white rounded-xl text-xs font-bold hover:bg-[#2c1c19] flex items-center gap-1.5 shadow-xs transition-transform active:scale-95 shrink-0 cursor-pointer"
             >
-              <Receipt21 className="w-4 h-4 text-[#C5A059]" /> Print Bill
+              <Receipt21 color="currentColor" className="w-4 h-4 text-[#C5A059]" /> Print Bill
             </button>
           </DialogHeader>
 
@@ -144,12 +144,12 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
                         href={`tel:${order.customer.phone}`}
                         className="text-primary hover:underline font-bold flex items-center gap-1 mt-0.5"
                       >
-                        <Call className="w-3.5 h-3.5" /> {order.customer.phone}
+                        <Call color="currentColor" className="w-3.5 h-3.5" /> {order.customer.phone}
                       </a>
                     )}
                     {order.deliveryAddress && (
                       <p className="text-muted-foreground flex items-center gap-1 mt-1 text-[11px]">
-                        <Location className="w-3.5 h-3.5 text-muted-foreground shrink-0" /> {order.deliveryAddress}
+                        <Location color="currentColor" className="w-3.5 h-3.5 text-muted-foreground shrink-0" /> {order.deliveryAddress}
                       </p>
                     )}
                   </div>
@@ -160,7 +160,7 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
                       🏪 {order.branch?.name || order.branchId || "Branch"}
                     </span>
                     <p className="text-[11px] text-muted-foreground font-semibold flex items-center sm:justify-end gap-1">
-                      <Clock className="w-3.5 h-3.5 text-primary" /> Target: {formatTargetTime(order.targetDate)}
+                      <Clock color="currentColor" className="w-3.5 h-3.5 text-primary" /> Target: {formatTargetTime(order.targetDate)}
                     </p>
                   </div>
                 </div>
@@ -182,7 +182,7 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
                     {/* Sales Person */}
                     <div className="bg-white border border-slate-200 rounded-lg p-2.5 flex items-start gap-2 shadow-2xs">
                       <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center shrink-0 mt-0.5">
-                        <User size={14} variant="Bold" />
+                        <User color="currentColor" size={14} variant="Bold" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block leading-tight">
@@ -212,7 +212,7 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
                     {/* Driver */}
                     <div className="bg-white border border-slate-200 rounded-lg p-2.5 flex items-start gap-2 shadow-2xs">
                       <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
-                        <TruckFast size={14} variant="Bold" />
+                        <TruckFast color="currentColor" size={14} variant="Bold" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block leading-tight">
@@ -323,7 +323,7 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
                 <div className="border border-border/80 rounded-xl p-4 bg-card space-y-2.5">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                      <ImageIcon className="w-4 h-4 text-primary" /> Cake Reference Photos ({allImages.length})
+                      <ImageIcon color="currentColor" className="w-4 h-4 text-primary" /> Cake Reference Photos ({allImages.length})
                     </h4>
                     <span className="text-[10px] text-muted-foreground font-semibold">Click image to enlarge</span>
                   </div>
@@ -348,7 +348,7 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
               {/* 4. Cake Items & Specifications */}
               <div className="border border-border/80 rounded-xl p-4 bg-card space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Bag className="w-4 h-4 text-primary" /> Cake Specifications & Recipe Details
+                  <Bag color="currentColor" className="w-4 h-4 text-primary" /> Cake Specifications & Recipe Details
                 </h4>
 
                 <div className="space-y-3">
@@ -463,7 +463,7 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
               onClick={() => setShowReceipt(false)}
               className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 z-10 p-1"
             >
-              <CloseSquare className="w-6 h-6" />
+              <CloseSquare color="currentColor" className="w-6 h-6" />
             </button>
             <ReceiptStub orderId={orderId} onClose={() => setShowReceipt(false)} />
           </div>

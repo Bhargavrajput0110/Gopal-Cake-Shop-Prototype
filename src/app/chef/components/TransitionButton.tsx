@@ -38,7 +38,7 @@ export function TransitionButton({ orderId, action, label, variant = "default", 
       disabled={isPending}
       className={`${className} min-h-[48px] font-bold shadow-sm relative overflow-hidden text-base`}
     >
-      {isPending && <Refresh2 className="mr-2 h-5 w-5 animate-spin" />}
+      {isPending && <Refresh2 color="currentColor" className="mr-2 h-5 w-5 animate-spin" />}
       {isPending ? 'Processing...' : label}
     </Button>
   )

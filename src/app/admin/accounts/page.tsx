@@ -720,7 +720,7 @@ export default function AdminAccountsPage() {
             }}
             className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white font-bold text-xs sm:text-sm shadow-md shadow-amber-600/20 active:scale-95 transition-all cursor-pointer"
           >
-            <Add size={16} className="shrink-0" />
+            <Add color="currentColor" size={16} className="shrink-0" />
             <span className="truncate">{isSupplierMode ? "+ Record Bill" : "+ Add Entry"}</span>
           </button>
 
@@ -745,7 +745,7 @@ export default function AdminAccountsPage() {
             }}
             className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-zinc-300 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-white/5 bg-white dark:bg-[#1A1918] text-zinc-800 dark:text-zinc-200 font-bold text-xs sm:text-sm shadow-2xs transition-all cursor-pointer"
           >
-            <Shop size={16} className="shrink-0" />
+            <Shop color="currentColor" size={16} className="shrink-0" />
             <span className="truncate">{isSupplierMode ? "+ New Supplier" : "+ New Retailer"}</span>
           </button>
         </div>
@@ -763,7 +763,7 @@ export default function AdminAccountsPage() {
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
-              <Box size={15} className="shrink-0" />
+              <Box color="currentColor" size={15} className="shrink-0" />
               <span className="truncate">Suppliers (We Pay)</span>
             </div>
             <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono shrink-0 ${
@@ -782,7 +782,7 @@ export default function AdminAccountsPage() {
             }`}
           >
             <div className="flex items-center gap-1.5 min-w-0">
-              <Shop size={15} className="shrink-0" />
+              <Shop color="currentColor" size={15} className="shrink-0" />
               <span className="truncate">Retailers (They Pay)</span>
             </div>
             <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono shrink-0 ${
@@ -1491,7 +1491,7 @@ export default function AdminAccountsPage() {
                             }}
                             className="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold hover:bg-amber-500/20 transition-all flex items-center gap-1"
                           >
-                            <Card size={14} /> Passbook
+                            <Card color="currentColor" size={14} /> Passbook
                           </button>
                           <button
                             onClick={() => openWhatsAppShare({
@@ -1504,7 +1504,7 @@ export default function AdminAccountsPage() {
                             className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-500/10 transition-all"
                             title="Share Statement"
                           >
-                            <Share size={16} />
+                            <Share color="currentColor" size={16} />
                           </button>
                         </div>
                       </td>
@@ -1547,13 +1547,13 @@ export default function AdminAccountsPage() {
                   onClick={() => openWhatsAppShare(passbookData.retailer)}
                   className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-all flex items-center gap-1.5 shadow-sm"
                 >
-                  <Share size={16} /> WhatsApp Statement
+                  <Share color="currentColor" size={16} /> WhatsApp Statement
                 </button>
                 <button
                   onClick={() => window.print()}
                   className="px-3.5 py-2 rounded-xl border border-zinc-300 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-white/5 text-zinc-800 dark:text-zinc-200 font-semibold text-xs transition-all flex items-center gap-1.5"
                 >
-                  <Printer size={16} /> Print Passbook
+                  <Printer color="currentColor" size={16} /> Print Passbook
                 </button>
               </div>
             )}
@@ -1691,7 +1691,7 @@ export default function AdminAccountsPage() {
                           className="p-1 rounded text-zinc-400 hover:text-rose-600 transition-colors"
                           title="Delete entry"
                         >
-                          <Trash size={14} />
+                          <Trash color="currentColor" size={14} />
                         </button>
                       </td>
                     </tr>
@@ -1711,7 +1711,7 @@ export default function AdminAccountsPage() {
           {/* Search Bar */}
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-white dark:bg-[#1A1918] border border-zinc-200 dark:border-white/10 shadow-sm">
             <div className="relative flex-1 min-w-[260px]">
-              <SearchNormal1 size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+              <SearchNormal1 color="currentColor" size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
               <input
                 type="text"
                 placeholder={
@@ -1746,7 +1746,7 @@ export default function AdminAccountsPage() {
               }}
               className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm transition-all flex items-center gap-2"
             >
-              <Add size={18} />
+              <Add color="currentColor" size={18} />
               <span>{isSupplierMode ? "Register Raw Material Supplier" : "Register Retailer Store"}</span>
             </button>
           </div>
@@ -1822,14 +1822,14 @@ export default function AdminAccountsPage() {
                       className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 dark:hover:text-white transition-colors"
                       title="Edit Account"
                     >
-                      <Edit size={16} />
+                      <Edit color="currentColor" size={16} />
                     </button>
                     <button
                       onClick={() => openWhatsAppShare(ret)}
                       className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-500/10 transition-colors"
                       title="Share Statement"
                     >
-                      <Share size={16} />
+                      <Share color="currentColor" size={16} />
                     </button>
                   </div>
                 </div>
@@ -1854,7 +1854,7 @@ export default function AdminAccountsPage() {
               <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2">
                   <span className="p-2 rounded-xl bg-amber-500/10 text-amber-600">
-                    <Receipt21 size={20} variant="Bold" />
+                    <Receipt21 color="currentColor" size={20} variant="Bold" />
                   </span>
                   <h3 className="font-bold text-lg text-zinc-900 dark:text-white">
                     {isSupplierMode ? "Record Raw Material Purchase / Payment" : "Record Retailer Entry"}
@@ -1864,7 +1864,7 @@ export default function AdminAccountsPage() {
                   onClick={() => setShowAddEntryModal(false)}
                   className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white"
                 >
-                  <CloseCircle size={22} />
+                  <CloseCircle color="currentColor" size={22} />
                 </button>
               </div>
 
@@ -2194,7 +2194,7 @@ export default function AdminAccountsPage() {
               <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2">
                   <span className="p-2 rounded-xl bg-amber-500/10 text-amber-600">
-                    <Shop size={20} variant="Bold" />
+                    <Shop color="currentColor" size={20} variant="Bold" />
                   </span>
                   <h3 className="font-bold text-lg text-zinc-900 dark:text-white">
                     {editingRetailer
@@ -2208,7 +2208,7 @@ export default function AdminAccountsPage() {
                   onClick={() => setShowRetailerModal(false)}
                   className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white"
                 >
-                  <CloseCircle size={22} />
+                  <CloseCircle color="currentColor" size={22} />
                 </button>
               </div>
 
@@ -2405,7 +2405,7 @@ export default function AdminAccountsPage() {
                 {/* Explainer card */}
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-800 dark:text-amber-300 space-y-1">
                   <div className="font-bold flex items-center gap-1.5">
-                    <InfoCircle size={15} />
+                    <InfoCircle color="currentColor" size={15} />
                     <span>What is Credit Limit? (ઉધાર લિમિટ)</span>
                   </div>
                   <p className="leading-relaxed text-zinc-600 dark:text-zinc-300">
@@ -2429,7 +2429,7 @@ export default function AdminAccountsPage() {
                 {/* Inline Modal Error */}
                 {retailerModalError && (
                   <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-2">
-                    <Danger size={18} className="shrink-0" />
+                    <Danger color="currentColor" size={18} className="shrink-0" />
                     <span>{retailerModalError}</span>
                   </div>
                 )}
@@ -2478,7 +2478,7 @@ export default function AdminAccountsPage() {
               <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/10 pb-3">
                 <div className="flex items-center gap-2">
                   <span className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600">
-                    <Share size={20} variant="Bold" />
+                    <Share color="currentColor" size={20} variant="Bold" />
                   </span>
                   <h3 className="font-bold text-lg text-zinc-900 dark:text-white">
                     Send WhatsApp Statement
@@ -2488,7 +2488,7 @@ export default function AdminAccountsPage() {
                   onClick={() => setShowWhatsAppModal(false)}
                   className="text-zinc-400 hover:text-zinc-600 dark:hover:text-white"
                 >
-                  <CloseCircle size={22} />
+                  <CloseCircle color="currentColor" size={22} />
                 </button>
               </div>
 
@@ -2542,7 +2542,7 @@ export default function AdminAccountsPage() {
                   rel="noopener noreferrer"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all flex items-center gap-1.5"
                 >
-                  <DirectboxSend size={16} /> Open in WhatsApp
+                  <DirectboxSend color="currentColor" size={16} /> Open in WhatsApp
                 </a>
               </div>
             </motion.div>

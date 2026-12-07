@@ -35,12 +35,12 @@ export default function ForgotPasswordPage() {
         className="w-full max-w-lg bg-white/80 backdrop-blur-2xl border border-white/50 shadow-2xl rounded-[2rem] p-8 md:p-12 relative z-10"
       >
         <Link href="/login" className="absolute top-8 left-8 p-2 bg-secondary rounded-full hover:bg-border transition-colors z-20 group">
-          <ArrowLeft className="w-5 h-5 text-foreground group-hover:text-primary transition-colors" />
+          <ArrowLeft color="currentColor" className="w-5 h-5 text-foreground group-hover:text-primary transition-colors" />
         </Link>
 
         <div className="text-center mb-8 mt-4">
           <div className="w-16 h-16 bg-gradient-to-tr from-primary to-amber-600 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-primary/30 mb-4 transform -rotate-3">
-            <Lock1 className="w-8 h-8 text-white rotate-3" />
+            <Lock1 color="currentColor" className="w-8 h-8 text-white rotate-3" />
           </div>
           <h1 className="text-3xl font-black tracking-tight text-foreground">Reset PIN</h1>
           <p className="text-muted-foreground text-sm mt-2 font-medium">We'll send you instructions to reset it.</p>
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage() {
                 <label className="block text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2 ml-1">Email Address</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Sms className="w-5 h-5 text-muted-foreground/50" />
+                    <Sms color="currentColor" className="w-5 h-5 text-muted-foreground/50" />
                   </div>
                   <input
                     type="email"
@@ -85,7 +85,7 @@ export default function ForgotPasswordPage() {
                   </span>
                 ) : (
                   <>
-                    <Send2 className="w-5 h-5" />
+                    <Send2 color="currentColor" className="w-5 h-5" />
                     Send Reset Link
                   </>
                 )}
@@ -98,7 +98,7 @@ export default function ForgotPasswordPage() {
               animate={{ opacity: 1, scale: 1 }}
               className="text-center py-6 bg-emerald-50 rounded-2xl border border-emerald-100"
             >
-              <TickCircle className="w-12 h-12 text-emerald-500 mx-auto mb-4" />
+              <TickCircle color="currentColor" className="w-12 h-12 text-emerald-500 mx-auto mb-4" />
               <h2 className="text-xl font-bold text-emerald-900 mb-2">Check Your Email</h2>
               <p className="text-emerald-700/80 text-sm px-6">
                 If <strong>{email}</strong> is registered, you will receive a reset link shortly.

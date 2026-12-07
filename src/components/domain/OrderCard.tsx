@@ -51,7 +51,7 @@ export function OrderCard({
 
       <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
         <div className="flex items-center gap-1 font-bold text-foreground">
-          <Clock className="w-3 h-3" /> {timeTarget}
+          <Clock color="currentColor" className="w-3 h-3" /> {timeTarget}
         </div>
         <span className="font-black text-sm text-primary">₹{grandTotal.toFixed(0)}</span>
       </div>

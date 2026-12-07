@@ -98,7 +98,7 @@ export default function ReviewModeration() {
 
         {error && (
           <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 mb-6 flex items-start gap-3">
-            <ShieldCross className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <ShieldCross color="currentColor" className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-bold text-rose-800">Error Loading Reviews</p>
               <p className="text-xs text-rose-700 mt-0.5">
@@ -127,7 +127,7 @@ export default function ReviewModeration() {
                   <tr>
                     <td colSpan={6} className="p-8 text-center text-muted-foreground font-medium">
                       <div className="flex items-center justify-center gap-2">
-                        <Refresh2 className="w-5 h-5 animate-spin text-primary" />
+                        <Refresh2 color="currentColor" className="w-5 h-5 animate-spin text-primary" />
                         <span>Loading reviews...</span>
                       </div>
                     </td>
@@ -161,7 +161,7 @@ export default function ReviewModeration() {
                       <td className="p-4">
                         <div className="flex items-center gap-1">
                           {Array.from({ length: 5 }).map((_, idx) => (
-                            <Star1
+                            <Star1 color="currentColor"
                               key={idx}
                               className={`w-4.5 h-4.5 ${
                                 idx < review.rating ? "fill-[#C5A059] text-[#C5A059]" : "text-gray-300"
@@ -198,7 +198,7 @@ export default function ReviewModeration() {
                             disabled={review.status === 'APPROVED'}
                             title="Approve Review"
                           >
-                            <TickSquare className="w-4 h-4" /> Approve
+                            <TickSquare color="currentColor" className="w-4 h-4" /> Approve
                           </button>
                           <button
                             onClick={() => handleModerate(review.id, 'HIDDEN')}
@@ -210,7 +210,7 @@ export default function ReviewModeration() {
                             disabled={review.status === 'HIDDEN'}
                             title="Hide Review"
                           >
-                            <CloseSquare className="w-4 h-4" /> Hide
+                            <CloseSquare color="currentColor" className="w-4 h-4" /> Hide
                           </button>
                         </div>
                       </td>

@@ -58,13 +58,13 @@ export function QualityControlChecklist({ orderId, existingQC, onSuccess }: QCPr
     return (
       <div className="bg-emerald-50/50 border border-emerald-200 rounded-lg p-4 space-y-3">
         <h3 className="font-bold text-emerald-800 flex items-center gap-2">
-          <ShieldTick className="w-5 h-5 text-emerald-600" />
+          <ShieldTick color="currentColor" className="w-5 h-5 text-emerald-600" />
           Quality Control Passed
         </h3>
         <div className="space-y-1">
           {DEFAULT_CHECKS.map(check => (
             <div key={check.id} className="flex items-center gap-2 text-sm text-emerald-700/80">
-              <TickSquare className="w-4 h-4" />
+              <TickSquare color="currentColor" className="w-4 h-4" />
               <span>{check.label}</span>
             </div>
           ))}
@@ -81,7 +81,7 @@ export function QualityControlChecklist({ orderId, existingQC, onSuccess }: QCPr
     <div className="bg-card border rounded-lg p-4 shadow-sm space-y-4">
       <div>
         <h3 className="font-bold text-lg flex items-center gap-2">
-          <ShieldTick className="w-5 h-5 text-primary" />
+          <ShieldTick color="currentColor" className="w-5 h-5 text-primary" />
           Pre-Dispatch Quality Control
         </h3>
         <p className="text-sm text-muted-foreground">Mandatory verification before marking order as Ready.</p>
@@ -99,9 +99,9 @@ export function QualityControlChecklist({ orderId, existingQC, onSuccess }: QCPr
               }`}
             >
               {isChecked ? (
-                <TickSquare className="w-5 h-5 text-primary shrink-0" />
+                <TickSquare color="currentColor" className="w-5 h-5 text-primary shrink-0" />
               ) : (
-                <Stop className="w-5 h-5 shrink-0" />
+                <Stop color="currentColor" className="w-5 h-5 shrink-0" />
               )}
               <span className={`text-sm font-medium select-none ${isChecked ? '' : ''}`}>
                 {check.label}

@@ -96,7 +96,7 @@ export default function MyOrdersPage() {
         <header className="flex justify-between items-center mb-8">
           <BackButton fallback="/" label="Back to Shop" variant="outline" className="border-[#C5A059]/40 text-[#3E2723] hover:bg-white font-bold text-xs" />
           <Link href="/" className="w-10 h-10 bg-white border border-[#C5A059]/40 rounded-full flex items-center justify-center text-[#3E2723] hover:bg-[#FFF8F0] shadow-sm transition-colors">
-            <Home2 className="w-5 h-5 text-[#8B3A52]" />
+            <Home2 color="currentColor" className="w-5 h-5 text-[#8B3A52]" />
           </Link>
         </header>
 
@@ -119,7 +119,7 @@ export default function MyOrdersPage() {
         >
           <div className="bg-white border-2 border-[#C5A059]/40 rounded-2xl p-3 md:p-4 flex gap-3 items-center shadow-md focus-within:border-[#8B3A52] transition-colors">
             <div className="w-10 h-10 rounded-xl bg-[#8B3A52]/10 flex items-center justify-center shrink-0">
-              <SearchNormal1 className="w-5 h-5 text-[#8B3A52]" />
+              <SearchNormal1 color="currentColor" className="w-5 h-5 text-[#8B3A52]" />
             </div>
             <input
               type="tel"
@@ -189,7 +189,7 @@ export default function MyOrdersPage() {
               animate={{ opacity: 1, y: 0 }}
               className="mb-10 text-center py-12 bg-white border border-[#C5A059]/30 rounded-2xl shadow-sm"
             >
-              <Bag className="w-12 h-12 text-[#C5A059]/60 mx-auto mb-3" />
+              <Bag color="currentColor" className="w-12 h-12 text-[#C5A059]/60 mx-auto mb-3" />
               <p className="font-serif font-black text-xl text-[#3E2723] mb-1">No orders found</p>
               <p className="font-serif italic text-[#6D4C41] text-sm">
                 No orders were placed with phone number {submittedPhone}.
@@ -239,7 +239,7 @@ export default function MyOrdersPage() {
             className="text-center py-16 bg-white border border-[#C5A059]/30 rounded-2xl shadow-sm px-6"
           >
             <div className="w-16 h-16 rounded-2xl bg-[#8B3A52]/10 border border-[#8B3A52]/20 flex items-center justify-center mx-auto mb-4">
-              <Receipt21 className="w-8 h-8 text-[#8B3A52]" />
+              <Receipt21 color="currentColor" className="w-8 h-8 text-[#8B3A52]" />
             </div>
             <p className="font-serif font-black text-2xl text-[#3E2723] mb-2">Look Up Your Cake Orders</p>
             <p className="font-serif italic text-[#6D4C41] text-sm mb-6 max-w-md mx-auto">
@@ -249,7 +249,7 @@ export default function MyOrdersPage() {
               href="/menu"
               className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#8B3A52] hover:bg-[#722F43] text-white font-sans text-xs uppercase tracking-[0.2em] font-black rounded-xl transition-all shadow-md active:scale-95"
             >
-              Browse Bakery Menu <ArrowRight2 className="w-4 h-4" />
+              Browse Bakery Menu <ArrowRight2 color="currentColor" className="w-4 h-4" />
             </Link>
           </motion.div>
         )}
@@ -346,7 +346,7 @@ function OrderCard({
           </div>
 
           {/* Arrow */}
-          <ArrowRight2 className="w-5 h-5 text-[#8B3A52] group-hover:translate-x-1 transition-transform shrink-0 self-center" />
+          <ArrowRight2 color="currentColor" className="w-5 h-5 text-[#8B3A52] group-hover:translate-x-1 transition-transform shrink-0 self-center" />
         </div>
       </motion.div>
     </Link>

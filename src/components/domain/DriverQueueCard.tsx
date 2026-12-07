@@ -62,10 +62,10 @@ export function DriverQueueCard({ job, actions }: DriverQueueCardProps) {
         {job.customer?.phone && (
           <div className="flex gap-2">
             <a href={`tel:${job.customer.phone}`} className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
-              <Call className="w-5 h-5" />
+              <Call color="currentColor" className="w-5 h-5" />
             </a>
             <a href={`sms:${job.customer.phone}`} className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
-              <Message className="w-5 h-5" />
+              <Message color="currentColor" className="w-5 h-5" />
             </a>
           </div>
         )}
@@ -73,7 +73,7 @@ export function DriverQueueCard({ job, actions }: DriverQueueCardProps) {
 
       {/* 2. Address */}
       <div className="p-4 border-b bg-background flex gap-3">
-        <Location className="w-6 h-6 text-muted-foreground shrink-0 mt-0.5" />
+        <Location color="currentColor" className="w-6 h-6 text-muted-foreground shrink-0 mt-0.5" />
         <div className="flex-1">
           <p className="font-medium leading-snug">{job.formattedAddress || "Store Pickup"}</p>
           {job.coordinates ? (
@@ -83,7 +83,7 @@ export function DriverQueueCard({ job, actions }: DriverQueueCardProps) {
               rel="noreferrer"
               className="mt-3 inline-flex items-center justify-center w-full min-h-[48px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl border border-blue-200 transition-colors"
             >
-              <Location className="w-5 h-5 mr-2" />
+              <Location color="currentColor" className="w-5 h-5 mr-2" />
               Navigate (Google Maps)
             </a>
           ) : job.formattedAddress && job.formattedAddress !== "Store Pickup" ? (
@@ -93,7 +93,7 @@ export function DriverQueueCard({ job, actions }: DriverQueueCardProps) {
               rel="noreferrer"
               className="mt-3 inline-flex items-center justify-center w-full min-h-[48px] bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl border border-blue-200 transition-colors"
             >
-              <Location className="w-5 h-5 mr-2" />
+              <Location color="currentColor" className="w-5 h-5 mr-2" />
               Navigate (Google Maps)
             </a>
           ) : null}
@@ -117,7 +117,7 @@ export function DriverQueueCard({ job, actions }: DriverQueueCardProps) {
       {/* 4. Time */}
       <div className="p-4 border-b flex justify-between items-center bg-background">
         <div className="flex items-center gap-2">
-          <Clock className="w-5 h-5 text-muted-foreground" />
+          <Clock color="currentColor" className="w-5 h-5 text-muted-foreground" />
           <div>
             <p className="text-xs font-bold text-muted-foreground">Promised Window</p>
             <p className="font-black">{timeWindow}</p>
@@ -135,7 +135,7 @@ export function DriverQueueCard({ job, actions }: DriverQueueCardProps) {
       {job.notes && (
         <div className="p-4 border-b bg-warning/10 border-warning/20">
           <div className="flex gap-2">
-            <Danger className="w-5 h-5 text-warning shrink-0" />
+            <Danger color="currentColor" className="w-5 h-5 text-warning shrink-0" />
             <p className="text-sm font-medium text-warning-foreground">{job.notes}</p>
           </div>
         </div>

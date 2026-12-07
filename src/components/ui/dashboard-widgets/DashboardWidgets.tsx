@@ -192,7 +192,7 @@ export const EmptyDashboardCard = React.forwardRef<
 >(({ className, title, description, action, ...props }, ref) => (
   <BaseCard ref={ref} className={cn("flex flex-col items-center justify-center p-8 sm:p-12 text-center", className)} {...props}>
     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted mb-4">
-      <Activity className="h-6 w-6 text-muted-foreground opacity-50" />
+      <Activity color="currentColor" className="h-6 w-6 text-muted-foreground opacity-50" />
     </div>
     <h3 className="text-lg font-semibold">{title}</h3>
     <p className="mt-2 text-sm text-muted-foreground max-w-sm mb-6">{description}</p>

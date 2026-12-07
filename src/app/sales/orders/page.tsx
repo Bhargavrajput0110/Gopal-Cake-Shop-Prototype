@@ -466,7 +466,7 @@ function SalesDashboardContent() {
           </div>
         ) : error ? (
           <div className="text-center py-20 text-rose-500 font-bold">
-            <Warning2 className="w-12 h-12 mx-auto mb-2" />
+            <Warning2 color="currentColor" className="w-12 h-12 mx-auto mb-2" />
             <p>{error}</p>
             <Button onClick={() => fetchOrders()} variant="outline" className="mt-4">Retry</Button>
           </div>
@@ -489,7 +489,7 @@ function SalesDashboardContent() {
             </AnimatePresence>
             {serverOrders.length===0 && (
               <div className="text-center py-16 px-4 space-y-3">
-                <TickCircle className="w-12 h-12 mx-auto text-muted-foreground opacity-60" />
+                <TickCircle color="currentColor" className="w-12 h-12 mx-auto text-muted-foreground opacity-60" />
                 <p className="font-bold text-[#3E2723] text-base">
                   {dateFilter === "today" ? "No orders due today." : "No orders found."}
                 </p>
@@ -562,7 +562,7 @@ function SalesDashboardContent() {
           <motion.div key="new-order-popup" initial={{opacity:0,scale:0.8,y:-20}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0,scale:0.8,y:-20}}
             className="fixed top-16 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-24 sm:top-auto sm:w-80 bg-white/95 backdrop-blur-xl border-2 border-[#C5A059] shadow-2xl rounded-2xl p-4 z-50">
             <div className="flex items-start gap-3">
-              <div className="p-2 bg-[#C5A059]/20 text-[#3E2723] rounded-full animate-pulse"><Notification className="w-6 h-6" /></div>
+              <div className="p-2 bg-[#C5A059]/20 text-[#3E2723] rounded-full animate-pulse"><Notification color="currentColor" className="w-6 h-6" /></div>
               <div className="flex-1">
                 <h4 className="font-black text-[#3E2723] text-sm">🎂 NEW ORDER ARRIVED!</h4>
                 <p className="text-sm font-bold text-[#C5A059] mt-0.5">{newOrderPopup.orderNumber || newOrderPopup.id}</p>
@@ -589,7 +589,7 @@ function SalesDashboardContent() {
                   </button>
                 </div>
               </div>
-              <button onClick={() => setNewOrderPopup(null)} className="text-gray-400 hover:text-gray-600 shrink-0"><CloseSquare className="w-4 h-4" /></button>
+              <button onClick={() => setNewOrderPopup(null)} className="text-gray-400 hover:text-gray-600 shrink-0"><CloseSquare color="currentColor" className="w-4 h-4" /></button>
             </div>
           </motion.div>
         )}
@@ -643,7 +643,7 @@ function SalesDashboardContent() {
               onClick={() => setReceiptOrder(null)}
               className="absolute top-3 right-3 text-gray-400 hover:text-gray-600 z-10 p-1"
             >
-              <CloseSquare className="w-6 h-6" />
+              <CloseSquare color="currentColor" className="w-6 h-6" />
             </button>
             <ReceiptStub orderId={receiptOrder.id} onClose={() => setReceiptOrder(null)} />
           </div>
@@ -1449,7 +1449,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
           <div className="flex flex-wrap gap-1.5 items-center pt-0.5">
             {(order.createdByName || order.createdBy) && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold border border-blue-200 text-[10px]">
-                <User size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
+                <User color="currentColor" size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
               </span>
             )}
             {(order.assignedChefName || order.assignedChef || ['WAITING_FOR_CHEF', 'CHEF_ACCEPTED', 'MAKING', 'DECORATING', 'READY_FOR_PICKUP'].includes(order.status)) && (
@@ -1467,7 +1467,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                   ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                   : 'bg-rose-50 text-rose-700 border-rose-200'
               }`}>
-                <TruckFast size={11} variant="Bold" />
+                <TruckFast color="currentColor" size={11} variant="Bold" />
                 {order.assignedDriverName ? (
                   <>
                     Driver: {order.assignedDriverName}
@@ -1480,7 +1480,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             )}
             {!isDeliveryOrder && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold border border-slate-200 text-[10px]">
-                <Shop size={11} variant="Bold" /> Store Pickup
+                <Shop color="currentColor" size={11} variant="Bold" /> Store Pickup
               </span>
             )}
           </div>
@@ -1542,7 +1542,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                 onClick={handleApproveQuote}
                 className="flex-1 bg-emerald-600 text-white py-2.5 rounded-xl text-xs font-black hover:bg-emerald-700 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 shadow-sm active:scale-95 cursor-pointer"
               >
-                <TickCircle className="w-4 h-4" /> Approve Kitchen Only
+                <TickCircle color="currentColor" className="w-4 h-4" /> Approve Kitchen Only
               </button>
             </div>
           </div>
@@ -1552,12 +1552,12 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
         <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2 items-center">
           {order.status==="NEW" && (
             <button onClick={handleApprove} className="flex-1 min-w-[120px] bg-emerald-600 text-white px-3 py-3 rounded-xl text-sm font-black hover:bg-emerald-700 flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-transform">
-              <TickCircle className="w-5 h-5" /> Approve
+              <TickCircle color="currentColor" className="w-5 h-5" /> Approve
             </button>
           )}
           {order.pendingBalance > 0 && !(["NEW","QUOTE_DRAFT","QUOTE_SENT","COMPLETED","CANCELLED"] as string[]).includes(order.status as string) && (
             <button onClick={handleCollectPayment} className="flex-1 min-w-[140px] bg-amber-500 text-white px-3 py-3 rounded-xl text-sm font-black hover:bg-amber-600 flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-transform">
-              <Gift className="w-5 h-5" /> Collect ₹{order.pendingBalance.toLocaleString("en-IN")}
+              <Gift color="currentColor" className="w-5 h-5" /> Collect ₹{order.pendingBalance.toLocaleString("en-IN")}
             </button>
           )}
           {order.status === "READY_FOR_PICKUP" && (order.orderType === "pickup" || (order as any).deliveryType === "PICKUP") && (() => {
@@ -1576,7 +1576,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                   </>
                 ) : (
                   <>
-                    <Notification className="w-4 h-4 text-white" />
+                    <Notification color="currentColor" className="w-4 h-4 text-white" />
                     {hasReceivedTransfer ? "Notify Customer" : "Ready For Pickup"}
                   </>
                 )}
@@ -1604,7 +1604,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                   className="flex-1 min-w-[130px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-3 rounded-xl text-xs font-black cursor-not-allowed flex items-center justify-center gap-1.5 shadow-sm opacity-90"
                   title="Item is at Warasiya Factory / In transit. Awaiting driver arrival at Uma."
                 >
-                  <Lock1 className="w-4 h-4 text-amber-700" /> Awaiting Arrival from Factory
+                  <Lock1 color="currentColor" className="w-4 h-4 text-amber-700" /> Awaiting Arrival from Factory
                 </button>
               );
             }
@@ -1622,7 +1622,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                   </>
                 ) : (
                   <>
-                    <TickCircle className="w-5 h-5 text-[#C5A059]" /> Handover Cake
+                    <TickCircle color="currentColor" className="w-5 h-5 text-[#C5A059]" /> Handover Cake
                   </>
                 )}
               </button>
@@ -1654,22 +1654,22 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
           <div className="hidden md:flex gap-2 flex-1">
              {canEdit && (
                <button onClick={onAssignVendor} className="flex-1 bg-purple-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-purple-700 flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-95">
-                 <Reserve className="w-3.5 h-3.5" /> Assign Vendor
+                 <Reserve color="currentColor" className="w-3.5 h-3.5" /> Assign Vendor
                </button>
              )}
              {canEdit && (
                <button onClick={onEdit} className="flex-1 bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-blue-700 flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-95">
-                 <Edit2 className="w-3.5 h-3.5" /> Edit Order
+                 <Edit2 color="currentColor" className="w-3.5 h-3.5" /> Edit Order
                </button>
              )}
              <button onClick={onViewTimeline} className="px-3 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg text-xs font-bold hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-colors shadow-sm">
-               <Clock className="w-3.5 h-3.5 text-[#C5A059]" /> Timeline
+               <Clock color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" /> Timeline
              </button>
              <button onClick={onReceipt} className="px-3 py-2 bg-white border border-[#C5A059]/40 text-[#3E2723] rounded-lg text-xs font-bold hover:bg-[#FDFBF7] flex items-center justify-center gap-1.5 transition-colors shadow-sm">
-               <Receipt21 className="w-3.5 h-3.5 text-[#C5A059]" /> Bill
+               <Receipt21 color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" /> Bill
              </button>
              <a href={`tel:${order.customerPhone}`} className="px-3 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg text-xs font-bold hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-colors shadow-sm">
-               <Call className="w-3.5 h-3.5 text-blue-600" /> Call
+               <Call color="currentColor" className="w-3.5 h-3.5 text-blue-600" /> Call
              </a>
              <button 
                onClick={() => {
@@ -1701,7 +1701,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                 
                 {canEdit && (
                   <button onClick={() => { setShowMoreActions(false); onEdit(); }} className="w-full bg-blue-50 text-blue-700 py-4 rounded-2xl font-bold flex items-center gap-3 px-4 border border-blue-200 active:scale-95 transition-transform text-left">
-                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center shrink-0"><Edit2 className="w-5 h-5 text-blue-600" /></div>
+                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center shrink-0"><Edit2 color="currentColor" className="w-5 h-5 text-blue-600" /></div>
                     <div>
                       <div className="text-sm font-black">Edit Order Details</div>
                       <div className="text-[10px] font-medium opacity-80 uppercase tracking-widest">Modify items, prices & customer info</div>
@@ -1710,7 +1710,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                 )}
                 {canEdit && (
                   <button onClick={() => { setShowMoreActions(false); onAssignVendor(); }} className="w-full bg-purple-50 text-purple-700 py-4 rounded-2xl font-bold flex items-center gap-3 px-4 border border-purple-200 active:scale-95 transition-transform text-left">
-                    <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center shrink-0"><Reserve className="w-5 h-5 text-purple-600" /></div>
+                    <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center shrink-0"><Reserve color="currentColor" className="w-5 h-5 text-purple-600" /></div>
                     <div>
                       <div className="text-sm font-black">Assign Vendor Partner</div>
                       <div className="text-[10px] font-medium opacity-80 uppercase tracking-widest">Assign photo prints, flowers or toppers</div>
@@ -1718,14 +1718,14 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                   </button>
                 )}
                 <button onClick={() => { setShowMoreActions(false); onViewTimeline(); }} className="w-full bg-orange-50 text-orange-700 py-4 rounded-2xl font-bold flex items-center gap-3 px-4 border border-orange-200 active:scale-95 transition-transform text-left">
-                  <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center shrink-0"><Clock className="w-5 h-5 text-orange-600" /></div>
+                  <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center shrink-0"><Clock color="currentColor" className="w-5 h-5 text-orange-600" /></div>
                   <div>
                     <div className="text-sm font-black">View Order Timeline</div>
                     <div className="text-[10px] font-medium opacity-80 uppercase tracking-widest">Track status changes & kitchen events</div>
                   </div>
                 </button>
                 <a href={`tel:${order.customerPhone}`} onClick={() => setShowMoreActions(false)} className="w-full bg-emerald-50 text-emerald-700 py-4 rounded-2xl font-bold flex items-center gap-3 px-4 border border-emerald-200 active:scale-95 transition-transform text-left">
-                  <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center shrink-0"><Call className="w-5 h-5 text-emerald-600" /></div>
+                  <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center shrink-0"><Call color="currentColor" className="w-5 h-5 text-emerald-600" /></div>
                   <div>
                     <div className="text-sm font-black">Call Customer</div>
                     <div className="text-[10px] font-medium opacity-80 uppercase tracking-widest">{order.customerPhone}</div>
@@ -1746,7 +1746,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
         {isImageZoomed && (
           <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={() => setIsImageZoomed(false)} className="fixed inset-0 bg-black/90 backdrop-blur-md z-[300] flex flex-col items-center justify-center p-4">
             <button onClick={() => setIsImageZoomed(false)} className="absolute top-6 right-6 text-white bg-white/20 p-3 rounded-full hover:bg-white/30 transition-all">
-              <CloseSquare className="w-6 h-6" />
+              <CloseSquare color="currentColor" className="w-6 h-6" />
             </button>
             <div className="max-w-3xl max-h-[85vh] overflow-hidden rounded-2xl border-2 border-white/20 shadow-2xl relative" onClick={e => e.stopPropagation()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1774,7 +1774,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400] flex flex-col items-center justify-center p-4"
           >
             <button onClick={() => setRefImageModal(null)} className="absolute top-6 right-6 text-white bg-white/20 p-3 rounded-full hover:bg-white/30 transition-all z-10">
-              <CloseSquare className="w-6 h-6" />
+              <CloseSquare color="currentColor" className="w-6 h-6" />
             </button>
             <div className="flex flex-col items-center gap-4 max-w-2xl w-full" onClick={e => e.stopPropagation()}>
               <p className="text-white/60 font-bold text-xs uppercase tracking-widest">
@@ -1907,10 +1907,10 @@ function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClo
         {/* Elegant top decoration */}
         <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-purple-400 via-purple-600 to-indigo-600" />
         
-        <button onClick={onClose} className="absolute top-5 right-5 text-muted-foreground hover:text-foreground bg-secondary p-2 rounded-full transition-all hover:scale-110 active:scale-95"><CloseSquare className="w-5 h-5" /></button>
+        <button onClick={onClose} className="absolute top-5 right-5 text-muted-foreground hover:text-foreground bg-secondary p-2 rounded-full transition-all hover:scale-110 active:scale-95"><CloseSquare color="currentColor" className="w-5 h-5" /></button>
         
         <div className="w-14 h-14 bg-purple-100 rounded-full flex items-center justify-center mb-3 shrink-0">
-           <Reserve className="w-7 h-7 text-purple-600" />
+           <Reserve color="currentColor" className="w-7 h-7 text-purple-600" />
         </div>
         <h3 className="font-serif text-2xl sm:text-3xl font-black text-[#3E2723] mb-1 text-center">Assign Partners</h3>
         <p className="text-[11px] font-bold text-muted-foreground mb-6 uppercase tracking-widest text-center">
@@ -1934,7 +1934,7 @@ function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClo
                 <span className="w-10 h-10 bg-white border border-border rounded-full flex items-center justify-center shadow-xs text-gray-800 font-black text-xl">{v.icon}</span>
                 <span className="font-bold text-xs text-gray-900 text-center leading-tight">{v.name}</span>
                 <span className="text-[8px] text-gray-500 font-bold uppercase tracking-widest text-center">{v.desc}</span>
-                {isSelected && <TickCircle className="w-5 h-5 text-purple-600 absolute -top-2 -right-2 bg-white rounded-full shadow-sm" />}
+                {isSelected && <TickCircle color="currentColor" className="w-5 h-5 text-purple-600 absolute -top-2 -right-2 bg-white rounded-full shadow-sm" />}
               </button>
             );
           })}

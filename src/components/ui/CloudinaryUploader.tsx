@@ -160,7 +160,7 @@ export default function CloudinaryUploader({
                 <div className="relative">
                   <div className="w-10 h-10 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <Gallery className="w-4 h-4 text-primary animate-pulse" />
+                    <Gallery color="currentColor" className="w-4 h-4 text-primary animate-pulse" />
                   </div>
                 </div>
                 <div className="flex flex-col items-center justify-center min-h-[40px]">
@@ -184,7 +184,7 @@ export default function CloudinaryUploader({
                 exit={{ opacity: 0 }}
                 className="flex flex-col items-center justify-center gap-2"
               >
-                <CloudPlus className="w-8 h-8 text-muted-foreground mb-1" />
+                <CloudPlus color="currentColor" className="w-8 h-8 text-muted-foreground mb-1" />
                 <p className="text-sm font-bold text-foreground">{label}</p>
                 <p className="text-xs text-muted-foreground font-medium text-center">
                   Max {maxFiles} images. PNG/JPG (Up to 8MB/ea).
@@ -219,7 +219,7 @@ export default function CloudinaryUploader({
                 onClick={(e) => { e.stopPropagation(); removeImage(i); }}
                 className="absolute top-2 right-2 p-1.5 bg-black/50 hover:bg-rose-500/90 text-white rounded-lg backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all"
               >
-                <CloseSquare className="w-4 h-4" />
+                <CloseSquare color="currentColor" className="w-4 h-4" />
               </button>
             </div>
           ))}

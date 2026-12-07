@@ -442,7 +442,7 @@ function MenuPageContent() {
             
             {/* Search */}
             <div className="relative mb-10">
-              <SearchNormal1 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
+              <SearchNormal1 color="currentColor" className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
               <input 
                 type="text" 
                 placeholder="Search flavours, themes..." 
@@ -494,7 +494,7 @@ function MenuPageContent() {
         {/* Mobile Filters / Search */}
         <div className="lg:hidden flex flex-col gap-5">
           <div className="relative">
-            <SearchNormal1 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
+            <SearchNormal1 color="currentColor" className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
             <input 
               type="text" 
               placeholder="Search catalogue..." 

@@ -177,7 +177,7 @@ export function WeightPriceConfigurator({ initialConfig = {}, onChange }: Props)
         {/* Live Auto Calculation Helper Badge */}
         {anchorPrice > 0 && (
           <div className="mt-2 bg-primary/5 border border-primary/20 rounded-xl p-3 flex items-center gap-2.5 text-xs">
-            <Sparkles className="w-4 h-4 text-primary shrink-0" />
+            <Sparkles color="currentColor" className="w-4 h-4 text-primary shrink-0" />
             <span className="text-muted-foreground">
               Tiers larger than {anchorWeight} kg will automatically increase by <strong className="text-foreground font-extrabold">+₹{stepRate} per 500g</strong> (based on ₹{anchorPrice} ÷ {anchorSteps} steps).
             </span>
@@ -317,7 +317,7 @@ export function WeightPriceConfigurator({ initialConfig = {}, onChange }: Props)
 
       {/* Flavour note tag */}
       <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-secondary/40 border border-border/50 text-[11px] text-muted-foreground">
-        <InfoCircle className="w-4 h-4 shrink-0 text-primary" />
+        <InfoCircle color="currentColor" className="w-4 h-4 shrink-0 text-primary" />
         <span>
           <strong>Note:</strong> Customer flavor choices (+₹100 to +₹600 / 500g) are calculated separately during website checkout.
         </span>

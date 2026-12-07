@@ -30,7 +30,7 @@ import { Popup } from "react-leaflet";
 const branchLocations = [
   { name: "Uma Branch (Main)", coords: [22.3025, 73.2185] },
   { name: "Khanderao Branch", coords: [22.29745, 73.20194] },
-  { name: "Warashiya Factory", coords: [22.3245, 73.2115] },
+  { name: "Warasiya Factory", coords: [22.3245, 73.2115] },
   { name: "Ellora Park Branch", coords: [22.3182, 73.1610] }
 ];
 

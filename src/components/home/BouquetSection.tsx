@@ -48,7 +48,7 @@ function BouquetProductCard({ product }: { product: any }) {
       >
         {/* Gift Indicator badge */}
         <div className="absolute top-4 left-4 z-20 bg-white/90 backdrop-blur-md text-[var(--brand-deep-rose)] px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-xl border border-[var(--brand-deep-rose)]/10">
-          <Gift size={14} variant="Bold" />
+          <Gift color="currentColor" size={14} variant="Bold" />
           <span className="font-ui text-[10px] font-bold uppercase tracking-widest">Perfect Gift</span>
         </div>
 
@@ -238,7 +238,7 @@ export function BouquetSection() {
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-px bg-[#8B2A53]" />
               <span className="font-ui text-[10px] tracking-[0.35em] uppercase text-[#8B2A53] font-bold flex items-center gap-1.5">
-                <Gift size={12} variant="Bold" /> Gifting Collection
+                <Gift color="currentColor" size={12} variant="Bold" /> Gifting Collection
               </span>
             </div>
             <h2

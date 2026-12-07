@@ -22,7 +22,7 @@ export function CartDrawer() {
       <aside aria-label="Shopping Cart" className="fixed inset-y-0 right-0 w-full max-w-md bg-background z-[110] shadow-2xl flex flex-col theme-public border-l">
         <div className="flex items-center justify-between p-4 border-b bg-background sticky top-0 z-10">
           <button onClick={() => setIsCartOpen(false)} className="flex items-center gap-2 px-2 py-1.5 hover:bg-muted rounded-xl transition-colors text-muted-foreground font-semibold">
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft color="currentColor" className="w-5 h-5" />
             <span>Back</span>
           </button>
           <h2 className="text-xl font-black flex items-center gap-2 mr-2">
@@ -33,7 +33,7 @@ export function CartDrawer() {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {items.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
-              <Bag className="w-12 h-12 mb-4 opacity-50" />
+              <Bag color="currentColor" className="w-12 h-12 mb-4 opacity-50" />
               <p className="font-bold text-lg">Your cart is empty</p>
             </div>
           ) : (
@@ -60,7 +60,7 @@ export function CartDrawer() {
                         Edit
                       </button>
                       <button onClick={() => removeItem(item.cartItemId)} className="text-muted-foreground hover:text-destructive">
-                        <CloseSquare className="w-4 h-4" />
+                        <CloseSquare color="currentColor" className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -69,9 +69,9 @@ export function CartDrawer() {
                   
                   <div className="flex items-center justify-between mt-3">
                     <div className="flex items-center border rounded-lg bg-background overflow-hidden">
-                      <button onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)} className="p-1 hover:bg-muted"><Minus className="w-4 h-4" /></button>
+                      <button onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)} className="p-1 hover:bg-muted"><Minus color="currentColor" className="w-4 h-4" /></button>
                       <span className="w-8 text-center text-xs font-bold">{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)} className="p-1 hover:bg-muted"><Add className="w-4 h-4" /></button>
+                      <button onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)} className="p-1 hover:bg-muted"><Add color="currentColor" className="w-4 h-4" /></button>
                     </div>
                     {item.isCustom ? (
                       <span className="font-bold text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md">Price upon quote</span>

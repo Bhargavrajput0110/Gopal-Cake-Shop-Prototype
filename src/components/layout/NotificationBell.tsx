@@ -20,9 +20,9 @@ type InAppNotification = {
 }
 
 const priorityIcon = (p: InAppNotification['priority']) => {
-  if (p === 'URGENT' || p === 'HIGH') return <Warning2 className="w-4 h-4 text-rose-500 shrink-0" />
-  if (p === 'NORMAL') return <InfoCircle className="w-4 h-4 text-blue-500 shrink-0" />
-  return <TickCircle className="w-4 h-4 text-emerald-500 shrink-0" />
+  if (p === 'URGENT' || p === 'HIGH') return <Warning2 color="currentColor" className="w-4 h-4 text-rose-500 shrink-0" />
+  if (p === 'NORMAL') return <InfoCircle color="currentColor" className="w-4 h-4 text-blue-500 shrink-0" />
+  return <TickCircle color="currentColor" className="w-4 h-4 text-emerald-500 shrink-0" />
 }
 
 export function NotificationBell() {
@@ -153,7 +153,7 @@ export function NotificationBell() {
             <div className="max-h-[380px] overflow-y-auto divide-y divide-border/30">
               {notifications.filter((n) => !n.isDismissed).length === 0 ? (
                 <div className="py-12 flex flex-col items-center gap-3 text-muted-foreground">
-                  <Notification className="w-8 h-8 opacity-30" />
+                  <Notification color="currentColor" className="w-8 h-8 opacity-30" />
                   <p className="text-sm font-medium">All caught up!</p>
                 </div>
               ) : (
@@ -187,7 +187,7 @@ export function NotificationBell() {
                             className="p-1 text-primary hover:bg-primary/10 rounded transition-colors"
                             title="Mark as read"
                           >
-                            <TickCircle className="w-3.5 h-3.5" />
+                            <TickCircle color="currentColor" className="w-3.5 h-3.5" />
                           </button>
                         )}
                         <button
@@ -195,7 +195,7 @@ export function NotificationBell() {
                           className="p-1 text-muted-foreground hover:bg-secondary rounded transition-colors"
                           title="Dismiss"
                         >
-                          <CloseCircle className="w-3.5 h-3.5" />
+                          <CloseCircle color="currentColor" className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>

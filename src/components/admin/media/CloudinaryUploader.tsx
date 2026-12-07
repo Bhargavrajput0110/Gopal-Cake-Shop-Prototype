@@ -83,7 +83,7 @@ export function CloudinaryUploader({ onUploadSuccess, folder = 'gopal-cake-shop'
         {!preview ? (
           <div className="flex flex-col items-center justify-center space-y-2">
             <div className="p-3 bg-secondary rounded-full">
-              <CloudPlus className="w-6 h-6 text-muted-foreground" />
+              <CloudPlus color="currentColor" className="w-6 h-6 text-muted-foreground" />
             </div>
             <p className="text-sm font-medium">Click or drag image to upload</p>
             <p className="text-xs text-muted-foreground">JPEG, PNG, WEBP (max 5MB)</p>
@@ -111,13 +111,13 @@ export function CloudinaryUploader({ onUploadSuccess, folder = 'gopal-cake-shop'
                 onClick={clearSelection}
                 className="absolute top-2 right-2 p-1 bg-background/80 hover:bg-background rounded-full shadow-sm transition-colors"
               >
-                <CloseSquare className="w-4 h-4 text-foreground" />
+                <CloseSquare color="currentColor" className="w-4 h-4 text-foreground" />
               </button>
             </div>
             <Button onClick={handleUpload} disabled={isUploading} className="w-full max-w-sm">
               {isUploading ? (
                 <>
-                  <Refresh2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Refresh2 color="currentColor" className="mr-2 h-4 w-4 animate-spin" />
                   Uploading...
                 </>
               ) : (

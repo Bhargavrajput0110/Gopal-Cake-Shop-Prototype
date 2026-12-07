@@ -153,7 +153,7 @@ export default function AnalyticsPage() {
               <span className="text-3xl font-black font-display text-foreground block">₹{totalSales.toLocaleString("en-IN")}</span>
             </div>
             <div className="p-3 bg-[var(--brand-champagne)]/20 text-[var(--brand-champagne)] rounded-2xl">
-              <TrendUp className="w-5 h-5" />
+              <TrendUp color="currentColor" className="w-5 h-5" />
             </div>
           </div>
         </motion.div>
@@ -168,7 +168,7 @@ export default function AnalyticsPage() {
               </span>
             </div>
             <div className="p-3 bg-emerald-100 text-emerald-600 rounded-2xl">
-              <PercentageSquare className="w-5 h-5" />
+              <PercentageSquare color="currentColor" className="w-5 h-5" />
             </div>
           </div>
         </motion.div>
@@ -181,7 +181,7 @@ export default function AnalyticsPage() {
               <span className="text-3xl font-black font-display text-foreground block">{totalOrders}</span>
             </div>
             <div className="p-3 bg-blue-100 text-blue-600 rounded-2xl">
-              <Bag className="w-5 h-5" />
+              <Bag color="currentColor" className="w-5 h-5" />
             </div>
           </div>
         </motion.div>
@@ -194,7 +194,7 @@ export default function AnalyticsPage() {
               <span className="text-3xl font-black font-display text-white block">₹{avgOrderValue.toLocaleString("en-IN")}</span>
             </div>
             <div className="p-3 bg-white/20 text-white rounded-2xl">
-              <Moneys className="w-5 h-5" />
+              <Moneys color="currentColor" className="w-5 h-5" />
             </div>
           </div>
         </motion.div>
@@ -206,7 +206,7 @@ export default function AnalyticsPage() {
         <div className="lg:col-span-2 bg-white/80 backdrop-blur-md border border-[var(--border)] rounded-[2.5rem] p-8 shadow-[0_8px_32px_0_rgba(74,59,53,0.04)] flex flex-col relative overflow-hidden group">
           <div className="flex justify-between items-center mb-8 relative z-10">
             <h3 className="font-display text-2xl font-bold text-[var(--foreground)] flex items-center gap-2">
-              <Chart className="w-6 h-6 text-primary" /> Today's Sales Trajectory
+              <Chart color="currentColor" className="w-6 h-6 text-primary" /> Today's Sales Trajectory
             </h3>
           </div>
           <div className="flex-1 min-h-[350px] relative z-10">
@@ -235,7 +235,7 @@ export default function AnalyticsPage() {
         {/* Order Sources (Pie Chart) */}
         <div className="bg-white/80 backdrop-blur-md border border-[var(--border)] rounded-[2.5rem] p-8 shadow-[0_8px_32px_0_rgba(74,59,53,0.04)] flex flex-col relative overflow-hidden group">
           <h3 className="font-display text-2xl font-bold text-[var(--foreground)] mb-6 flex items-center gap-2">
-            <ShoppingCart className="w-6 h-6 text-primary" /> Sales by Category
+            <ShoppingCart color="currentColor" className="w-6 h-6 text-primary" /> Sales by Category
           </h3>
           <div className="flex-1 relative z-10 flex flex-col items-center justify-center min-h-[250px]">
             <ResponsiveContainer width="100%" height={250}>
@@ -280,7 +280,7 @@ export default function AnalyticsPage() {
         {/* Top Products Table */}
         <div className="lg:col-span-2 bg-white rounded-[2.5rem] border border-border p-8 shadow-sm">
            <h3 className="font-display text-2xl font-bold text-[var(--foreground)] mb-6 flex items-center gap-2">
-            <Award className="w-6 h-6 text-primary" /> Best Selling Items
+            <Award color="currentColor" className="w-6 h-6 text-primary" /> Best Selling Items
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -317,7 +317,7 @@ export default function AnalyticsPage() {
         {/* Customer Demographics or Retention */}
         <div className="bg-[var(--brand-deep-rose)]/5 border border-[var(--brand-deep-rose)]/10 rounded-[2.5rem] p-8 shadow-sm flex flex-col justify-center">
           <h3 className="font-display text-2xl font-bold text-[var(--foreground)] mb-6 flex items-center gap-2">
-            <UserTag className="w-6 h-6 text-[var(--brand-deep-rose)]" /> Customer Retention
+            <UserTag color="currentColor" className="w-6 h-6 text-[var(--brand-deep-rose)]" /> Customer Retention
           </h3>
           <div className="space-y-6">
             <div>
@@ -353,7 +353,7 @@ export default function AnalyticsPage() {
       {/* Branch Performance Section */}
       <div className="space-y-6 pt-6">
         <h2 className="text-2xl font-black text-foreground font-display tracking-tight flex items-center gap-2">
-          <Location className="w-6 h-6 text-primary" /> Branch-wise Breakdown
+          <Location color="currentColor" className="w-6 h-6 text-primary" /> Branch-wise Breakdown
         </h2>
         
         {branchMetrics.length > 0 && (
@@ -369,7 +369,7 @@ export default function AnalyticsPage() {
                 {/* Branch Header */}
                 <div className="bg-[#3E2723] p-5 flex justify-between items-center text-white">
                   <div className="flex items-center gap-2">
-                    <Location className="w-4 h-4 text-primary" />
+                    <Location color="currentColor" className="w-4 h-4 text-primary" />
                     <span className="font-bold text-sm tracking-wide uppercase font-ui">{branch.branchName}</span>
                   </div>
                 </div>
@@ -393,7 +393,7 @@ export default function AnalyticsPage() {
       <div className="space-y-6 pt-6 border-t border-[var(--border)] mt-8">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <h2 className="text-2xl font-black text-foreground font-display tracking-tight flex items-center gap-2">
-            <Activity className="w-6 h-6 text-primary" /> Live Operations & Accounts
+            <Activity color="currentColor" className="w-6 h-6 text-primary" /> Live Operations & Accounts
           </h2>
           <div className="flex gap-2 overflow-x-auto pb-2 md:pb-0 hide-scrollbar w-full md:w-auto">
             {['All', 'Khanderao', 'Uma', 'Warasiya', 'Ellora'].map(branch => (
@@ -416,7 +416,7 @@ export default function AnalyticsPage() {
           {/* Live Orders List */}
           <div className="bg-white rounded-[2rem] border border-border p-6 sm:p-8 shadow-sm">
             <h3 className="font-display text-xl font-bold text-[var(--foreground)] mb-6 flex items-center justify-between">
-              <span className="flex items-center gap-2"><Bag className="w-5 h-5 text-emerald-600" /> Active Orders</span>
+              <span className="flex items-center gap-2"><Bag color="currentColor" className="w-5 h-5 text-emerald-600" /> Active Orders</span>
               <span className="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">{filteredLiveOrders.length} Live</span>
             </h3>
             
@@ -456,7 +456,7 @@ export default function AnalyticsPage() {
           {/* Pending Balances List (Bulk/Retailers) */}
           <div className="bg-rose-50/50 rounded-[2rem] border border-rose-100 p-6 sm:p-8 shadow-sm">
             <h3 className="font-display text-xl font-bold text-[var(--foreground)] mb-6 flex items-center justify-between">
-              <span className="flex items-center gap-2"><ReceiptItem className="w-5 h-5 text-rose-600" /> Pending Accounts (Delivered)</span>
+              <span className="flex items-center gap-2"><ReceiptItem color="currentColor" className="w-5 h-5 text-rose-600" /> Pending Accounts (Delivered)</span>
               <span className="bg-rose-100 text-rose-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
                 ₹{filteredPendingBalances.reduce((acc: number, curr: any) => acc + Number(curr.balanceDue ?? curr.pending ?? 0), 0).toLocaleString()} Due
               </span>

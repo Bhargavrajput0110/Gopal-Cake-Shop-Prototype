@@ -62,7 +62,7 @@ export function ManagerSidebar() {
           onClick={() => { authSignOut("/login") }}
           className="flex items-center gap-3 text-sm font-medium text-foreground/60 hover:text-destructive transition-colors w-full px-3 py-2 rounded-lg hover:bg-destructive/10"
         >
-          <Logout className="w-4 h-4" />
+          <Logout color="currentColor" className="w-4 h-4" />
           Sign Out
         </button>
       </div>

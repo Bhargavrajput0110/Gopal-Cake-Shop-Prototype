@@ -94,7 +94,7 @@ export default function SalesCheckoutPage() {
                 placeholder="e.g. 9876543210" 
                 maxLength={10}
               />
-              <SearchNormal1 className="w-4 h-4 absolute right-3 top-3 text-muted-foreground" />
+              <SearchNormal1 color="currentColor" className="w-4 h-4 absolute right-3 top-3 text-muted-foreground" />
             </div>
           </div>
           <div className="space-y-2">
@@ -156,15 +156,15 @@ export default function SalesCheckoutPage() {
             <div className="grid grid-cols-2 gap-4">
               <label className={`flex items-center gap-2 border rounded-md p-3 cursor-pointer ${paymentMethod === 'CASH' ? 'bg-primary/10 border-primary' : 'hover:bg-secondary/20'}`}>
                 <input type="radio" name="paymentMethod" className="hidden" checked={paymentMethod === 'CASH'} onChange={() => setPaymentMethod('CASH')} />
-                <MoneyArchive className="w-4 h-4" /> <span className="text-sm font-medium">Cash</span>
+                <MoneyArchive color="currentColor" className="w-4 h-4" /> <span className="text-sm font-medium">Cash</span>
               </label>
               <label className={`flex items-center gap-2 border rounded-md p-3 cursor-pointer ${paymentMethod === 'UPI' ? 'bg-primary/10 border-primary' : 'hover:bg-secondary/20'}`}>
                 <input type="radio" name="paymentMethod" className="hidden" checked={paymentMethod === 'UPI'} onChange={() => setPaymentMethod('UPI')} />
-                <Mobile className="w-4 h-4" /> <span className="text-sm font-medium">UPI QR</span>
+                <Mobile color="currentColor" className="w-4 h-4" /> <span className="text-sm font-medium">UPI QR</span>
               </label>
               <label className={`flex items-center gap-2 border rounded-md p-3 cursor-pointer ${paymentMethod === 'RAZORPAY' ? 'bg-primary/10 border-primary' : 'hover:bg-secondary/20'}`}>
                 <input type="radio" name="paymentMethod" className="hidden" checked={paymentMethod === 'RAZORPAY'} onChange={() => setPaymentMethod('RAZORPAY')} />
-                <Card className="w-4 h-4" /> <span className="text-sm font-medium">Payment Link</span>
+                <Card color="currentColor" className="w-4 h-4" /> <span className="text-sm font-medium">Payment Link</span>
               </label>
             </div>
 

@@ -75,11 +75,11 @@ export default function SalesOverviewPage() {
           </a>
           {hasChefPower && (
             <a href="/chef" className="px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-extrabold shadow-lg transition-transform hover:scale-105 flex items-center justify-center gap-2">
-              <Cake className="w-4 h-4" variant="Bold" /> Kitchen KDS
+              <Cake color="currentColor" className="w-4 h-4" variant="Bold" /> Kitchen KDS
             </a>
           )}
           <a href="/sales/pos" className="px-6 py-3 btn-primary rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold shadow-lg transition-transform hover:scale-105 flex items-center justify-center gap-2">
-            Launch POS <ExportSquare className="w-4 h-4" />
+            Launch POS <ExportSquare color="currentColor" className="w-4 h-4" />
           </a>
         </div>
       </motion.div>
@@ -160,7 +160,7 @@ export default function SalesOverviewPage() {
         <a href="/sales/orders?hasIssues=true" className={`block rounded-[2.5rem] p-6 border transition-all duration-300 hover:scale-[1.02] ${delayedOrders > 0 ? "bg-rose-50/80 border-[var(--brand-deep-rose)]/20 shadow-[0_8px_32px_0_rgba(139,58,82,0.1)]" : "bg-white/40 backdrop-blur-md border-[var(--border)] shadow-[0_8px_32px_0_rgba(74,59,53,0.05)]"}`}>
           <div className="flex items-center justify-between mb-4">
             <h3 className={`font-ui text-[10px] font-bold uppercase tracking-[0.2em] flex items-center gap-2 ${delayedOrders > 0 ? "text-[var(--brand-deep-rose)]" : "text-[var(--muted-foreground)]"}`}>
-              <Danger className="w-5 h-5" variant="Bold" /> Delayed
+              <Danger color="currentColor" className="w-5 h-5" variant="Bold" /> Delayed
             </h3>
             <span className={`text-4xl font-display font-black ${delayedOrders > 0 ? "text-[var(--brand-deep-rose)]" : "text-[var(--foreground)]"}`}>{delayedOrders}</span>
           </div>
@@ -170,7 +170,7 @@ export default function SalesOverviewPage() {
         <a href="/sales/orders?status=Pending+Verification" className="block rounded-[2.5rem] p-6 border bg-[var(--brand-champagne)]/10 border-[var(--brand-champagne)]/30 shadow-[0_8px_32px_0_rgba(200,169,126,0.15)] hover:scale-[1.02] transition-transform">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-ui text-[10px] font-bold uppercase tracking-[0.2em] flex items-center gap-2 text-[var(--brand-champagne)]">
-              <Clock className="w-5 h-5" variant="Bold" /> Unverified
+              <Clock color="currentColor" className="w-5 h-5" variant="Bold" /> Unverified
             </h3>
             <span className="text-4xl font-display font-black text-[var(--brand-champagne)]">{pendingVerification}</span>
           </div>
@@ -180,7 +180,7 @@ export default function SalesOverviewPage() {
         <div className={`rounded-[2.5rem] p-6 border transition-all duration-300 ${ingredientRequests > 0 ? "bg-amber-50/80 border-amber-200 shadow-[0_8px_32px_0_rgba(245,158,11,0.1)]" : "bg-white/40 backdrop-blur-md border-[var(--border)] shadow-[0_8px_32px_0_rgba(74,59,53,0.05)]"}`}>
           <div className="flex items-center justify-between mb-4">
             <h3 className={`font-ui text-[10px] font-bold uppercase tracking-[0.2em] flex items-center gap-2 ${ingredientRequests > 0 ? "text-amber-700" : "text-[var(--muted-foreground)]"}`}>
-              <Box className="w-5 h-5" /> Ingredients
+              <Box color="currentColor" className="w-5 h-5" /> Ingredients
             </h3>
             <span className={`text-4xl font-display font-black ${ingredientRequests > 0 ? "text-amber-700" : "text-[var(--foreground)]"}`}>{ingredientRequests}</span>
           </div>
@@ -190,7 +190,7 @@ export default function SalesOverviewPage() {
         <a href="/sales/orders?hasIssues=true" className={`block rounded-[2.5rem] p-6 border transition-all duration-300 hover:scale-[1.02] ${unreadVendorNotes > 0 ? "bg-blue-50/80 border-blue-200 shadow-[0_8px_32px_0_rgba(59,130,246,0.1)]" : "bg-white/40 backdrop-blur-md border-[var(--border)] shadow-[0_8px_32px_0_rgba(74,59,53,0.05)]"}`}>
           <div className="flex items-center justify-between mb-4">
             <h3 className={`font-ui text-[10px] font-bold uppercase tracking-[0.2em] flex items-center gap-2 ${unreadVendorNotes > 0 ? "text-blue-700" : "text-[var(--muted-foreground)]"}`}>
-              <Message className="w-5 h-5" /> Vendor Notes
+              <Message color="currentColor" className="w-5 h-5" /> Vendor Notes
             </h3>
             <span className={`text-4xl font-display font-black ${unreadVendorNotes > 0 ? "text-blue-700" : "text-[var(--foreground)]"}`}>{unreadVendorNotes}</span>
           </div>
@@ -202,7 +202,7 @@ export default function SalesOverviewPage() {
       {ingredientRequests > 0 && (
         <motion.div variants={itemVariants} className="bg-amber-50/50 border border-amber-200/60 rounded-[2.5rem] p-8 mt-8">
           <h3 className="font-display text-2xl font-bold text-amber-900 border-b border-amber-200 pb-4 mb-6 flex items-center gap-3">
-            <Box className="w-6 h-6 text-amber-600" /> Active Ingredient Requests
+            <Box color="currentColor" className="w-6 h-6 text-amber-600" /> Active Ingredient Requests
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {branchOrders.map(order => 
@@ -239,28 +239,28 @@ export default function SalesOverviewPage() {
             <div className="flex justify-between items-start">
               <h3 className={`font-ui text-[10px] font-bold uppercase tracking-[0.2em] pr-2 leading-tight ${waitingForChef > 0 ? "text-[var(--brand-deep-rose)]" : "text-[var(--muted-foreground)]"}`}>Pending Orders</h3>
               <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm">
-                <Reserve className={`w-5 h-5 ${waitingForChef > 0 ? "text-[var(--brand-deep-rose)]" : "text-[var(--muted-foreground)]"}`} variant="Bold" />
+                <Reserve color="currentColor" className={`w-5 h-5 ${waitingForChef > 0 ? "text-[var(--brand-deep-rose)]" : "text-[var(--muted-foreground)]"}`} variant="Bold" />
               </div>
             </div>
             <p className={`text-5xl font-display font-black drop-shadow-sm ${waitingForChef > 0 ? "text-[var(--brand-deep-rose)]" : "text-[var(--foreground)]"}`}>{waitingForChef}</p>
           </a>
           
           <a href="/sales/orders?status=In+Kitchen" className="block">
-            <KPICard title="Active Orders" value={inProduction} icon={<Flash className="w-6 h-6 text-orange-500" />} />
+            <KPICard title="Active Orders" value={inProduction} icon={<Flash color="currentColor" className="w-6 h-6 text-orange-500" />} />
           </a>
           
           <a href="/sales/orders?status=Ready" className={`block rounded-[2.5rem] p-6 border flex flex-col justify-between h-44 transition-all duration-300 hover:scale-[1.02] ${readyOrders > 0 ? "bg-emerald-50 border-emerald-200 shadow-[0_8px_32px_0_rgba(16,185,129,0.1)]" : "bg-white/40 backdrop-blur-md border-[var(--border)] shadow-[0_8px_32px_0_rgba(74,59,53,0.05)]"}`}>
             <div className="flex justify-between items-start">
               <h3 className={`font-ui text-[10px] font-bold uppercase tracking-[0.2em] pr-2 leading-tight ${readyOrders > 0 ? "text-emerald-700" : "text-[var(--muted-foreground)]"}`}>Ready Orders</h3>
               <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm">
-                <TickCircle className={`w-5 h-5 ${readyOrders > 0 ? "text-emerald-600" : "text-[var(--muted-foreground)]"}`} variant="Bold" />
+                <TickCircle color="currentColor" className={`w-5 h-5 ${readyOrders > 0 ? "text-emerald-600" : "text-[var(--muted-foreground)]"}`} variant="Bold" />
               </div>
             </div>
             <p className={`text-5xl font-display font-black drop-shadow-sm ${readyOrders > 0 ? "text-emerald-600" : "text-[var(--foreground)]"}`}>{readyOrders}</p>
           </a>
 
           <a href="/sales/orders?status=All" className="block">
-            <KPICard title="Total Orders" value={ordersToday} icon={<TaskSquare className="w-6 h-6 text-[var(--muted-foreground)]" />} />
+            <KPICard title="Total Orders" value={ordersToday} icon={<TaskSquare color="currentColor" className="w-6 h-6 text-[var(--muted-foreground)]" />} />
           </a>
         </div>
       </motion.div>
@@ -273,19 +273,19 @@ export default function SalesOverviewPage() {
             <div className="flex justify-between items-start">
               <h3 className={`font-ui text-[10px] font-bold uppercase tracking-[0.2em] ${deliveryPool > 0 ? "text-amber-700" : "text-[var(--muted-foreground)]"}`}>Pending Delivery</h3>
               <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm">
-                <TruckFast className={`w-5 h-5 ${deliveryPool > 0 ? "text-amber-700" : "text-[var(--muted-foreground)]"}`} variant="Bold" />
+                <TruckFast color="currentColor" className={`w-5 h-5 ${deliveryPool > 0 ? "text-amber-700" : "text-[var(--muted-foreground)]"}`} variant="Bold" />
               </div>
             </div>
             <p className={`text-5xl font-display font-black drop-shadow-sm ${deliveryPool > 0 ? "text-amber-700" : "text-[var(--foreground)]"}`}>{deliveryPool}</p>
           </a>
           <a href="/sales/orders?status=Delivery" className="block">
-            <KPICard title="Active Deliveries" value={activeDeliveries} icon={<TruckFast className="w-6 h-6 text-[var(--muted-foreground)]" />} />
+            <KPICard title="Active Deliveries" value={activeDeliveries} icon={<TruckFast color="currentColor" className="w-6 h-6 text-[var(--muted-foreground)]" />} />
           </a>
           <a href="/sales/orders?status=All" className="block">
-            <KPICard title="Pending Swap" value={pendingSwap} icon={<Box className="w-6 h-6 text-[var(--brand-champagne)]" />} />
+            <KPICard title="Pending Swap" value={pendingSwap} icon={<Box color="currentColor" className="w-6 h-6 text-[var(--brand-champagne)]" />} />
           </a>
           <a href="/sales/orders?status=All" className="block">
-            <KPICard title="Completed Orders" value={completedOrders} icon={<TickCircle className="w-6 h-6 text-[var(--muted-foreground)]" />} />
+            <KPICard title="Completed Orders" value={completedOrders} icon={<TickCircle color="currentColor" className="w-6 h-6 text-[var(--muted-foreground)]" />} />
           </a>
         </div>
       </motion.div>

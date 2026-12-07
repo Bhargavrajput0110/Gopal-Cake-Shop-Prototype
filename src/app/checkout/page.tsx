@@ -733,7 +733,7 @@ export default function CheckoutPage() {
   if (items.length === 0 && !isSubmitting) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        <Bag className="w-12 h-12 text-secondary opacity-30 mb-6" />
+        <Bag color="currentColor" className="w-12 h-12 text-secondary opacity-30 mb-6" />
         <h1 className="font-serif text-4xl font-bold text-foreground mb-4">
           Your Cart is Empty
         </h1>
@@ -791,7 +791,7 @@ export default function CheckoutPage() {
                     </span>
                   </div>
                   {idx < steps.length - 1 && (
-                    <ArrowRight2 className="w-4 h-4 text-primary/30" variant="Bold" />
+                    <ArrowRight2 color="currentColor" className="w-4 h-4 text-primary/30" variant="Bold" />
                   )}
                 </React.Fragment>
               ))}
@@ -818,7 +818,7 @@ export default function CheckoutPage() {
                           {item.image ? (
                             <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                           ) : (
-                            <Bag className="w-5 h-5 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" />
+                            <Bag color="currentColor" className="w-5 h-5 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" />
                           )}
                         </div>
                         <div className="flex-1">
@@ -856,7 +856,7 @@ export default function CheckoutPage() {
                               onClick={() => removeItem(item.cartItemId)}
                               className="flex items-center gap-1 text-[10px] font-sans font-bold text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 px-2 py-1 rounded border border-red-200 transition-colors uppercase tracking-widest ml-auto"
                             >
-                              <Trash className="w-3.5 h-3.5" variant="Bold" /> Remove
+                              <Trash color="currentColor" className="w-3.5 h-3.5" variant="Bold" /> Remove
                             </button>
                           </div>
                         </div>
@@ -930,7 +930,7 @@ export default function CheckoutPage() {
                           }`}
                         >
                           <div className={`p-3 rounded-full ${deliveryType === "DELIVERY" ? "bg-[var(--brand-deep-rose)] text-white" : "bg-primary/5 text-primary"}`}>
-                            <Location className="w-5 h-5" variant={deliveryType === "DELIVERY" ? "Bold" : "Outline"} />
+                            <Location color="currentColor" className="w-5 h-5" variant={deliveryType === "DELIVERY" ? "Bold" : "Outline"} />
                           </div>
                           <div>
                             <h3 className={`font-serif text-lg font-bold ${deliveryType === "DELIVERY" ? "text-[var(--brand-deep-rose)]" : "text-foreground"}`}>Home Delivery</h3>
@@ -947,7 +947,7 @@ export default function CheckoutPage() {
                           }`}
                         >
                           <div className={`p-3 rounded-full ${deliveryType === "PICKUP" ? "bg-[var(--brand-deep-rose)] text-white" : "bg-primary/5 text-primary"}`}>
-                            <Shop className="w-5 h-5" variant={deliveryType === "PICKUP" ? "Bold" : "Outline"} />
+                            <Shop color="currentColor" className="w-5 h-5" variant={deliveryType === "PICKUP" ? "Bold" : "Outline"} />
                           </div>
                           <div>
                             <h3 className={`font-serif text-lg font-bold ${deliveryType === "PICKUP" ? "text-[var(--brand-deep-rose)]" : "text-foreground"}`}>Store Pickup</h3>
@@ -1078,7 +1078,7 @@ export default function CheckoutPage() {
                       </h2>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
-                          <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-secondary" /> Target Date *</label>
+                          <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50 flex items-center gap-1.5"><Calendar color="currentColor" className="w-3.5 h-3.5 text-secondary" /> Target Date *</label>
                           <input
                             type="date"
                             value={date}
@@ -1088,7 +1088,7 @@ export default function CheckoutPage() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-secondary" /> Time *</label>
+                          <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50 flex items-center gap-1.5"><Clock color="currentColor" className="w-3.5 h-3.5 text-secondary" /> Time *</label>
                           <input
                             type="time"
                             value={time}
@@ -1166,7 +1166,7 @@ export default function CheckoutPage() {
                         onClick={handlePrevStep}
                         className="w-1/3 border-2 border-border/50 text-foreground font-bold uppercase tracking-widest text-xs py-4 rounded-xl hover:bg-muted transition-colors flex items-center justify-center gap-2"
                       >
-                        <ArrowLeft2 className="w-4 h-4" /> Back
+                        <ArrowLeft2 color="currentColor" className="w-4 h-4" /> Back
                       </button>
                       <button 
                         onClick={handleNextStep}
@@ -1225,7 +1225,7 @@ export default function CheckoutPage() {
                         onClick={handlePrevStep}
                         className="w-1/3 border-2 border-border/50 text-foreground font-bold uppercase tracking-widest text-xs py-4 rounded-xl hover:bg-muted transition-colors flex items-center justify-center gap-2"
                       >
-                        <ArrowLeft2 className="w-4 h-4" /> Back
+                        <ArrowLeft2 color="currentColor" className="w-4 h-4" /> Back
                       </button>
                       <button
                         onClick={handlePlaceOrder}
@@ -1233,11 +1233,11 @@ export default function CheckoutPage() {
                         className="w-2/3 bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/95 text-white font-bold uppercase tracking-widest text-xs py-4 rounded-xl shadow-lg flex items-center justify-center gap-2 transition-transform hover:-translate-y-0.5 disabled:opacity-50 disabled:translate-y-0"
                       >
                         {isSubmitting ? (
-                          <><Refresh2 className="w-5 h-5 animate-spin" /> Processing...</>
+                          <><Refresh2 color="currentColor" className="w-5 h-5 animate-spin" /> Processing...</>
                         ) : isPreCreating ? (
-                          <><Refresh2 className="w-5 h-5 animate-spin opacity-60" /> Preparing...</>
+                          <><Refresh2 color="currentColor" className="w-5 h-5 animate-spin opacity-60" /> Preparing...</>
                         ) : (
-                          <><TickCircle className="w-5 h-5" /> Place Order</>
+                          <><TickCircle color="currentColor" className="w-5 h-5" /> Place Order</>
                         )}
                       </button>
                     </div>
@@ -1260,7 +1260,7 @@ export default function CheckoutPage() {
                         {item.image ? (
                           <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                         ) : (
-                          <Bag className="w-6 h-6 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" />
+                          <Bag color="currentColor" className="w-6 h-6 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">

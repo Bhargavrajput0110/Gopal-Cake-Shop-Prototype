@@ -136,7 +136,7 @@ export function ReceiptStub({ orderId, onClose }: ReceiptStubProps) {
               onClick={onClose}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-[#3E2723] text-white text-xs font-bold rounded-lg hover:bg-[#2C1C19] transition-all shadow-sm active:scale-95 mr-1"
             >
-              <CloseSquare className="w-4 h-4 text-[#C5A059]" />
+              <CloseSquare color="currentColor" className="w-4 h-4 text-[#C5A059]" />
               Back
             </button>
           )}
@@ -148,14 +148,14 @@ export function ReceiptStub({ orderId, onClose }: ReceiptStubProps) {
             onClick={handleDownloadPDF}
             className="flex items-center gap-1.5 px-3 py-2 bg-white border border-[#C5A059]/30 text-[#3E2723] text-xs font-bold rounded-lg hover:bg-[#FDFBF7] transition-all shadow-sm"
           >
-            <DocumentDownload className="w-4 h-4 text-[#C5A059]" />
+            <DocumentDownload color="currentColor" className="w-4 h-4 text-[#C5A059]" />
             PDF Invoice
           </button>
           <button 
             onClick={handlePrint}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-[#3E2723] text-white text-xs font-bold rounded-lg hover:bg-[#2C1C19] transition-all shadow-md active:scale-95"
           >
-            <Printer className="w-4 h-4 text-[#C5A059]" />
+            <Printer color="currentColor" className="w-4 h-4 text-[#C5A059]" />
             Print (80mm)
           </button>
         </div>
@@ -329,7 +329,7 @@ export function ReceiptStub({ orderId, onClose }: ReceiptStubProps) {
             </div>
           ) : (
             <div className="flex items-center justify-center gap-1.5 text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 p-2 rounded-lg mt-1">
-              <TickCircle className="w-4 h-4 text-emerald-600" />
+              <TickCircle color="currentColor" className="w-4 h-4 text-emerald-600" />
               <span>FULL PAYMENT RECEIVED</span>
             </div>
           )}

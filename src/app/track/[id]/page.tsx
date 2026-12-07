@@ -62,7 +62,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
     return (
       <div className="min-h-screen bg-[#0a0a0a] flex flex-col items-center justify-center p-6 relative overflow-hidden text-center">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-rose-500/10 via-background to-background"></div>
-        <Warning2 className="w-16 h-16 text-rose-500 mb-6 z-10" />
+        <Warning2 color="currentColor" className="w-16 h-16 text-rose-500 mb-6 z-10" />
         <h1 className="text-3xl font-display font-black text-white mb-2 z-10">Order Not Found</h1>
         <p className="text-gray-400 font-editorial italic mb-8 z-10">{error}</p>
         <Link href="/" className="px-8 py-4 bg-white text-black rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-black shadow-lg hover:scale-105 transition-transform z-10">
@@ -144,7 +144,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
         <header className="flex justify-between items-center mb-8">
           <BackButton fallback="/" label="Back to Shop" variant="ghost" className="px-0 text-gray-400 hover:text-white" />
           <Link href="/" className="w-10 h-10 bg-white/5 border border-white/10 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors">
-            <Home2 className="w-5 h-5" />
+            <Home2 color="currentColor" className="w-5 h-5" />
           </Link>
         </header>
 
@@ -239,7 +239,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
           {/* Bill header */}
           <div className="p-6 border-b border-white/10 bg-white/[0.03] flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Receipt21 className="w-5 h-5 text-amber-400" />
+              <Receipt21 color="currentColor" className="w-5 h-5 text-amber-400" />
               <div>
                 <h3 className="font-ui text-[10px] uppercase tracking-[0.2em] font-black text-white">Your Bill</h3>
                 <p className="font-editorial text-xs italic text-gray-500 mt-0.5">
@@ -251,7 +251,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
               onClick={handleShareWhatsApp}
               className="flex items-center gap-2 px-4 py-2 bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/30 rounded-full text-[#25D366] font-ui text-[9px] uppercase tracking-[0.15em] font-black transition-colors"
             >
-              <Whatsapp className="w-4 h-4" />
+              <Whatsapp color="currentColor" className="w-4 h-4" />
               Share
             </button>
           </div>
@@ -266,7 +266,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
                   </div>
                 ) : (
                   <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 shrink-0 flex items-center justify-center">
-                    <Box className="w-5 h-5 text-gray-600" />
+                    <Box color="currentColor" className="w-5 h-5 text-gray-600" />
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
@@ -349,7 +349,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
             {order.status === 'Quote Pending' ? (
               <div className="flex items-center gap-3 pt-4 border-t border-white/10">
                 <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
-                  <Clock className="w-4 h-4 text-amber-400" variant="Bold" />
+                  <Clock color="currentColor" className="w-4 h-4 text-amber-400" variant="Bold" />
                 </div>
                 <div>
                   <p className="font-ui text-[10px] uppercase tracking-[0.15em] font-black text-amber-400">Quote Pending</p>
@@ -359,7 +359,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
             ) : order.status === 'Quote Sent (Awaiting Payment)' ? (
               <div className="flex items-center gap-3 pt-4 border-t border-white/10">
                 <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0">
-                  <Warning2 className="w-4 h-4 text-purple-400" variant="Bold" />
+                  <Warning2 color="currentColor" className="w-4 h-4 text-purple-400" variant="Bold" />
                 </div>
                 <div>
                   <p className="font-ui text-[10px] uppercase tracking-[0.15em] font-black text-purple-400">Action Required</p>
@@ -379,7 +379,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
             ) : (
               <div className="flex items-center gap-3 pt-4 border-t border-white/10">
                 <div className="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
-                  <TickCircle className="w-4 h-4 text-emerald-400" variant="Bold" />
+                  <TickCircle color="currentColor" className="w-4 h-4 text-emerald-400" variant="Bold" />
                 </div>
                 <div>
                   <p className="font-ui text-[10px] uppercase tracking-[0.15em] font-black text-emerald-400">Fully Paid</p>
@@ -401,7 +401,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
             href="/orders"
             className="px-6 py-4 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-full font-ui text-[9px] uppercase tracking-[0.2em] font-black text-amber-400 transition-colors flex items-center gap-2"
           >
-            <Receipt21 className="w-4 h-4" />
+            <Receipt21 color="currentColor" className="w-4 h-4" />
             View All My Orders
           </Link>
           <a

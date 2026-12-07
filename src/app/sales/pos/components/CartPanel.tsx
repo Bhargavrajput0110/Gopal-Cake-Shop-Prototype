@@ -73,7 +73,7 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
       <div className="p-6 border-b border-border bg-muted/30 flex items-center justify-between z-10 relative gap-2">
         <h2 className="font-display text-xl font-black text-foreground flex items-center gap-2.5">
           <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-border shadow-sm shrink-0">
-            <Bag className="w-5 h-5 text-[var(--brand-deep-rose)]" variant="Bold" />
+            <Bag color="currentColor" className="w-5 h-5 text-[var(--brand-deep-rose)]" variant="Bold" />
           </div>
           <span>Current Order</span>
         </h2>
@@ -88,7 +88,7 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
               className="px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 font-ui text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-2xs hover:scale-105 active:scale-95"
               title="Discard all items in this order"
             >
-              <Trash className="w-3.5 h-3.5 text-rose-600" variant="Bold" />
+              <Trash color="currentColor" className="w-3.5 h-3.5 text-rose-600" variant="Bold" />
               <span>Clear Order</span>
             </button>
           )}
@@ -102,7 +102,7 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
       <div className="flex-1 overflow-y-auto p-4 space-y-3 z-10 relative custom-scrollbar">
         {cart.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-muted-foreground">
-            <Bag className="w-16 h-16 mb-4 opacity-20" />
+            <Bag color="currentColor" className="w-16 h-16 mb-4 opacity-20" />
             <p className="font-editorial italic text-xl">Cart is empty</p>
           </div>
         ) : (
@@ -158,14 +158,14 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
                     onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)} 
                     className="w-8 h-8 flex items-center justify-center hover:bg-white rounded-lg text-foreground transition-all active:scale-90"
                   >
-                    {item.quantity === 1 ? <Trash className="w-4 h-4 text-rose-500" variant="Bold" /> : <Minus className="w-4 h-4" />}
+                    {item.quantity === 1 ? <Trash color="currentColor" className="w-4 h-4 text-rose-500" variant="Bold" /> : <Minus color="currentColor" className="w-4 h-4" />}
                   </button>
                   <span className="w-6 text-center font-display text-base font-bold text-foreground">{item.quantity}</span>
                   <button 
                     onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)} 
                     className="w-8 h-8 flex items-center justify-center hover:bg-white rounded-lg text-foreground transition-all active:scale-90"
                   >
-                    <Add className="w-4 h-4" />
+                    <Add color="currentColor" className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -182,7 +182,7 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
                   onClick={() => removeItem(item.cartItemId)}
                   className="text-[10px] font-ui uppercase tracking-widest font-black text-rose-600 hover:text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200/80 transition-colors flex items-center gap-1"
                 >
-                  <Trash className="w-3.5 h-3.5 text-rose-600" />
+                  <Trash color="currentColor" className="w-3.5 h-3.5 text-rose-600" />
                   <span>Remove Item</span>
                 </button>
               </div>

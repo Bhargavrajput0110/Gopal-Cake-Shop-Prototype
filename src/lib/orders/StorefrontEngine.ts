@@ -794,10 +794,21 @@ export class StorefrontEngine {
         }
 
         // 3. Hot Bakes / Puffs Deduction (Quantity-based multi-batch FIFO)
-        const isHotBake = item.productId.startsWith('hot-bake-') ||
-          (item.notes && (item.notes.toLowerCase().includes('puff') || item.notes.toLowerCase().includes('pattie')));
+        const matchedCatalogProduct = products.find(p => p.id === item.productId);
+        const isCatalogHotBake = Boolean(
+          matchedCatalogProduct?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
+          matchedCatalogProduct?.category?.slug === 'hot-bakes'
+        );
+        const isExplicitCounterHotBake = Boolean(
+          item.productId.startsWith('hot-bake-') ||
+          (item.notes && (item.notes.toLowerCase().includes('puff') || item.notes.toLowerCase().includes('pattie')))
+        );
+        const shouldDeductHotBake = !barcodeText && (
+          isExplicitCounterHotBake ||
+          (context.source === OrderSource.POS && isCatalogHotBake)
+        );
 
-        if (isHotBake && !barcodeText) {
+        if (shouldDeductHotBake) {
           const activeBatches = await tx.inventoryBatch.findMany({
             where: {
               branchId: newOrder.branchId,
@@ -808,10 +819,18 @@ export class StorefrontEngine {
             orderBy: { createdAt: 'asc' }
           });
 
+          const targetItemName = (matchedCatalogProduct?.name || (item as any).name || '').toLowerCase().trim();
+          const sortedBatches = targetItemName
+            ? [
+                ...activeBatches.filter(b => (b.title || '').toLowerCase().includes(targetItemName)),
+                ...activeBatches.filter(b => !(b.title || '').toLowerCase().includes(targetItemName)),
+              ]
+            : activeBatches;
+
           let needed = item.quantity;
           const now = new Date();
 
-          for (const activeBatch of activeBatches) {
+          for (const activeBatch of sortedBatches) {
             if (activeBatch.bestBeforeDate && new Date(activeBatch.bestBeforeDate) < now) {
               continue;
             }
@@ -825,7 +844,7 @@ export class StorefrontEngine {
               }
             });
             needed -= take;
-            console.log(`[StorefrontEngine] Deducted ${take} Hot Bake puff(s) from Batch #${activeBatch.id}`);
+            console.log(`[StorefrontEngine] Deducted ${take} Hot Bake item(s) from Batch #${activeBatch.id}`);
             if (needed === 0) break;
           }
 

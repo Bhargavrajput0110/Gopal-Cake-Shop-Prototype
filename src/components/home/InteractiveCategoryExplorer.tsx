@@ -82,7 +82,7 @@ const HoverOverlay = ({ id }: { id: string }) => (
   <div className="absolute inset-0 bg-background/0 group-hover:bg-background/20 transition-colors duration-700 ease-out flex flex-col justify-center items-center pointer-events-none">
     <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-background/95 text-primary flex flex-col items-center justify-center opacity-0 scale-50 group-hover:opacity-100 group-hover:scale-100 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] backdrop-blur-sm shadow-xl">
       <span className="font-sans font-bold text-[10px] uppercase tracking-[0.2em] mb-1">Add</span>
-      <ArrowRight className="w-4 h-4" />
+      <ArrowRight color="currentColor" className="w-4 h-4" />
     </div>
   </div>
 );
@@ -95,26 +95,98 @@ export function InteractiveCategoryExplorer() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Phase 2.5: Use local static catalogue for the landing page explorer
-    // to avoid fetching legacy /api/categories and /api/products.
-    const cats = CATEGORIES.map(c => ({ categoryId: c, name: c, status: 'active' }));
-    setCategories(cats);
-    
-    // Flatten CATALOG_DATA into allProducts
-    const all = CATEGORIES.flatMap(cat => 
-      (CATALOG_DATA[cat] || []).map(item => ({
-        productId: item.id,
-        categoryId: cat,
-        name: item.name,
-        price: item.price,
-        images: [item.img],
-        description: item.desc,
-        status: 'active'
-      }))
-    );
-    setAllProducts(all);
-    setActiveCategory(CATEGORIES[0]);
-    setIsLoading(false);
+    let cancelled = false;
+
+    const loadFallback = () => {
+      const cats = CATEGORIES.map(c => ({ categoryId: c, name: c, status: 'active' }));
+      const all = CATEGORIES.flatMap(cat =>
+        (CATALOG_DATA[cat] || []).map(item => ({
+          productId: item.id,
+          categoryId: cat,
+          name: item.name,
+          price: item.price,
+          images: [item.img],
+          description: item.desc,
+          status: 'active'
+        }))
+      );
+      setCategories(cats);
+      setAllProducts(all);
+      setActiveCategory(CATEGORIES[0]);
+    };
+
+    const loadLiveCatalog = async () => {
+      try {
+        const [catRes, prodRes] = await Promise.all([
+          fetch('/api/v1/public/categories'),
+          fetch('/api/v1/public/products?limit=120'),
+        ]);
+        if (!catRes.ok || !prodRes.ok) {
+          throw new Error('Catalog API unavailable');
+        }
+
+        const catData = await catRes.json();
+        const prodJson = await prodRes.json();
+        const catList = Array.isArray(catData) ? catData : (catData?.data || []);
+        const prodList = Array.isArray(prodJson) ? prodJson : (prodJson?.data || prodJson?.items || []);
+
+        const liveByCat = new Map<string, any[]>();
+        const catMetaMap = new Map<string, any>();
+
+        for (const c of catList) {
+          if (c?.id) catMetaMap.set(c.id, c);
+        }
+
+        for (const p of prodList) {
+          if (!p?.id || !p.categoryId) continue;
+          const img = p.largeImage || p.mediumImage || p.webpImage || p.thumbnail || p.imageUrl || p.category?.imageUrl || catMetaMap.get(p.categoryId)?.imageUrl;
+          if (!img) continue;
+          const bucket = liveByCat.get(p.categoryId) || [];
+          bucket.push({
+            productId: p.id,
+            categoryId: p.categoryId,
+            name: p.name,
+            price: Number(p.basePrice ?? p.price ?? 0),
+            images: [img],
+            description: p.description || p.category?.name || 'Handcrafted eggless delicacy.',
+            status: 'active',
+          });
+          liveByCat.set(p.categoryId, bucket);
+        }
+
+        const populatedCats = catList
+          .filter((c: any) => (liveByCat.get(c.id)?.length || 0) > 0)
+          .sort((a: any, b: any) => (liveByCat.get(b.id)?.length || 0) - (liveByCat.get(a.id)?.length || 0))
+          .slice(0, 5)
+          .map((c: any) => ({
+            categoryId: c.id,
+            name: c.name,
+            status: 'active',
+          }));
+
+        if (populatedCats.length > 0 && !cancelled) {
+          const pickedProducts = populatedCats.flatMap((c: any) => (liveByCat.get(c.categoryId) || []).slice(0, 4));
+          setCategories(populatedCats);
+          setAllProducts(pickedProducts);
+          setActiveCategory(populatedCats[0].categoryId);
+          return;
+        }
+      } catch {
+        // Gracefully fall back to curated catalogue items when DB is unavailable
+      }
+
+      if (!cancelled) {
+        loadFallback();
+      }
+    };
+
+    loadLiveCatalog().finally(() => {
+      if (!cancelled) setIsLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const activeItems = allProducts
@@ -273,7 +345,7 @@ export function InteractiveCategoryExplorer() {
                 View Full Catalogue
               </span>
               <div className="w-10 h-10 rounded-full border border-border flex items-center justify-center group-hover:border-primary transition-colors duration-500">
-                <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+                <ArrowRight color="currentColor" className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
               </div>
             </button>
           </Link>

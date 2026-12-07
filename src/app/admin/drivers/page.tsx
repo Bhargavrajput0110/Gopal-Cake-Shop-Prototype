@@ -131,7 +131,7 @@ export default function AdminDriversPage() {
           <div className="lg:col-span-2 bg-white/80 backdrop-blur-md border border-[var(--border)] rounded-[2.5rem] p-6 shadow-[0_8px_32px_0_rgba(74,59,53,0.04)] flex flex-col relative overflow-hidden h-fit">
             <div className="flex justify-between items-center mb-6">
               <h2 className="font-display text-2xl font-bold flex items-center gap-2">
-                <DirectboxSend className="w-6 h-6 text-orange-500" /> Deliveries
+                <DirectboxSend color="currentColor" className="w-6 h-6 text-orange-500" /> Deliveries
               </h2>
               <span className="bg-orange-100 text-orange-700 text-[10px] font-bold px-3 py-1 rounded-full">{orders.length} Total</span>
             </div>
@@ -193,7 +193,7 @@ export default function AdminDriversPage() {
 
                     {order.assignedDriver && (
                       <div className="mt-4 p-3 bg-blue-50 border border-blue-100 rounded-lg flex items-center gap-3">
-                        <User className="w-5 h-5 text-blue-600" />
+                        <User color="currentColor" className="w-5 h-5 text-blue-600" />
                         <div>
                           <p className="text-xs font-bold text-blue-900">Assigned To: {order.assignedDriver.name}</p>
                           <p className="text-[10px] text-blue-700">{order.assignedDriver.phone}</p>
@@ -209,7 +209,7 @@ export default function AdminDriversPage() {
           {/* Delivery Staff */}
           <div className="lg:col-span-1">
             <h2 className="font-display text-2xl font-bold flex items-center gap-2 mb-6">
-              <User className="w-6 h-6 text-gray-700" /> Delivery Staff
+              <User color="currentColor" className="w-6 h-6 text-gray-700" /> Delivery Staff
             </h2>
             <div className="grid grid-cols-1 gap-4">
               {drivers.map(driver => (
@@ -305,7 +305,7 @@ function AssignModal({ order, drivers, onClose, onSuccess }: { order: MockOrder,
             <p className="text-xs font-ui uppercase tracking-wider text-muted-foreground font-bold mt-1">{order.orderNumber}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
-            <CloseCircle className="w-6 h-6 text-gray-500" />
+            <CloseCircle color="currentColor" className="w-6 h-6 text-gray-500" />
           </button>
         </div>
         <div className="p-6 space-y-4">
@@ -352,7 +352,7 @@ function HistoryModal({ order, onClose }: { order: MockOrder, onClose: () => voi
             <p className="text-xs font-ui uppercase tracking-wider text-muted-foreground font-bold mt-1">{order.orderNumber}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
-            <CloseCircle className="w-6 h-6 text-gray-500" />
+            <CloseCircle color="currentColor" className="w-6 h-6 text-gray-500" />
           </button>
         </div>
         <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
@@ -370,9 +370,9 @@ function HistoryModal({ order, onClose }: { order: MockOrder, onClose: () => voi
                 </div>
                 <p className="text-sm font-bold">Assigned to: {a.deliveryPerson}</p>
                 <p className="text-xs text-gray-500 mt-1">Assigned by: {a.assignedBy}</p>
-                <p className="text-xs text-gray-400 mt-2 flex items-center gap-1"><Calendar size={12}/> {new Date(a.assignedAt).toLocaleString()}</p>
+                <p className="text-xs text-gray-400 mt-2 flex items-center gap-1"><Calendar color="currentColor" size={12}/> {new Date(a.assignedAt).toLocaleString()}</p>
                 {a.unassignedAt && (
-                  <p className="text-xs text-gray-400 flex items-center gap-1"><Calendar size={12}/> Unassigned: {new Date(a.unassignedAt).toLocaleString()}</p>
+                  <p className="text-xs text-gray-400 flex items-center gap-1"><Calendar color="currentColor" size={12}/> Unassigned: {new Date(a.unassignedAt).toLocaleString()}</p>
                 )}
               </div>
             ))

@@ -159,13 +159,13 @@ const DEFAULT_62_CATEGORIES = [
           <p className="text-muted-foreground font-bold text-sm">Manage reusable cake designs</p>
         </div>
         <Button onClick={() => { setEditingDesign(null); setIsModalOpen(true); }} className="font-bold">
-          <Add className="w-4 h-4 mr-2" /> Upload Design
+          <Add color="currentColor" className="w-4 h-4 mr-2" /> Upload Design
         </Button>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 bg-card p-4 rounded-xl border border-border shadow-sm">
         <div className="relative flex-1">
-          <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <SearchNormal1 color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
             placeholder="Search by name, code, tags, themes..."
@@ -192,7 +192,7 @@ const DEFAULT_62_CATEGORIES = [
         </div>
       ) : designs.length === 0 ? (
         <div className="text-center py-20 bg-card rounded-xl border border-border text-muted-foreground">
-          <Gallery className="w-12 h-12 mx-auto mb-4 opacity-20" />
+          <Gallery color="currentColor" className="w-12 h-12 mx-auto mb-4 opacity-20" />
           <p className="font-bold">No designs found.</p>
         </div>
       ) : (
@@ -203,7 +203,7 @@ const DEFAULT_62_CATEGORIES = [
                 {design.imageUrl ? (
                   <img src={design.imageUrl} alt={design.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 ) : (
-                  <Gallery className="w-8 h-8 text-muted-foreground opacity-50" />
+                  <Gallery color="currentColor" className="w-8 h-8 text-muted-foreground opacity-50" />
                 )}
                 
                 <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
@@ -212,14 +212,14 @@ const DEFAULT_62_CATEGORIES = [
                     className="p-2 bg-white/10 hover:bg-white/20 rounded-full text-white backdrop-blur-sm transition-colors"
                     title="Edit"
                   >
-                    <Edit2 className="w-4 h-4" />
+                    <Edit2 color="currentColor" className="w-4 h-4" />
                   </button>
                   <button 
                     onClick={() => setDesignToArchive(design.id)}
                     className="p-2 bg-white/10 hover:bg-destructive/80 rounded-full text-white backdrop-blur-sm transition-colors"
                     title="Archive"
                   >
-                    <Archive className="w-4 h-4" />
+                    <Archive color="currentColor" className="w-4 h-4" />
                   </button>
                 </div>
               </div>

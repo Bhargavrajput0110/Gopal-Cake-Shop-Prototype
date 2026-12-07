@@ -143,7 +143,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
             <div>
               <p className="font-bold text-foreground text-sm">{order.customerName}</p>
               <p className="text-muted-foreground flex items-center gap-1 mt-0.5">
-                <Call className="w-3.5 h-3.5 text-primary" /> {order.customerPhone || "No phone provided"}
+                <Call color="currentColor" className="w-3.5 h-3.5 text-primary" /> {order.customerPhone || "No phone provided"}
               </p>
             </div>
             <div className="text-right">
@@ -151,7 +151,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
                 {order.branch}
               </span>
               <p className="text-[10px] text-muted-foreground mt-0.5 font-medium flex items-center justify-end gap-1">
-                <Clock className="w-3 h-3" /> Target: {order.timeTarget ? new Date(order.timeTarget).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : "Standard"}
+                <Clock color="currentColor" className="w-3 h-3" /> Target: {order.timeTarget ? new Date(order.timeTarget).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : "Standard"}
               </p>
             </div>
           </div>
@@ -159,7 +159,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
           {/* Cake Specifications & Photo */}
           <div className="border border-border/80 rounded-xl p-3.5 bg-background space-y-2.5">
             <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-              <Bag className="w-3.5 h-3.5 text-primary" /> Cake Specifications
+              <Bag color="currentColor" className="w-3.5 h-3.5 text-primary" /> Cake Specifications
             </h4>
             <div className="flex gap-3 items-start">
               {referenceImage ? (
@@ -177,7 +177,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
                 </a>
               ) : (
                 <div className="w-16 h-16 rounded-lg border border-dashed border-border shrink-0 bg-secondary/20 flex flex-col items-center justify-center text-muted-foreground text-[10px]">
-                  <ImageIcon className="w-5 h-5 mb-0.5 opacity-40" />
+                  <ImageIcon color="currentColor" className="w-5 h-5 mb-0.5 opacity-40" />
                   No photo
                 </div>
               )}
@@ -270,7 +270,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
           {/* Feedback Success Notice */}
           {feedbackMsg && (
             <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-2 text-emerald-700 text-xs font-bold animate-in fade-in">
-              <TickCircle className="w-4 h-4 shrink-0 text-emerald-600" />
+              <TickCircle color="currentColor" className="w-4 h-4 shrink-0 text-emerald-600" />
               <span>{feedbackMsg}</span>
             </div>
           )}
@@ -285,7 +285,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
             onClick={handleSendAndApprove}
             className="w-full sm:flex-1 py-2.5 px-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
           >
-            <Send className="w-3.5 h-3.5" />
+            <Send color="currentColor" className="w-3.5 h-3.5" />
             {isSubmitting ? "Processing…" : `Send Quote & Approve to Kitchen (₹${finalTotal})`}
           </button>
 

@@ -107,7 +107,7 @@ export default function SalesPurchaseBillsPage() {
           disabled={loading}
           className="px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-[#E8D5C4] dark:border-zinc-800 text-xs font-bold text-foreground hover:bg-[#FAF5EE] flex items-center gap-1.5"
         >
-          <Refresh2 size={15} className={loading ? "animate-spin" : ""} />
+          <Refresh2 color="currentColor" size={15} className={loading ? "animate-spin" : ""} />
           <span>Refresh</span>
         </button>
       </div>
@@ -116,13 +116,13 @@ export default function SalesPurchaseBillsPage() {
       <div className="rounded-3xl bg-gradient-to-br from-[#FFF9ED] via-[#FFFDF7] to-white dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-950 border border-[#E8D5C4] dark:border-zinc-800 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-deep-rose)]/10 text-[var(--brand-deep-rose)] text-[11px] font-black uppercase tracking-wider">
-            <Shop size={14} variant="Bold" />
+            <Shop color="currentColor" size={14} variant="Bold" />
             <span>
               {branch ? `${branch.name} (${branch.code})` : "Branch Outlet Stock"}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-foreground flex items-center gap-2.5">
-            <Receipt21 size={28} variant="Bold" className="text-[var(--brand-deep-rose)]" />
+            <Receipt21 color="currentColor" size={28} variant="Bold" className="text-[var(--brand-deep-rose)]" />
             <span>Local Vendor Purchase Bills</span>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-xl">
@@ -155,7 +155,7 @@ export default function SalesPurchaseBillsPage() {
             onClick={() => setShowModal(true)}
             className="px-5 py-3 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-[var(--brand-deep-rose)]/20 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
           >
-            <AddCircle size={20} variant="Bold" />
+            <AddCircle color="currentColor" size={20} variant="Bold" />
             <span>🧾 Enter Purchase Bill</span>
           </button>
         </div>

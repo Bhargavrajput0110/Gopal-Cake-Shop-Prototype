@@ -14,7 +14,7 @@
  *  BUG-3: Driver page routed ALL branch transfer actions to branch-delivered,
  *          so START_TRIP prematurely closed the transfer.
  *  BUG-4: COMPLETED/CANCELLED orders showed Edit Order + Assign Vendor buttons.
- *  BUG-5: Varasiya branch displayed as "Warashiya" (inconsistent naming).
+ *  BUG-5: Warasiya branch displayed as "Warashiya" or "Varasiya" (inconsistent naming).
  */
 
 import { describe, it, expect } from 'vitest'
@@ -22,36 +22,37 @@ import { OrderStateMachine, STATE_MACHINE } from '@/lib/OrderStateMachine'
 import { toBranchShortName, toBranchDisplayName, BRANCHES } from '@/lib/branches'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BUG-5: Branch name consistency
+// BUG-5: Branch name consistency ("Warasiya" canonical display, 'varasiya' canonical ID)
 // ─────────────────────────────────────────────────────────────────────────────
 describe('Branch Naming Consistency (BUG-5)', () => {
-  it('varasiya shortName must be "Varasiya", never "Warashiya"', () => {
+  it('varasiya shortName must be "Warasiya", never "Warashiya" or "Warshiya"', () => {
     const branch = BRANCHES.find(b => b.id === 'varasiya')
     expect(branch).toBeDefined()
-    expect(branch!.shortName).toBe('Varasiya')
+    expect(branch!.shortName).toBe('Warasiya')
     expect(branch!.shortName).not.toBe('Warashiya')
     expect(branch!.shortName).not.toBe('Warshiya')
   })
 
-  it('toBranchShortName resolves varasiya DB ID to "Varasiya"', () => {
+  it('toBranchShortName resolves varasiya DB ID to "Warasiya"', () => {
     // The real DB ID from production
-    expect(toBranchShortName('cmswuiiu000021su3kv1mr41f')).toBe('Varasiya')
+    expect(toBranchShortName('cmswuiiu000021su3kv1mr41f')).toBe('Warasiya')
   })
 
-  it('toBranchShortName resolves "varasiya" canonical to "Varasiya"', () => {
-    expect(toBranchShortName('varasiya')).toBe('Varasiya')
+  it('toBranchShortName resolves "varasiya" canonical to "Warasiya"', () => {
+    expect(toBranchShortName('varasiya')).toBe('Warasiya')
   })
 
-  it('toBranchShortName resolves "warasiya" alias to "Varasiya"', () => {
-    // Old spelling used in some branches — should still resolve correctly
-    expect(toBranchShortName('Varasiya Factory Outlet')).toBe('Varasiya')
-    expect(toBranchShortName('Factory Warashiya')).toBe('Varasiya')
+  it('toBranchShortName resolves legacy spelling aliases to "Warasiya"', () => {
+    // Old spellings used in some records — should still resolve safely to canonical display name
+    expect(toBranchShortName('Varasiya Factory Outlet')).toBe('Warasiya')
+    expect(toBranchShortName('Factory Warashiya')).toBe('Warasiya')
+    expect(toBranchShortName('Warashiya')).toBe('Warasiya')
   })
 
-  it('varasiya displayName does not contain "Warashiya" as primary word', () => {
+  it('varasiya displayName says "Warasiya Factory"', () => {
     const branch = BRANCHES.find(b => b.id === 'varasiya')
-    // displayName can mention Warashiya in address but the display name itself should say Varasiya
-    expect(branch!.displayName).toMatch(/varasiya/i)
+    expect(branch!.displayName).toMatch(/warasiya/i)
+    expect(branch!.displayName).not.toMatch(/warashiya/i)
   })
 
   it('all branches have consistent shortName and displayName', () => {

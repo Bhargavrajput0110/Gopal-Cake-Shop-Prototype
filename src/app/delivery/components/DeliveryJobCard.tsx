@@ -92,13 +92,13 @@ export function DeliveryJobCard({ order, isActiveRoute = false }: DeliveryJobCar
             onClick={() => setPaymentMode('UPI')}
             className={`flex-1 py-3 font-ui text-[11px] font-black uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-1.5 ${paymentMode === 'UPI' ? 'bg-sky-600 text-white shadow' : 'text-gray-600 hover:text-gray-900'}`}
           >
-            <Mobile className="w-4 h-4" /> UPI QR Scanner
+            <Mobile color="currentColor" className="w-4 h-4" /> UPI QR Scanner
           </button>
           <button
             onClick={() => setPaymentMode('CASH')}
             className={`flex-1 py-3 font-ui text-[11px] font-black uppercase tracking-widest rounded-xl transition-all flex items-center justify-center gap-1.5 ${paymentMode === 'CASH' ? 'bg-amber-500 text-white shadow' : 'text-gray-600 hover:text-gray-900'}`}
           >
-            <MoneyArchive className="w-4 h-4" /> Cash
+            <MoneyArchive color="currentColor" className="w-4 h-4" /> Cash
           </button>
         </div>
 
@@ -159,7 +159,7 @@ export function DeliveryJobCard({ order, isActiveRoute = false }: DeliveryJobCar
             disabled={isCollecting}
             className={`w-full py-5 text-white font-ui text-[12px] uppercase tracking-[0.2em] font-black rounded-2xl transition-all disabled:opacity-50 flex items-center justify-center gap-2 active:scale-95 shadow-lg ${paymentMode === 'UPI' ? 'bg-sky-600 hover:bg-sky-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
           >
-            {isCollecting ? 'Recording...' : <><TickCircle className="w-6 h-6" /> Confirm {paymentMode} Received</>}
+            {isCollecting ? 'Recording...' : <><TickCircle color="currentColor" className="w-6 h-6" /> Confirm {paymentMode} Received</>}
           </button>
           <button
             onClick={() => setShowCashScreen(false)}
@@ -181,7 +181,7 @@ export function DeliveryJobCard({ order, isActiveRoute = false }: DeliveryJobCar
         <div className={`${statusBg} text-white px-6 py-3 flex justify-between items-center`}>
           <span className="font-ui text-[10px] uppercase tracking-widest font-black">{statusText}</span>
           <span className="font-ui text-[12px] font-black flex items-center gap-1.5">
-            📅 {formatDayLabel(order.timeTarget)} ({formatDate(order.timeTarget)}) · <Clock className="w-4 h-4"/> {formatTime(order.timeTarget)}
+            📅 {formatDayLabel(order.timeTarget)} ({formatDate(order.timeTarget)}) · <Clock color="currentColor" className="w-4 h-4"/> {formatTime(order.timeTarget)}
           </span>
         </div>
       )}
@@ -216,17 +216,17 @@ export function DeliveryJobCard({ order, isActiveRoute = false }: DeliveryJobCar
           {isActiveRoute && order.customer?.phone && (
             <div className="flex gap-2">
               <a href={`tel:${order.customer.phone}`} className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center active:scale-95 transition-transform border border-emerald-200 shadow-sm">
-                <Call className="w-6 h-6" />
+                <Call color="currentColor" className="w-6 h-6" />
               </a>
               <a href={`sms:${order.customer.phone}`} className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center active:scale-95 transition-transform border border-blue-200 shadow-sm">
-                <Message className="w-6 h-6" />
+                <Message color="currentColor" className="w-6 h-6" />
               </a>
             </div>
           )}
         </div>
 
         <div className="flex gap-4 items-start">
-          <Location className="w-6 h-6 text-gray-400 shrink-0 mt-1" />
+          <Location color="currentColor" className="w-6 h-6 text-gray-400 shrink-0 mt-1" />
           <p className="font-bold text-gray-700 text-lg leading-snug">
             {(order as any).transfers?.length > 0
               ? `Transfer from ${toBranchShortName((order as any).transfers[0].fromBranchId)} Outlet to ${toBranchShortName((order as any).transfers[0].toBranchId)} Outlet`
@@ -243,7 +243,7 @@ export function DeliveryJobCard({ order, isActiveRoute = false }: DeliveryJobCar
           rel="noreferrer"
           className="flex items-center justify-center w-full py-4 bg-gray-900 text-white font-ui text-[12px] uppercase tracking-widest font-black transition-all active:bg-gray-800"
         >
-          <Map1 className="w-6 h-6 mr-2" />
+          <Map1 color="currentColor" className="w-6 h-6 mr-2" />
           Navigate to Customer
         </a>
       )}
@@ -266,7 +266,7 @@ export function DeliveryJobCard({ order, isActiveRoute = false }: DeliveryJobCar
       {/* 6. Notes Alert */}
       {order.notes && (
         <div className="p-4 border-y border-amber-200 bg-amber-50 flex gap-3 items-center">
-          <Danger className="w-8 h-8 text-amber-500 shrink-0" />
+          <Danger color="currentColor" className="w-8 h-8 text-amber-500 shrink-0" />
           <p className="text-sm font-bold text-amber-900 leading-tight uppercase tracking-wide">{order.notes}</p>
         </div>
       )}
@@ -327,7 +327,7 @@ export function DeliveryJobCard({ order, isActiveRoute = false }: DeliveryJobCar
                 className="py-4 font-ui text-[10px] uppercase tracking-widest font-black text-rose-600 rounded-xl bg-rose-50 active:bg-rose-100 transition-colors flex items-center justify-center gap-2"
                 onClick={() => setShowFailForm(true)}
               >
-                <ArrowDown2 className="w-4 h-4" /> Report Issue
+                <ArrowDown2 color="currentColor" className="w-4 h-4" /> Report Issue
               </button>
             ) : (
               <div className="border-2 border-rose-200 rounded-2xl p-4 bg-rose-50 space-y-4">

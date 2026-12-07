@@ -103,7 +103,7 @@ export default function PaymentTrackingPage() {
             <BackButton fallback="/sales" label="Back to Sales" variant="outline" size="sm" />
           </div>
           <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Card className="w-6 h-6 text-primary" /> Payment Tracking
+            <Card color="currentColor" className="w-6 h-6 text-primary" /> Payment Tracking
           </h2>
           <p className="text-muted-foreground text-sm">Monitor advance payments and collect pending balances.</p>
         </div>
@@ -173,11 +173,11 @@ export default function PaymentTrackingPage() {
                       <td className="px-6 py-4">
                         {isFullyPaid ? (
                           <span className="flex items-center gap-1 text-[10px] bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-2 py-1 rounded-full font-bold uppercase tracking-wider w-max">
-                            <TickCircle className="w-3 h-3" /> Fully Paid
+                            <TickCircle color="currentColor" className="w-3 h-3" /> Fully Paid
                           </span>
                         ) : (
                           <span className="flex items-center gap-1 text-[10px] bg-amber-500/10 text-amber-600 border border-amber-500/20 px-2 py-1 rounded-full font-bold uppercase tracking-wider w-max">
-                            <Warning2 className="w-3 h-3" /> Balance Due
+                            <Warning2 color="currentColor" className="w-3 h-3" /> Balance Due
                           </span>
                         )}
                       </td>

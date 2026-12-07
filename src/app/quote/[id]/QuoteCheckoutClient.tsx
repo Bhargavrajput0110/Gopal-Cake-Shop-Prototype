@@ -13,7 +13,7 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
     return (
       <div className="bg-white rounded-[2rem] shadow-xl p-10 text-center border border-gray-100">
         <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-          <TickCircle className="w-10 h-10 text-green-600" variant="Bold" />
+          <TickCircle color="currentColor" className="w-10 h-10 text-green-600" variant="Bold" />
         </div>
         <h2 className="text-3xl font-black text-gray-900 mb-2">Order Confirmed!</h2>
         <p className="text-gray-500 mb-6">This quote has already been paid and converted to an order.</p>
@@ -67,7 +67,7 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
         {/* Items List */}
         <div className="p-6 space-y-6">
           <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
-            <Bag className="w-4 h-4" /> Order Items
+            <Bag color="currentColor" className="w-4 h-4" /> Order Items
           </h3>
           
           {quote.items.map((item: any) => (
@@ -76,7 +76,7 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
                 <img src={item.designImage} alt="Cake" className="w-full sm:w-24 h-40 sm:h-24 object-cover rounded-xl shadow-sm" />
               ) : (
                 <div className="w-full sm:w-24 h-40 sm:h-24 bg-gray-200 rounded-xl flex items-center justify-center">
-                  <Reserve className="w-8 h-8 text-gray-400" />
+                  <Reserve color="currentColor" className="w-8 h-8 text-gray-400" />
                 </div>
               )}
               
@@ -115,7 +115,7 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
         {/* Delivery Details */}
         <div className="p-6 border-t border-gray-100 bg-gray-50/50">
           <h3 className="text-sm font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 mb-4">
-            <Location className="w-4 h-4" /> Delivery Information
+            <Location color="currentColor" className="w-4 h-4" /> Delivery Information
           </h3>
           
           <div className="bg-white p-4 rounded-xl border border-gray-200">
@@ -166,7 +166,7 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
             className="w-full py-5 bg-[#8B1A4A] hover:bg-[#6c1439] text-white rounded-2xl font-bold uppercase tracking-widest text-sm shadow-xl hover:shadow-2xl transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group"
           >
             {isProcessing ? 'Processing Secure Payment...' : (
-              <>Pay ₹{quote.totalAmount.toFixed(2)} <ArrowRight2 className="w-5 h-5 group-hover:translate-x-1 transition-transform" /></>
+              <>Pay ₹{quote.totalAmount.toFixed(2)} <ArrowRight2 color="currentColor" className="w-5 h-5 group-hover:translate-x-1 transition-transform" /></>
             )}
           </button>
           <p className="text-center text-xs text-gray-400 mt-4 uppercase tracking-widest font-bold">Secure Payment Gateway</p>

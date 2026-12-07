@@ -85,7 +85,7 @@ export function Categories() {
               Explore All
             </span>
             <span className="w-8 h-8 rounded-full border border-current flex items-center justify-center group-hover:bg-[var(--brand-deep-rose)] group-hover:border-[var(--brand-deep-rose)] group-hover:text-white transition-all duration-300">
-              <ArrowRight2 className="w-3.5 h-3.5" />
+              <ArrowRight2 color="currentColor" className="w-3.5 h-3.5" />
             </span>
           </Link>
         </div>
@@ -142,7 +142,7 @@ export function Categories() {
                   <span className="font-ui text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--brand-champagne)]">
                     Explore
                   </span>
-                  <ArrowRight2 className="w-4 h-4 text-[var(--brand-champagne)]" />
+                  <ArrowRight2 color="currentColor" className="w-4 h-4 text-[var(--brand-champagne)]" />
                 </div>
               </div>
             </Link>

@@ -91,7 +91,7 @@ const TimelineIcon = React.forwardRef<
     ) : Icon ? (
       <Icon className={cn("h-4 w-4", colorVariants[color].iconColor)} />
     ) : (
-      <Activity className={cn("h-4 w-4", colorVariants[color].iconColor)} />
+      <Activity color="currentColor" className={cn("h-4 w-4", colorVariants[color].iconColor)} />
     )}
   </div>
 ))

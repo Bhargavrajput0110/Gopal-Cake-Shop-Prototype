@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { DashboardKPIService } from '../../src/services/reporting/DashboardKPIService';
-import { prisma } from '../../src/lib/prisma';
+import { DashboardKPIService } from '@/services/reporting/DashboardKPIService';
+import { prisma } from '@/lib/prisma';
 
-vi.mock('../../src/lib/prisma', () => ({
+vi.mock('@/lib/prisma', () => ({
   prisma: {
     order: {
       findMany: vi.fn(),

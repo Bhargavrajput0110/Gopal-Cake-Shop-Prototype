@@ -258,7 +258,7 @@ export default function VendorTasks() {
   if (status === 'loading' || isLoading || !activeVendor) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[70vh] bg-gray-50">
-        <Refresh2 className="animate-spin w-10 h-10 text-amber-600 mb-3" />
+        <Refresh2 color="currentColor" className="animate-spin w-10 h-10 text-amber-600 mb-3" />
         <span className="font-ui text-xs font-bold uppercase tracking-widest text-gray-500">Loading Studio Tasks...</span>
       </div>
     );
@@ -307,7 +307,7 @@ export default function VendorTasks() {
             exit={{ opacity: 0, y: -20, x: "-50%" }}
             className="fixed top-6 left-1/2 z-[100] bg-gray-900 shadow-2xl rounded-2xl px-6 py-4 flex items-center gap-3"
           >
-            <TickCircle className="w-6 h-6 text-emerald-400" />
+            <TickCircle color="currentColor" className="w-6 h-6 text-emerald-400" />
             <span className="font-ui text-[10px] uppercase tracking-widest font-black text-white">{toastMessage}</span>
           </motion.div>
         )}
@@ -380,7 +380,7 @@ export default function VendorTasks() {
         {displayedTasks.length === 0 ? (
           <div className="py-32 flex flex-col items-center justify-center text-center">
             <div className="w-24 h-24 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-6">
-              <TickCircle className="w-12 h-12" />
+              <TickCircle color="currentColor" className="w-12 h-12" />
             </div>
             <h2 className="font-display font-black text-4xl text-gray-900 mb-2">Queue Clear</h2>
             <p className="font-editorial italic text-gray-500 text-xl">
@@ -447,7 +447,7 @@ export default function VendorTasks() {
       <AnimatePresence>
         {fullscreenImage && (
           <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 bg-black/95 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-            <button onClick={() => setFullscreenImage(null)} className="absolute top-6 right-6 p-4 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"><CloseSquare className="w-8 h-8"/></button>
+            <button onClick={() => setFullscreenImage(null)} className="absolute top-6 right-6 p-4 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"><CloseSquare color="currentColor" className="w-8 h-8"/></button>
             <motion.img 
               initial={{scale:0.9, opacity:0}} animate={{scale:1, opacity:1}} exit={{scale:0.9, opacity:0}}
               src={fullscreenImage} 
@@ -455,7 +455,7 @@ export default function VendorTasks() {
               className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl" 
             />
             <button className="absolute bottom-10 px-8 py-4 bg-white text-gray-900 rounded-full font-ui text-[11px] uppercase tracking-widest font-black shadow-2xl flex items-center gap-2 hover:bg-gray-100">
-              <DocumentDownload className="w-5 h-5"/> Download Image
+              <DocumentDownload color="currentColor" className="w-5 h-5"/> Download Image
             </button>
           </motion.div>
         )}
@@ -525,7 +525,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
                       <img src={img} alt={`Asset ${idx}`} className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover/img:scale-110" />
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/img:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
                         <button onClick={() => onImageClick(img)} className="p-3 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/40 transition-colors shadow-lg" title="View Fullscreen">
-                          <Maximize className="w-5 h-5" />
+                          <Maximize color="currentColor" className="w-5 h-5" />
                         </button>
                         {!isCakeDesign && (
                           <a
@@ -536,7 +536,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
                             className="p-2.5 bg-blue-500/80 backdrop-blur-md rounded-full text-white hover:bg-blue-500 transition-colors shadow-lg"
                             title="Download this photo"
                           >
-                            <DocumentDownload className="w-4 h-4" />
+                            <DocumentDownload color="currentColor" className="w-4 h-4" />
                           </a>
                         )}
                         <span className="font-ui text-[8px] font-black uppercase tracking-widest text-amber-300">{label}</span>
@@ -577,7 +577,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
                     }}
                     className="w-full py-3.5 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-ui text-[10px] uppercase tracking-widest font-black flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg"
                   >
-                    <DocumentDownload className="w-4 h-4" />
+                    <DocumentDownload color="currentColor" className="w-4 h-4" />
                     Download All Customer Photos ({p.gallery.filter((_: string, i: number) => !(i === 0 && (p.designImageUrl || task.designImageUrl))).length})
                   </button>
                 )}
@@ -589,7 +589,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
                     rel="noopener noreferrer"
                     className="w-full py-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 rounded-xl font-ui text-[9px] uppercase tracking-widest font-black flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
                   >
-                    <DocumentDownload className="w-3.5 h-3.5" />
+                    <DocumentDownload color="currentColor" className="w-3.5 h-3.5" />
                     View Cake Design Reference
                   </a>
                 )}
@@ -604,7 +604,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
             {/* Hover Action */}
             <div className="absolute inset-0 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center gap-4 z-10">
               <button onClick={() => onImageClick(p.designImageUrl || task.designImageUrl || task.image || p.image || p.gallery?.[0])} className="p-4 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/40 transition-colors shadow-2xl border border-white/40" title="View Fullscreen">
-                <Maximize className="w-6 h-6" />
+                <Maximize color="currentColor" className="w-6 h-6" />
               </button>
             </div>
             
@@ -669,7 +669,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
                   className="text-gray-400 hover:text-indigo-600 transition-colors p-1"
                   title="Copy Order ID"
                 >
-                  {copied ? <TickSquare className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                  {copied ? <TickSquare color="currentColor" className="w-4 h-4 text-emerald-600" /> : <Copy color="currentColor" className="w-4 h-4" />}
                 </button>
               )}
             </div>
@@ -687,7 +687,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
         <div className="grid grid-cols-2 gap-4 mb-6">
           <div className={`p-4 rounded-2xl border ${isUrgent && !isCompleted ? 'bg-rose-50 border-rose-200' : isCompleted ? 'bg-emerald-50 border-emerald-100' : 'bg-amber-50/50 border-amber-200/70'}`}>
             <p className={`font-ui text-[9px] uppercase tracking-widest font-black mb-1 flex items-center gap-1.5 ${isUrgent && !isCompleted ? 'text-rose-600' : isCompleted ? 'text-emerald-600' : 'text-amber-800'}`}>
-              <Clock className="w-3.5 h-3.5"/> {isCompleted ? 'Delivery Status' : 'Target SLA'}
+              <Clock color="currentColor" className="w-3.5 h-3.5"/> {isCompleted ? 'Delivery Status' : 'Target SLA'}
             </p>
             <p className={`font-display font-black text-xl ${isUrgent && !isCompleted ? 'text-rose-600' : isCompleted ? 'text-emerald-600' : 'text-gray-900'}`}>{timeLeftStr}</p>
             {!isCompleted && o.targetDate && (
@@ -699,7 +699,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
 
           <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200/80">
             <p className="font-ui text-[9px] uppercase tracking-widest font-black text-gray-500 mb-1 flex items-center gap-1.5">
-              <Location className="w-3.5 h-3.5 text-indigo-600"/> Destination
+              <Location color="currentColor" className="w-3.5 h-3.5 text-indigo-600"/> Destination
             </p>
             <p className="font-display font-black text-lg text-gray-900 leading-tight">{o.branch?.name || 'Main Kitchen'}</p>
             <p className="font-ui text-[9px] font-bold text-gray-500 mt-1">Deliver to Decorator Counter</p>
@@ -709,7 +709,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
         {/* Sales Instructions Box — only show if Sanket Bhai provided real instructions */}
         {!isCompleted && (task.instructions || p.notes) && (
           <div className="mb-6 p-5 bg-purple-50/80 rounded-2xl border-2 border-purple-200/80 flex gap-3.5 text-purple-950 shadow-sm">
-            <Danger className="w-6 h-6 text-purple-600 shrink-0 mt-0.5" />
+            <Danger color="currentColor" className="w-6 h-6 text-purple-600 shrink-0 mt-0.5" />
             <div>
               <p className="font-ui text-[9px] uppercase tracking-widest font-black text-purple-800 mb-1">
                 💬 Sales Instructions & Special Requirements
@@ -725,7 +725,7 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
         <div className="pt-4 border-t border-gray-100 mt-auto">
           {s === 'ready' || s === 'ready_for_pickup' || isCompleted ? (
             <div className="w-full py-5 rounded-2xl bg-emerald-100/80 border-2 border-emerald-300 text-emerald-800 font-ui text-[11px] uppercase tracking-widest font-black flex items-center justify-center gap-2 shadow-sm">
-              <TickCircle className="w-5 h-5 text-emerald-600" />
+              <TickCircle color="currentColor" className="w-5 h-5 text-emerald-600" />
               Ready for Pickup (Submitted to Branch)
             </div>
           ) : (
@@ -745,9 +745,9 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
                 <>
-                  {btnAction === 'ACCEPTED' && <Flash className="w-4 h-4" />}
-                  {btnAction === 'MAKING' && <Play className="w-4 h-4" />}
-                  {btnAction === 'READY_FOR_PICKUP' && <BagTick className="w-4 h-4" />}
+                  {btnAction === 'ACCEPTED' && <Flash color="currentColor" className="w-4 h-4" />}
+                  {btnAction === 'MAKING' && <Play color="currentColor" className="w-4 h-4" />}
+                  {btnAction === 'READY_FOR_PICKUP' && <BagTick color="currentColor" className="w-4 h-4" />}
                 </>
               )}
               {isUpdating ? 'UPDATING...' : btnLabel}

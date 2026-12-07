@@ -70,7 +70,7 @@ function DialogContent({
               />
             }
           >
-            <CloseSquare
+            <CloseSquare color="currentColor"
             />
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>

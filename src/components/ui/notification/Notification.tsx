@@ -55,7 +55,7 @@ export const NotificationEmptyState = React.forwardRef<
     {...props}
   >
     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-      <Notification className="h-6 w-6 text-muted-foreground opacity-50" />
+      <Notification color="currentColor" className="h-6 w-6 text-muted-foreground opacity-50" />
     </div>
     <p className="mt-4 text-sm font-semibold text-foreground">No notifications</p>
     <p className="mt-1 text-xs text-muted-foreground">You're all caught up!</p>
@@ -141,7 +141,7 @@ export const NotificationCard = React.forwardRef<HTMLDivElement, NotificationCar
                   href={notification.actionUrl} 
                   className="text-xs font-medium text-primary hover:underline flex items-center gap-0.5 ml-auto"
                 >
-                  View Details <ArrowRight2 className="h-3 w-3" />
+                  View Details <ArrowRight2 color="currentColor" className="h-3 w-3" />
                 </a>
               )}
             </div>
@@ -156,7 +156,7 @@ export const NotificationCard = React.forwardRef<HTMLDivElement, NotificationCar
                className="p-1 rounded text-muted-foreground hover:bg-secondary hover:text-foreground"
                title="Mark as read"
              >
-               <TickSquare className="h-3.5 w-3.5" />
+               <TickSquare color="currentColor" className="h-3.5 w-3.5" />
              </button>
            )}
            {onArchive && (
@@ -165,7 +165,7 @@ export const NotificationCard = React.forwardRef<HTMLDivElement, NotificationCar
                className="p-1 rounded text-muted-foreground hover:bg-secondary hover:text-foreground"
                title="Archive"
              >
-               <CloseCircle className="h-3.5 w-3.5" />
+               <CloseCircle color="currentColor" className="h-3.5 w-3.5" />
              </button>
            )}
         </div>

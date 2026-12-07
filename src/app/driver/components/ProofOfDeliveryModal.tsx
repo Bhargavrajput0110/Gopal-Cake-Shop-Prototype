@@ -41,7 +41,7 @@ export function ProofOfDeliveryModal({ onClose, onConfirm, expectedAmount, payme
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 hover:bg-muted rounded-full shrink-0" title="Close">
-            <CloseSquare className="w-6 h-6 text-muted-foreground" />
+            <CloseSquare color="currentColor" className="w-6 h-6 text-muted-foreground" />
           </button>
         </div>
 
@@ -65,7 +65,7 @@ export function ProofOfDeliveryModal({ onClose, onConfirm, expectedAmount, payme
                     paymentMode === 'UPI' ? 'bg-sky-600 text-white shadow-sm' : 'text-amber-900 hover:bg-amber-200/50'
                   }`}
                 >
-                  <Mobile className="w-4 h-4" /> UPI QR Code
+                  <Mobile color="currentColor" className="w-4 h-4" /> UPI QR Code
                 </button>
                 <button
                   type="button"
@@ -74,7 +74,7 @@ export function ProofOfDeliveryModal({ onClose, onConfirm, expectedAmount, payme
                     paymentMode === 'CASH' ? 'bg-emerald-600 text-white shadow-sm' : 'text-amber-900 hover:bg-amber-200/50'
                   }`}
                 >
-                  <Money className="w-4 h-4" /> Cash Collection
+                  <Money color="currentColor" className="w-4 h-4" /> Cash Collection
                 </button>
               </div>
 
@@ -123,7 +123,7 @@ export function ProofOfDeliveryModal({ onClose, onConfirm, expectedAmount, payme
               }`}
               onClick={() => fileInputRef.current?.click()}
             >
-              {hasPhoto ? <TickSquare className="w-7 h-7 text-emerald-600" /> : <Camera className="w-7 h-7" />}
+              {hasPhoto ? <TickSquare color="currentColor" className="w-7 h-7 text-emerald-600" /> : <Camera color="currentColor" className="w-7 h-7" />}
               <span className="font-bold text-xs">{hasPhoto ? 'Photo Attached ✅' : 'Tap to Take Photo'}</span>
             </button>
             <input type="file" accept="image/*" capture="environment" className="hidden" ref={fileInputRef} onChange={handlePhotoUpload} />

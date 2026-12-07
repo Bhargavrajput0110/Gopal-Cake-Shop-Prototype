@@ -274,7 +274,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
             className="absolute top-3 left-3 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-xs font-bold border border-white/20 transition-all shadow-lg active:scale-95"
             aria-label="Back / Close"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft color="currentColor" size={16} />
             <span>Back</span>
           </button>
         )}
@@ -330,7 +330,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
             {isPhotoCake && (
               <div className="space-y-3">
                 <label className="font-ui text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
-                  <GalleryAdd className="w-4 h-4 text-primary" />
+                  <GalleryAdd color="currentColor" className="w-4 h-4 text-primary" />
                   Photo for Edible Print
                   <span className="text-primary normal-case text-[10px]">Required (Max 10)</span>
                 </label>
@@ -495,7 +495,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
               <div className="space-y-3 bg-purple-500/10 p-4 rounded-2xl border border-purple-500/30">
                 <label className="font-ui text-xs font-bold uppercase tracking-wider text-purple-950 flex items-center justify-between cursor-pointer">
                   <span className="flex items-center gap-2">
-                    <GalleryAdd className="w-4 h-4 text-purple-600" />
+                    <GalleryAdd color="currentColor" className="w-4 h-4 text-purple-600" />
                     Include Edible Photo Print? (Photo Cake)
                   </span>
                   <input 
@@ -525,7 +525,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
               {!(product.categoryId === 'design' || product.designId || product.category?.name === 'Design Cake') && (
                 <div className="space-y-3">
                   <label className="font-ui text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
-                    <GalleryAdd className="w-4 h-4 text-primary" />
+                    <GalleryAdd color="currentColor" className="w-4 h-4 text-primary" />
                     Cake Design Reference Images
                     <span className="text-muted-foreground normal-case text-[10px]">(Optional - Max 3)</span>
                   </label>

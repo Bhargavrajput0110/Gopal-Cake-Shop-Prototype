@@ -43,7 +43,7 @@ export function NotificationBell({
       <PopoverTrigger
         render={
           <Button variant="ghost" size="icon" className={cn("relative rounded-full", className)}>
-            <Notification className="h-5 w-5" />
+            <Notification color="currentColor" className="h-5 w-5" />
             <NotificationBadge count={unreadCount} />
             <span className="sr-only">Notifications</span>
           </Button>

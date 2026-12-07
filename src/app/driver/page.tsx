@@ -289,7 +289,7 @@ export default function DriverDashboard() {
             exit={{ opacity: 0, y: -20, x: "-50%" }}
             className="fixed top-24 left-1/2 z-[100] w-[90%] max-w-[400px] bg-white border border-emerald-100 shadow-[0_8px_32px_rgba(16,185,129,0.15)] rounded-2xl px-6 py-4 flex items-center gap-3"
           >
-            <TickCircle className="w-6 h-6 text-emerald-500 shrink-0" />
+            <TickCircle color="currentColor" className="w-6 h-6 text-emerald-500 shrink-0" />
             <span className="font-bold text-emerald-900 text-sm leading-tight">{toastMessage}</span>
           </motion.div>
         )}
@@ -304,16 +304,16 @@ export default function DriverDashboard() {
         <div className="flex items-center gap-2 sm:gap-4">
           {offlineQueue.length > 0 && (
             <span className="bg-amber-100 text-amber-700 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[8px] sm:text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 shadow-xs border border-amber-200">
-              <Refresh className="w-2.5 h-2.5 sm:w-3 sm:h-3 animate-spin" /> {offlineQueue.length} Pending
+              <Refresh color="currentColor" className="w-2.5 h-2.5 sm:w-3 sm:h-3 animate-spin" /> {offlineQueue.length} Pending
             </span>
           )}
           {isOnline ? (
             <span className="text-emerald-600 bg-emerald-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-emerald-100 flex items-center gap-1 text-[8px] sm:text-[9px] font-bold uppercase tracking-widest shadow-xs">
-              <Wifi className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> Online
+              <Wifi color="currentColor" className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> Online
             </span>
           ) : (
             <span className="text-rose-600 bg-rose-50 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full border border-rose-100 flex items-center gap-1 text-[8px] sm:text-[9px] font-bold uppercase tracking-widest shadow-xs">
-              <WifiSquare className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> Offline
+              <WifiSquare color="currentColor" className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> Offline
             </span>
           )}
         </div>
@@ -353,16 +353,16 @@ export default function DriverDashboard() {
       <div className="px-3 sm:px-6 pt-1 pb-1">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
            <div className="flex items-center gap-1 bg-blue-600 border border-blue-700 px-2.5 py-1 rounded-lg text-white font-black text-[9px] sm:text-[10px] uppercase tracking-wider shrink-0 shadow-xs">
-              <Shop className="w-3 h-3" /> Vendors ({vendorCount})
+              <Shop color="currentColor" className="w-3 h-3" /> Vendors ({vendorCount})
            </div>
            <div className="flex items-center gap-1 bg-purple-600 border border-purple-700 px-2.5 py-1 rounded-lg text-white font-black text-[9px] sm:text-[10px] uppercase tracking-wider shrink-0 shadow-xs">
-              <User className="w-3 h-3" /> Customers ({customerCount})
+              <User color="currentColor" className="w-3 h-3" /> Customers ({customerCount})
            </div>
            <div className="flex items-center gap-1 bg-orange-500 border border-orange-600 px-2.5 py-1 rounded-lg text-white font-black text-[9px] sm:text-[10px] uppercase tracking-wider shrink-0 shadow-xs">
-              <ArrowRight className="w-3 h-3" /> Transfers ({branchCount})
+              <ArrowRight color="currentColor" className="w-3 h-3" /> Transfers ({branchCount})
            </div>
            <div className="flex items-center gap-1 bg-emerald-500 border border-emerald-600 px-2.5 py-1 rounded-lg text-white font-black text-[9px] sm:text-[10px] uppercase tracking-wider shrink-0 shadow-xs">
-              <TickCircle className="w-3 h-3" /> Done ({completedTasks.length})
+              <TickCircle color="currentColor" className="w-3 h-3" /> Done ({completedTasks.length})
            </div>
         </div>
       </div>
@@ -403,7 +403,7 @@ export default function DriverDashboard() {
             ))
           ) : (
             <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} className="text-center p-12 bg-white/60 rounded-3xl border border-dashed border-secondary/30 flex flex-col items-center shadow-sm">
-              <BoxTick className="w-16 h-16 text-secondary/30 mb-3" />
+              <BoxTick color="currentColor" className="w-16 h-16 text-secondary/30 mb-3" />
               <p className="font-serif font-black text-2xl text-secondary">No open tasks</p>
               <p className="text-xs font-bold uppercase tracking-widest text-secondary/70 mt-1">Everything is assigned!</p>
             </motion.div>
@@ -415,7 +415,7 @@ export default function DriverDashboard() {
             ))
           ) : (
             <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} className="text-center p-12 bg-white/60 rounded-3xl border border-dashed border-emerald-500/30 flex flex-col items-center shadow-sm mt-4">
-              <Car className="w-16 h-16 text-emerald-500/30 mb-3" />
+              <Car color="currentColor" className="w-16 h-16 text-emerald-500/30 mb-3" />
               <p className="font-serif font-black text-2xl text-emerald-900">Standby</p>
               <p className="text-xs font-bold uppercase tracking-widest text-emerald-700/70 mt-1">No pending tasks right now.</p>
             </motion.div>
@@ -427,7 +427,7 @@ export default function DriverDashboard() {
             ))
           ) : (
             <motion.div initial={{opacity:0, scale:0.95}} animate={{opacity:1, scale:1}} className="text-center p-12 bg-white/60 rounded-3xl border border-dashed border-foreground/10 flex flex-col items-center shadow-sm mt-4">
-              <TickCircle className="w-16 h-16 text-foreground/20 mb-3" />
+              <TickCircle color="currentColor" className="w-16 h-16 text-foreground/20 mb-3" />
               <p className="font-serif font-black text-2xl text-foreground/60">No History</p>
               <p className="text-xs font-bold uppercase tracking-widest text-foreground/40 mt-1">You haven't completed tasks today.</p>
             </motion.div>

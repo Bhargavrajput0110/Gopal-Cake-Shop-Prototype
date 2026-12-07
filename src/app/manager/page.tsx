@@ -85,7 +85,7 @@ export default function ManagerDashboard() {
     return (
       <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
         <div className="bg-rose-50 p-8 rounded-[2rem] border border-rose-100 text-center max-w-md shadow-sm">
-          <Warning2 className="w-12 h-12 text-rose-500 mx-auto mb-4" />
+          <Warning2 color="currentColor" className="w-12 h-12 text-rose-500 mx-auto mb-4" />
           <h2 className="font-display text-2xl font-bold text-rose-900 mb-2">Failed to load Dashboard</h2>
           <p className="text-rose-700/80 mb-6">{error}</p>
           <button onClick={() => window.location.reload()} className="px-6 py-2 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition-colors">
@@ -123,7 +123,7 @@ export default function ManagerDashboard() {
           <div>
             <div className="flex items-center gap-3 mb-2 bg-white/60 w-fit pr-6 pl-2 py-2 rounded-full border border-gray-200/60 shadow-sm backdrop-blur-md">
               <div className="w-10 h-10 bg-gradient-to-tr from-amber-200 to-[var(--brand-champagne)] rounded-full flex items-center justify-center shadow-sm">
-                <Shop className="w-5 h-5 text-amber-900" variant="Bold" />
+                <Shop color="currentColor" className="w-5 h-5 text-amber-900" variant="Bold" />
               </div>
               <span className="text-3xl md:text-4xl font-black font-display tracking-tight text-gray-900 leading-none">
                 {selectedBranchName} Branch
@@ -134,7 +134,7 @@ export default function ManagerDashboard() {
           
           <div className="flex items-center gap-4 print:hidden">
             <button onClick={() => window.print()} className="px-4 py-2.5 bg-white/80 hover:bg-white text-[var(--foreground)] font-bold rounded-xl shadow-sm border border-[var(--border)] transition-all flex items-center gap-2 font-ui text-[10px] uppercase tracking-[0.2em] hover:-translate-y-0.5">
-              <DocumentDownload className="w-4 h-4" /> Export PDF
+              <DocumentDownload color="currentColor" className="w-4 h-4" /> Export PDF
             </button>
             <div className="bg-white/80 backdrop-blur-md border border-emerald-100 rounded-full px-4 py-2 shadow-sm font-ui text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700 flex items-center gap-2">
               <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]"></div>

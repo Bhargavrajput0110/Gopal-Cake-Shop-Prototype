@@ -317,7 +317,7 @@ export default function DesignLibraryPage() {
               Bulk Import
             </Button>
             <Button onClick={() => { setEditingDesign(null); setIsDesignModalOpen(true); }}>
-              <Add className="w-4 h-4 mr-2" /> Add Design
+              <Add color="currentColor" className="w-4 h-4 mr-2" /> Add Design
             </Button>
           </div>
         }

@@ -336,9 +336,9 @@ export default function CustomerOrdersPage() {
             <div>
               <h1 className="text-xl font-heading font-black text-[#2C1A14]">{userName}</h1>
               <div className="flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-0.5">
-                <span className="flex items-center gap-1"><User className="w-3.5 h-3.5" /> {user.email}</span>
+                <span className="flex items-center gap-1"><User color="currentColor" className="w-3.5 h-3.5" /> {user.email}</span>
                 <span className="hidden sm:inline text-muted-foreground/30">•</span>
-                <span className="flex items-center gap-1"><Call className="w-3.5 h-3.5" /> {userPhone}</span>
+                <span className="flex items-center gap-1"><Call color="currentColor" className="w-3.5 h-3.5" /> {userPhone}</span>
               </div>
             </div>
           </div>
@@ -350,7 +350,7 @@ export default function CustomerOrdersPage() {
               size="sm"
               className="rounded-xl border-[#2C1A14]/10 text-xs font-bold uppercase tracking-wider h-10 w-full md:w-auto"
             >
-              <Refresh className={`w-3.5 h-3.5 mr-1 ${fetching ? "animate-spin" : ""}`} />
+              <Refresh color="currentColor" className={`w-3.5 h-3.5 mr-1 ${fetching ? "animate-spin" : ""}`} />
               Refresh
             </Button>
             <Button
@@ -359,7 +359,7 @@ export default function CustomerOrdersPage() {
               size="sm"
               className="rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-100 text-xs font-bold uppercase tracking-wider h-10 w-full md:w-auto flex items-center justify-center gap-1"
             >
-              <Logout className="w-3.5 h-3.5" />
+              <Logout color="currentColor" className="w-3.5 h-3.5" />
               Logout
             </Button>
           </div>
@@ -370,7 +370,7 @@ export default function CustomerOrdersPage() {
           <div className="bg-gradient-to-r from-[#FAF6EE] to-[#F5EDD8] border border-[#D4AF37]/20 rounded-3xl p-6 mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div className="flex gap-4">
               <div className="w-10 h-10 rounded-2xl bg-[#D4AF37]/10 flex items-center justify-center text-[#D4AF37] shrink-0">
-                <Notification className="w-5 h-5" />
+                <Notification color="currentColor" className="w-5 h-5" />
               </div>
               <div className="space-y-1">
                 <h3 className="font-heading font-black text-base text-[#2C1A14]">Enable Order Updates</h3>
@@ -403,7 +403,7 @@ export default function CustomerOrdersPage() {
         ) : orders.length === 0 ? (
           <div className="text-center py-16 bg-white/60 border border-[#2C1A14]/5 rounded-3xl backdrop-blur-md flex flex-col items-center justify-center p-8">
             <div className="w-14 h-14 bg-gradient-to-tr from-[#2C1A14]/5 to-[#D4AF37]/5 rounded-full flex items-center justify-center text-[#D4AF37] mb-4">
-              <Bag className="w-6 h-6" />
+              <Bag color="currentColor" className="w-6 h-6" />
             </div>
             <h3 className="font-heading font-bold text-lg text-[#2C1A14]">No Orders Found</h3>
             <p className="text-xs text-muted-foreground max-w-sm mt-2 mb-6">We couldn&apos;t find any orders placed under your phone number. Start ordering now to see your history here!</p>
@@ -435,7 +435,7 @@ export default function CustomerOrdersPage() {
                   >
                     <div className="flex items-center gap-4">
                       <div className="w-10 h-10 rounded-xl bg-[#2C1A14]/5 flex items-center justify-center text-[#2C1A14] shrink-0">
-                        <Box className="w-5 h-5" />
+                        <Box color="currentColor" className="w-5 h-5" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
@@ -445,7 +445,7 @@ export default function CustomerOrdersPage() {
                           </span>
                         </div>
                         <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1.5">
-                          <Calendar2 className="w-3.5 h-3.5" />
+                          <Calendar2 color="currentColor" className="w-3.5 h-3.5" />
                           Ordered: {new Date(order.createdAt).toLocaleDateString(undefined, {
                             year: 'numeric',
                             month: 'short',
@@ -461,7 +461,7 @@ export default function CustomerOrdersPage() {
                         <p className="font-heading font-black text-[#2C1A14] text-base">₹{total.toFixed(2)}</p>
                       </div>
                       <div className="text-muted-foreground hover:text-[#2C1A14] p-1.5 bg-secondary/50 rounded-lg">
-                        {isExpanded ? <ArrowUp2 className="w-4 h-4" /> : <ArrowDown2 className="w-4 h-4" />}
+                        {isExpanded ? <ArrowUp2 color="currentColor" className="w-4 h-4" /> : <ArrowDown2 color="currentColor" className="w-4 h-4" />}
                       </div>
                     </div>
                   </div>
@@ -501,7 +501,7 @@ export default function CustomerOrdersPage() {
                               <h4 className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Order Details</h4>
                               
                               <div className="flex items-center gap-2 text-muted-foreground">
-                                <Clock className="w-4 h-4 shrink-0" />
+                                <Clock color="currentColor" className="w-4 h-4 shrink-0" />
                                 <div>
                                   <span className="font-semibold text-foreground">Target Date:</span>{" "}
                                   {dateTarget ? new Date(dateTarget).toLocaleDateString(undefined, {
@@ -516,7 +516,7 @@ export default function CustomerOrdersPage() {
                               </div>
 
                               <div className="flex items-center gap-2 text-muted-foreground">
-                                <Location className="w-4 h-4 shrink-0" />
+                                <Location color="currentColor" className="w-4 h-4 shrink-0" />
                                 <div>
                                   <span className="font-semibold text-foreground">Type:</span>{" "}
                                   {order.deliveryType ? order.deliveryType.toUpperCase() : "N/A"}
@@ -563,7 +563,7 @@ export default function CustomerOrdersPage() {
                                     size="sm"
                                     className="rounded-xl border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/5 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
                                   >
-                                    <Star1 className="w-3.5 h-3.5" />
+                                    <Star1 color="currentColor" className="w-3.5 h-3.5" />
                                     Write Review
                                   </Button>
                                   
@@ -573,7 +573,7 @@ export default function CustomerOrdersPage() {
                                     size="sm"
                                     className="rounded-xl border-[#2C1A14]/10 text-foreground hover:bg-[#2C1A14]/5 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
                                   >
-                                    <DocumentText className="w-3.5 h-3.5" />
+                                    <DocumentText color="currentColor" className="w-3.5 h-3.5" />
                                     Download Invoice
                                   </Button>
                                 </div>
@@ -633,7 +633,7 @@ export default function CustomerOrdersPage() {
                 onClick={() => setIsReviewOpen(false)}
                 className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"
               >
-                <CloseSquare className="w-5 h-5" />
+                <CloseSquare color="currentColor" className="w-5 h-5" />
               </button>
 
               <h3 className="font-heading font-black text-xl text-[#2C1A14] mb-4">Write a Review</h3>
@@ -670,7 +670,7 @@ export default function CustomerOrdersPage() {
                         onClick={() => setReviewRating(star)}
                         className="text-amber-500 hover:scale-110 transition-transform p-1"
                       >
-                        <Star1 className={`w-8 h-8 ${reviewRating >= star ? "fill-amber-500 text-amber-500" : "text-gray-200"}`} />
+                        <Star1 color="currentColor" className={`w-8 h-8 ${reviewRating >= star ? "fill-amber-500 text-amber-500" : "text-gray-200"}`} />
                       </button>
                     ))}
                   </div>
@@ -694,7 +694,7 @@ export default function CustomerOrdersPage() {
                   disabled={isSubmittingReview}
                   className="w-full bg-[#2C1A14] text-white hover:bg-[#D4AF37] h-11 rounded-xl font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2"
                 >
-                  {isSubmittingReview ? <Refresh2 className="w-4 h-4 animate-spin" /> : "Submit Review"}
+                  {isSubmittingReview ? <Refresh2 color="currentColor" className="w-4 h-4 animate-spin" /> : "Submit Review"}
                 </Button>
               </form>
             </motion.div>

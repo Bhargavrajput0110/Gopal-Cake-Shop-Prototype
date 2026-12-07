@@ -40,14 +40,14 @@ export function OrderTimelineViewer({ orderId }: { orderId: string }) {
     const act = action.toLowerCase()
     const state = nextState.toLowerCase()
 
-    if (act.includes('create') || state === 'NEW') return <Bag className="w-4 h-4 text-blue-500" />
-    if (act.includes('pay') || state.includes('pay')) return <TickCircle className="w-4 h-4 text-emerald-500" />
-    if (state.includes('chef') || state.includes('prepar') || state.includes('bak') || state.includes('decorat')) return <PlayCircle className="w-4 h-4 text-amber-500" />
-    if (state.includes('ready')) return <TickCircle className="w-4 h-4 text-emerald-600" />
-    if (state.includes('driver') || state.includes('way') || state.includes('deliver')) return <TruckFast className="w-4 h-4 text-purple-500" />
-    if (state.includes('cancel') || state.includes('fail')) return <Danger className="w-4 h-4 text-destructive" />
+    if (act.includes('create') || state === 'NEW') return <Bag color="currentColor" className="w-4 h-4 text-blue-500" />
+    if (act.includes('pay') || state.includes('pay')) return <TickCircle color="currentColor" className="w-4 h-4 text-emerald-500" />
+    if (state.includes('chef') || state.includes('prepar') || state.includes('bak') || state.includes('decorat')) return <PlayCircle color="currentColor" className="w-4 h-4 text-amber-500" />
+    if (state.includes('ready')) return <TickCircle color="currentColor" className="w-4 h-4 text-emerald-600" />
+    if (state.includes('driver') || state.includes('way') || state.includes('deliver')) return <TruckFast color="currentColor" className="w-4 h-4 text-purple-500" />
+    if (state.includes('cancel') || state.includes('fail')) return <Danger color="currentColor" className="w-4 h-4 text-destructive" />
     
-    return <Clock className="w-4 h-4 text-muted-foreground" />
+    return <Clock color="currentColor" className="w-4 h-4 text-muted-foreground" />
   }
 
   const formatStateName = (state: string) => {
@@ -84,7 +84,7 @@ export function OrderTimelineViewer({ orderId }: { orderId: string }) {
                 {/* Meta details */}
                 <div className="flex items-center gap-3 mt-3 pt-3 border-t text-[10px] text-muted-foreground font-medium">
                   <div className="flex items-center gap-1">
-                    <User className="w-3 h-3" />
+                    <User color="currentColor" className="w-3 h-3" />
                     {event.systemGenerated ? 'System' : (event.actor?.name || 'Unknown')}
                   </div>
                   {event.actor?.role && (

@@ -49,7 +49,7 @@ export default function NotificationsPage() {
       </div>
       <div className="flex items-center gap-3">
         <div className="p-2.5 bg-rose-100 text-rose-700 rounded-2xl">
-          <Notification className="w-6 h-6 animate-swing" />
+          <Notification color="currentColor" className="w-6 h-6 animate-swing" />
         </div>
         <div>
           <h1 className="text-3xl font-black text-foreground tracking-tight font-heading">
@@ -63,7 +63,7 @@ export default function NotificationsPage() {
 
       <div className="space-y-6">
         <h2 className="text-xs font-black text-gray-400 uppercase tracking-widest border-b pb-2 flex items-center gap-1.5">
-          <ShieldCross className="w-4 h-4 text-orange-500" /> Pending Permissions ({pendingOverrides.length})
+          <ShieldCross color="currentColor" className="w-4 h-4 text-orange-500" /> Pending Permissions ({pendingOverrides.length})
         </h2>
 
         <AnimatePresence>
@@ -74,7 +74,7 @@ export default function NotificationsPage() {
               animate={{ opacity: 1 }}
               className="bg-white border rounded-3xl p-12 text-center shadow-inner opacity-50 flex flex-col items-center justify-center"
             >
-              <ShieldTick className="w-12 h-12 text-muted-foreground mb-3" />
+              <ShieldTick color="currentColor" className="w-12 h-12 text-muted-foreground mb-3" />
               <p className="font-bold text-sm text-gray-700 uppercase tracking-wider">All Clear!</p>
               <p className="text-xs text-muted-foreground mt-1">No pending discount overrides require verification.</p>
             </motion.div>
@@ -142,14 +142,14 @@ export default function NotificationsPage() {
                           onClick={() => handleProcessOverride(order.id, 'approved')}
                           className="flex-1 md:flex-none px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/10 active:scale-95 transition-transform"
                         >
-                          <TickSquare className="w-4 h-4" /> Approve
+                          <TickSquare color="currentColor" className="w-4 h-4" /> Approve
                         </button>
                         <button
                           disabled={processingId === order.id}
                           onClick={() => handleProcessOverride(order.id, 'rejected')}
                           className="flex-1 md:flex-none px-4 py-3 bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-black uppercase tracking-widest flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
                         >
-                          <CloseSquare className="w-4 h-4" /> Reject
+                          <CloseSquare color="currentColor" className="w-4 h-4" /> Reject
                         </button>
                       </div>
 

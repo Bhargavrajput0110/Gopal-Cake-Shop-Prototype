@@ -132,7 +132,7 @@ export function SalesFilterBar(props: SalesFilterBarProps = {}) {
     <div className="relative z-30 bg-white/90 backdrop-blur-md pb-3 pt-2 -mx-4 px-4 sm:mx-0 sm:px-0 space-y-3 border-b border-black/5 sm:border-none">
       {/* Search Bar - iOS Style */}
       <div className="relative shrink-0">
-        <SearchNormal1 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/70 pointer-events-none" />
+        <SearchNormal1 color="currentColor" className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/70 pointer-events-none" />
         <input 
           value={localSearch} 
           onChange={e => setLocalSearch(e.target.value)} 
@@ -142,7 +142,7 @@ export function SalesFilterBar(props: SalesFilterBarProps = {}) {
         />
         {localSearch && (
           <button onClick={() => setLocalSearch("")} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground/50 hover:text-foreground transition-colors p-1">
-            <CloseSquare className="w-4 h-4" variant="Bold" />
+            <CloseSquare color="currentColor" className="w-4 h-4" variant="Bold" />
           </button>
         )}
       </div>

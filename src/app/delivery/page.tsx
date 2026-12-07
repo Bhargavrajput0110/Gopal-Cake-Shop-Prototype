@@ -70,7 +70,7 @@ export default function DeliveryPage() {
             exit={{ height: 0, opacity: 0 }}
             className="bg-rose-600 text-white font-ui text-[10px] uppercase tracking-[0.2em] font-black flex items-center justify-center py-3 gap-2 z-50 sticky top-0"
           >
-            <WifiSquare className="w-5 h-5" />
+            <WifiSquare color="currentColor" className="w-5 h-5" />
             NO INTERNET CONNECTION
           </motion.div>
         )}
@@ -97,12 +97,12 @@ export default function DeliveryPage() {
       <div className="bg-gray-100 min-h-screen">
         {isLoading ? (
           <div className="flex flex-col h-64 items-center justify-center text-gray-400">
-            <Refresh2 className="w-12 h-12 animate-spin text-gray-300 mb-4" />
+            <Refresh2 color="currentColor" className="w-12 h-12 animate-spin text-gray-300 mb-4" />
             <p className="font-ui text-[10px] uppercase tracking-[0.2em] font-black">Syncing Route...</p>
           </div>
         ) : isError ? (
           <div className="flex flex-col h-64 items-center justify-center text-rose-500">
-            <Danger className="w-16 h-16 mb-4" />
+            <Danger color="currentColor" className="w-16 h-16 mb-4" />
             <p className="font-display font-black text-3xl">Sync Error</p>
             <p className="text-sm opacity-80 mt-2 font-bold">{error?.message || "Could not fetch route"}</p>
           </div>
@@ -111,7 +111,7 @@ export default function DeliveryPage() {
             {activeTab === 'active' ? (
               myJobs.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-32 text-gray-400">
-                  <BoxTime className="w-20 h-20 mb-6 opacity-20" />
+                  <BoxTime color="currentColor" className="w-20 h-20 mb-6 opacity-20" />
                   <p className="font-display font-black text-2xl text-gray-500 mb-2">NO ACTIVE DELIVERIES</p>
                   <button onClick={() => setActiveTab('pool')} className="px-6 py-3 bg-white border-2 border-gray-200 rounded-full text-gray-600 font-ui text-[10px] uppercase tracking-[0.2em] font-black shadow-sm active:scale-95 transition-transform">Check Open Pool</button>
                 </div>
@@ -123,7 +123,7 @@ export default function DeliveryPage() {
             ) : (
               poolJobs.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-32 text-gray-400">
-                  <BoxTime className="w-20 h-20 mb-6 opacity-20" />
+                  <BoxTime color="currentColor" className="w-20 h-20 mb-6 opacity-20" />
                   <p className="font-display font-black text-2xl text-gray-500 mb-2">POOL IS EMPTY</p>
                   <p className="font-ui text-[10px] uppercase tracking-[0.2em] font-black opacity-70">Waiting for Kitchen...</p>
                 </div>

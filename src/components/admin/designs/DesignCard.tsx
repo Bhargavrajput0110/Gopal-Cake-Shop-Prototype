@@ -44,7 +44,7 @@ export function DesignCard({ design, onEdit, onClone, onStatusChange, onDeleteFo
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-            <Gallery className="w-8 h-8" />
+            <Gallery color="currentColor" className="w-8 h-8" />
           </div>
         )}
         
@@ -59,7 +59,7 @@ export function DesignCard({ design, onEdit, onClone, onStatusChange, onDeleteFo
             onClick={() => setMenuOpen(!menuOpen)}
             className="p-1.5 bg-background/80 backdrop-blur-sm rounded-md hover:bg-background transition-colors shadow-sm"
           >
-            <MoreSquare className="w-4 h-4" />
+            <MoreSquare color="currentColor" className="w-4 h-4" />
           </button>
           
           {menuOpen && (
@@ -73,20 +73,20 @@ export function DesignCard({ design, onEdit, onClone, onStatusChange, onDeleteFo
                   onClick={() => { setMenuOpen(false); onEdit(design); }}
                   className="w-full text-left px-3 py-2 text-sm hover:bg-muted flex items-center gap-2"
                 >
-                  <Edit2 className="w-3.5 h-3.5" /> Edit
+                  <Edit2 color="currentColor" className="w-3.5 h-3.5" /> Edit
                 </button>
                 <button 
                   onClick={() => { setMenuOpen(false); onClone(design); }}
                   className="w-full text-left px-3 py-2 text-sm hover:bg-muted flex items-center gap-2"
                 >
-                  <Copy className="w-3.5 h-3.5" /> Clone
+                  <Copy color="currentColor" className="w-3.5 h-3.5" /> Clone
                 </button>
                 {design.status !== 'TRASHED' && (
                   <button 
                     onClick={() => { setMenuOpen(false); onStatusChange(design, 'TRASHED'); }}
                     className="w-full text-left px-3 py-2 text-sm hover:bg-destructive/10 text-destructive flex items-center gap-2"
                   >
-                    <Archive className="w-3.5 h-3.5" /> Trash
+                    <Archive color="currentColor" className="w-3.5 h-3.5" /> Trash
                   </button>
                 )}
                 {design.status === 'TRASHED' && (
@@ -95,13 +95,13 @@ export function DesignCard({ design, onEdit, onClone, onStatusChange, onDeleteFo
                       onClick={() => { setMenuOpen(false); onStatusChange(design, 'ACTIVE'); }}
                       className="w-full text-left px-3 py-2 text-sm hover:bg-green-500/10 text-green-600 flex items-center gap-2"
                     >
-                      <Archive className="w-3.5 h-3.5" /> Restore
+                      <Archive color="currentColor" className="w-3.5 h-3.5" /> Restore
                     </button>
                     <button 
                       onClick={() => { setMenuOpen(false); onDeleteForever(design); }}
                       className="w-full text-left px-3 py-2 text-sm hover:bg-destructive/10 text-destructive flex items-center gap-2"
                     >
-                      <Archive className="w-3.5 h-3.5" /> Delete Forever
+                      <Archive color="currentColor" className="w-3.5 h-3.5" /> Delete Forever
                     </button>
                   </>
                 )}

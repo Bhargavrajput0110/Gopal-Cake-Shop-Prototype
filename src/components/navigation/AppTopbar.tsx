@@ -44,7 +44,7 @@ export function AppTopbar({
         {/* Search */}
         {showSearch && (
           <div className="relative w-full max-w-md hidden sm:block">
-            <SearchNormal1 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <SearchNormal1 color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
             <input
               type="search"
               placeholder={searchPlaceholder}

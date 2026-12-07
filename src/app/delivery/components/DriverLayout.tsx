@@ -23,7 +23,7 @@ export function DriverLayout({ children, isOffline, metrics }: DriverLayoutProps
       {/* Offline Banner */}
       {isOffline && (
         <div className="bg-destructive text-destructive-foreground font-bold text-sm py-2 px-4 flex justify-center items-center gap-2 shadow-md z-50 transition-all">
-          <WifiSquare className="w-4 h-4" />
+          <WifiSquare color="currentColor" className="w-4 h-4" />
           Connection Lost. Pending actions queued.
         </div>
       )}
@@ -74,19 +74,19 @@ export function DriverLayout({ children, isOffline, metrics }: DriverLayoutProps
       {/* Mobile Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 h-[4.5rem] glass-panel border-t border-[var(--border)] shadow-[0_-8px_30px_rgba(74,59,53,0.08)] flex justify-around items-center z-40 pb-safe rounded-t-[2rem]">
         <Link href="/delivery" className="flex flex-col items-center justify-center w-full h-full text-[var(--brand-champagne)]">
-          <Box className="w-6 h-6 mb-1" variant="Bold" />
+          <Box color="currentColor" className="w-6 h-6 mb-1" variant="Bold" />
           <span className="font-ui text-[9px] font-bold uppercase tracking-[0.2em]">Jobs</span>
         </Link>
         <button className="flex flex-col items-center justify-center w-full h-full text-[var(--muted-foreground)] hover:text-[var(--brand-champagne)] transition-colors">
-          <Map className="w-6 h-6 mb-1" />
+          <Map color="currentColor" className="w-6 h-6 mb-1" />
           <span className="font-ui text-[9px] font-bold uppercase tracking-[0.2em]">Map</span>
         </button>
         <button className="flex flex-col items-center justify-center w-full h-full text-[var(--muted-foreground)] hover:text-[var(--brand-champagne)] transition-colors">
-          <TickCircle className="w-6 h-6 mb-1" />
+          <TickCircle color="currentColor" className="w-6 h-6 mb-1" />
           <span className="font-ui text-[9px] font-bold uppercase tracking-[0.2em]">Done</span>
         </button>
         <Link href="/" className="flex flex-col items-center justify-center w-full h-full text-[var(--muted-foreground)] hover:text-[var(--brand-champagne)] transition-colors">
-          <Home2 className="w-6 h-6 mb-1" />
+          <Home2 color="currentColor" className="w-6 h-6 mb-1" />
           <span className="font-ui text-[9px] font-bold uppercase tracking-[0.2em]">Home</span>
         </Link>
       </nav>

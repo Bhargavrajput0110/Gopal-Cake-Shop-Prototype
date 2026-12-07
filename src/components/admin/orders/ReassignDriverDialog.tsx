@@ -42,7 +42,7 @@ export function ReassignDriverDialog({ orderId, isOpen, onClose, onSuccess }: Re
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Profile2User className="w-5 h-5 text-primary" />
+            <Profile2User color="currentColor" className="w-5 h-5 text-primary" />
             Reassign Delivery Driver
           </DialogTitle>
         </DialogHeader>
@@ -50,7 +50,7 @@ export function ReassignDriverDialog({ orderId, isOpen, onClose, onSuccess }: Re
         <div className="py-4 space-y-3 max-h-[60vh] overflow-y-auto">
           {isLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Refresh2 className="w-8 h-8 animate-spin text-primary" />
+              <Refresh2 color="currentColor" className="w-8 h-8 animate-spin text-primary" />
             </div>
           ) : drivers?.length === 0 ? (
             <p className="text-center text-muted-foreground py-4">No active drivers found.</p>
@@ -71,7 +71,7 @@ export function ReassignDriverDialog({ orderId, isOpen, onClose, onSuccess }: Re
                     <p className="font-bold text-sm">{driver.name}</p>
                     {driver.isSelf && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-800 border border-amber-400/40">
-                        <Crown className="w-3 h-3" variant="Bold" />
+                        <Crown color="currentColor" className="w-3 h-3" variant="Bold" />
                         Self-Assign
                       </span>
                     )}

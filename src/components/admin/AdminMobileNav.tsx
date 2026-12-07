@@ -17,7 +17,7 @@ export function AdminMobileNav() {
   return (
     <>
       <button onClick={() => setIsOpen(true)} className="md:hidden p-2 -ml-2 text-primary hover:bg-primary/10 rounded-lg transition-colors">
-        <HambergerMenu className="w-6 h-6" />
+        <HambergerMenu color="currentColor" className="w-6 h-6" />
       </button>
 
       <AnimatePresence>
@@ -35,7 +35,7 @@ export function AdminMobileNav() {
                 <p className="text-sm font-bold text-foreground mt-1 tracking-wide">Owner / Admin</p>
               </div>
               <button onClick={() => setIsOpen(false)} className="p-2 text-foreground hover:text-rose-500">
-                <CloseSquare className="w-6 h-6" />
+                <CloseSquare color="currentColor" className="w-6 h-6" />
               </button>
             </div>
             
@@ -70,7 +70,7 @@ export function AdminMobileNav() {
                 href="/" 
                 className="flex items-center gap-3 p-3.5 rounded-xl font-bold text-primary bg-primary/10 hover:bg-primary/20 transition-colors"
               >
-                <Home2 className="w-5 h-5 shrink-0" />
+                <Home2 color="currentColor" className="w-5 h-5 shrink-0" />
                 Back to Website
               </Link>
               <button 
@@ -79,7 +79,7 @@ export function AdminMobileNav() {
                 }}
                 className="flex items-center gap-3 p-3.5 rounded-xl font-bold text-rose-500 bg-rose-500/10 w-full hover:bg-rose-500/20 transition-colors cursor-pointer"
               >
-                <Logout className="w-5 h-5 shrink-0" />
+                <Logout color="currentColor" className="w-5 h-5 shrink-0" />
                 Sign Out
               </button>
             </div>

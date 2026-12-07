@@ -85,7 +85,7 @@ export default function AboutPage() {
               </p>
               
               <div className="w-14 h-14 rounded-full border border-[var(--border)] flex items-center justify-center animate-bounce shrink-0">
-                <ArrowDown2 className="w-5 h-5 text-[var(--brand-champagne)]" />
+                <ArrowDown2 color="currentColor" className="w-5 h-5 text-[var(--brand-champagne)]" />
               </div>
             </div>
           </motion.div>

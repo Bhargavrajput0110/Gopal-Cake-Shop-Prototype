@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { 
   Cake, 
   SearchNormal1, 
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { MediaGallery } from "@/components/admin/media/MediaGallery";
 import CloudinaryUploader from "@/components/ui/CloudinaryUploader";
+import { QuickInwardStockModal, StockBranchOption } from "@/components/admin/inventory/QuickInwardStockModal";
 import { motion, AnimatePresence } from "framer-motion";
 
 // Known canonical category ID for Fresh Cakes
@@ -103,6 +105,32 @@ export default function FreshCakesAdminPage() {
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Live Inventory Stock Connection
+  const [stockMap, setStockMap] = useState<Record<string, { totalInStock: number; byBranch: Record<string, { branchId: string; branchName: string; count: number }> }>>({});
+  const [stockSummary, setStockSummary] = useState({ freshCakesTotalInStock: 0, freshCakesExpiredCount: 0 });
+  const [stockBranches, setStockBranches] = useState<StockBranchOption[]>([]);
+  const [inwardModalProduct, setInwardModalProduct] = useState<Product | null>(null);
+
+  const fetchCatalogStock = async () => {
+    try {
+      const res = await fetch("/api/v1/admin/inventory/catalog-stock");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success) {
+        setStockMap(data.productStock || {});
+        setStockBranches(data.branches || []);
+        if (data.summary) {
+          setStockSummary({
+            freshCakesTotalInStock: data.summary.freshCakesTotalInStock || 0,
+            freshCakesExpiredCount: data.summary.freshCakesExpiredCount || 0,
+          });
+        }
+      }
+    } catch (err) {
+      console.warn("[Fresh Cakes] Could not fetch live inventory stock:", err);
+    }
+  };
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
@@ -147,6 +175,7 @@ export default function FreshCakesAdminPage() {
 
   useEffect(() => {
     fetchFreshCakes();
+    fetchCatalogStock();
   }, []);
 
   // Filtered List
@@ -407,15 +436,25 @@ export default function FreshCakesAdminPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/inventory">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 px-3.5 rounded-xl border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-950 font-bold text-xs"
+            >
+              <Box color="currentColor" className="w-4 h-4 mr-1.5" variant="Bold" />
+              Inventory ({stockSummary.freshCakesTotalInStock} in counter)
+            </Button>
+          </Link>
           <Button
             variant="outline"
             size="sm"
-            onClick={fetchFreshCakes}
+            onClick={() => { fetchFreshCakes(); fetchCatalogStock(); }}
             disabled={isLoading}
             className="h-10 px-3.5 rounded-xl border-black/10 hover:bg-black/5 text-[#3E2723]"
           >
-            <Refresh2 className={`w-4 h-4 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
+            <Refresh2 color="currentColor" className={`w-4 h-4 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
           </Button>
 
@@ -423,7 +462,7 @@ export default function FreshCakesAdminPage() {
             onClick={handleOpenCreateModal}
             className="h-10 px-5 rounded-xl bg-[#3E2723] hover:bg-[#2C1810] text-[#FFF9F2] font-bold shadow-md shadow-[#3E2723]/20 flex items-center gap-1.5 transition-all transform active:scale-95"
           >
-            <Add className="w-5 h-5" variant="Bold" />
+            <Add color="currentColor" className="w-5 h-5" variant="Bold" />
             <span>Add Fresh Cake</span>
           </Button>
         </div>
@@ -471,27 +510,29 @@ export default function FreshCakesAdminPage() {
             <div className="text-2xl sm:text-3xl font-black text-[#3E2723] mt-1">{stats.total}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-[#3E2723]/5 text-[#3E2723] flex items-center justify-center">
-            <Cake className="w-5 h-5 text-[#3E2723]" variant="Bold" />
+            <Cake color="currentColor" className="w-5 h-5 text-[#3E2723]" variant="Bold" />
           </div>
         </div>
 
         <div className="bg-white rounded-2xl p-4 border border-black/5 shadow-xs flex items-center justify-between">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-emerald-600">Active in Showcase</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-emerald-600">Active in Catalog</div>
             <div className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">{stats.active}</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <TickCircle className="w-5 h-5" variant="Bold" />
+            <TickCircle color="currentColor" className="w-5 h-5" variant="Bold" />
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-black/5 shadow-xs flex items-center justify-between">
+        <div className="bg-amber-50/60 rounded-2xl p-4 border border-amber-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-rose-500">Out of Stock</div>
-            <div className="text-2xl sm:text-3xl font-black text-rose-500 mt-1">{stats.inactive}</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-800">Live Counter Stock</div>
+            <div className="text-2xl sm:text-3xl font-black text-amber-950 mt-1">
+              {stockSummary.freshCakesTotalInStock} <span className="text-xs font-bold text-amber-700">units</span>
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
-            <CloseCircle className="w-5 h-5" variant="Bold" />
+          <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+            <Box color="currentColor" className="w-5 h-5" variant="Bold" />
           </div>
         </div>
 
@@ -510,7 +551,7 @@ export default function FreshCakesAdminPage() {
       <div className="bg-white rounded-2xl p-3 sm:p-4 border border-black/5 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
         {/* Search */}
         <div className="relative w-full md:w-80">
-          <SearchNormal1 className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <SearchNormal1 color="currentColor" className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search cake name, SKU, flavor..."
@@ -620,13 +661,13 @@ export default function FreshCakesAdminPage() {
       {/* Loading & Error States */}
       {isLoading ? (
         <div className="py-20 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-          <Refresh2 className="w-8 h-8 animate-spin text-[#C5A059]" />
+          <Refresh2 color="currentColor" className="w-8 h-8 animate-spin text-[#C5A059]" />
           <p className="text-sm font-semibold">Loading Fresh Counter Cakes...</p>
         </div>
       ) : error ? (
         <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Warning2 className="w-5 h-5 shrink-0" />
+            <Warning2 color="currentColor" className="w-5 h-5 shrink-0" />
             <span className="text-sm font-medium">{error}</span>
           </div>
           <Button variant="outline" size="sm" onClick={fetchFreshCakes} className="bg-white">
@@ -650,7 +691,7 @@ export default function FreshCakesAdminPage() {
             onClick={handleOpenCreateModal}
             className="rounded-xl bg-[#3E2723] text-white hover:bg-[#2C1810]"
           >
-            <Add className="w-4 h-4 mr-1.5" variant="Bold" /> Add First Fresh Cake
+            <Add color="currentColor" className="w-4 h-4 mr-1.5" variant="Bold" /> Add First Fresh Cake
           </Button>
         </div>
       ) : viewMode === "grid" ? (
@@ -738,27 +779,60 @@ export default function FreshCakesAdminPage() {
                   >
                     {product.availableForSale ? (
                       <>
-                        <Eye className="w-3.5 h-3.5" variant="Bold" />
+                        <Eye color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
                         <span>Enabled</span>
                       </>
                     ) : (
                       <>
-                        <EyeSlash className="w-3.5 h-3.5" variant="Bold" />
+                        <EyeSlash color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
                         <span>Disabled</span>
                       </>
                     )}
                   </button>
                 </div>
 
+                {/* Live Barcode Counter Stock Badge */}
+                {(() => {
+                  const stock = stockMap[product.id];
+                  const qty = stock?.totalInStock || 0;
+                  const branchPills = stock ? Object.values(stock.byBranch) : [];
+                  return (
+                    <div className={`px-2.5 py-1.5 rounded-xl border text-[11px] flex items-center justify-between gap-2 ${
+                      qty > 0
+                        ? "bg-amber-50/80 border-amber-200 text-amber-900"
+                        : "bg-black/[0.02] border-black/5 text-muted-foreground"
+                    }`}>
+                      <span className="font-bold flex items-center gap-1">
+                        <Box color="currentColor" className="w-3.5 h-3.5" variant="Bold" />
+                        {qty > 0 ? `${qty} barcode units` : "0 in counter stock"}
+                      </span>
+                      {branchPills.length > 0 && (
+                        <span className="text-[10px] font-semibold truncate">
+                          {branchPills.map((b) => `${b.branchName}: ${b.count}`).join(" · ")}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Actions */}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex items-center gap-1.5 pt-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setInwardModalProduct(product)}
+                    className="rounded-xl text-xs font-bold bg-amber-50/70 border-amber-200 text-amber-900 hover:bg-amber-100 px-2.5"
+                    title="Generate barcode counter stock in Inventory"
+                  >
+                    <Add color="currentColor" className="w-3.5 h-3.5 mr-1" /> Stock
+                  </Button>
                   <Button 
                     variant="outline" 
                     size="sm" 
                     onClick={() => handleOpenEditModal(product)}
                     className="flex-1 rounded-xl text-xs font-bold border-black/10 text-[#3E2723] hover:bg-black/5"
                   >
-                    <Edit2 className="w-3.5 h-3.5 mr-1 text-[#C5A059]" />
+                    <Edit2 color="currentColor" className="w-3.5 h-3.5 mr-1 text-[#C5A059]" />
                     Edit
                   </Button>
                   <Button 
@@ -768,7 +842,7 @@ export default function FreshCakesAdminPage() {
                     className="rounded-xl text-xs text-rose-600 hover:bg-rose-50 px-2.5"
                     title="Delete product"
                   >
-                    <Trash className="w-3.5 h-3.5" />
+                    <Trash color="currentColor" className="w-3.5 h-3.5" />
                   </Button>
                 </div>
               </div>
@@ -786,6 +860,7 @@ export default function FreshCakesAdminPage() {
                   <th className="py-3 px-4">SKU Code</th>
                   <th className="py-3 px-4">Price</th>
                   <th className="py-3 px-4">Placement</th>
+                  <th className="py-3 px-4">Counter Stock</th>
                   <th className="py-3 px-4">Availability</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
@@ -822,6 +897,28 @@ export default function FreshCakesAdminPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4">
+                      {(() => {
+                        const stock = stockMap[product.id];
+                        const qty = stock?.totalInStock || 0;
+                        return (
+                          <div className="flex items-center gap-2">
+                            <span className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-md ${
+                              qty > 0 ? "bg-amber-100 text-amber-900" : "bg-black/5 text-muted-foreground"
+                            }`}>
+                              {qty} pcs
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setInwardModalProduct(product)}
+                              className="text-[11px] font-bold text-[#3E2723] hover:underline"
+                            >
+                              + Stock
+                            </button>
+                          </div>
+                        );
+                      })()}
+                    </td>
+                    <td className="py-3 px-4">
                       <button
                         onClick={() => handleToggleAvailability(product)}
                         className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border transition-all ${
@@ -832,11 +929,11 @@ export default function FreshCakesAdminPage() {
                       >
                         {product.availableForSale ? (
                           <>
-                            <TickCircle className="w-3 h-3" variant="Bold" /> Available
+                            <TickCircle color="currentColor" className="w-3 h-3" variant="Bold" /> Available
                           </>
                         ) : (
                           <>
-                            <CloseCircle className="w-3 h-3" variant="Bold" /> Out of Stock
+                            <CloseCircle color="currentColor" className="w-3 h-3" variant="Bold" /> Out of Stock
                           </>
                         )}
                       </button>
@@ -848,7 +945,7 @@ export default function FreshCakesAdminPage() {
                         onClick={() => handleOpenEditModal(product)}
                         className="text-[#3E2723] hover:bg-black/5"
                       >
-                        <Edit2 className="w-4 h-4" />
+                        <Edit2 color="currentColor" className="w-4 h-4" />
                       </Button>
                       <Button
                         variant="ghost"
@@ -856,7 +953,7 @@ export default function FreshCakesAdminPage() {
                         onClick={() => setProductToDelete(product)}
                         className="text-rose-600 hover:bg-rose-50"
                       >
-                        <Trash className="w-4 h-4" />
+                        <Trash color="currentColor" className="w-4 h-4" />
                       </Button>
                     </td>
                   </tr>
@@ -886,7 +983,7 @@ export default function FreshCakesAdminPage() {
               <div className="flex items-center justify-between pb-4 border-b border-black/5">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-[#C5A059]/20 text-[#3E2723] flex items-center justify-center font-bold">
-                    <Cake className="w-5 h-5 text-[#C5A059]" variant="Bold" />
+                    <Cake color="currentColor" className="w-5 h-5 text-[#C5A059]" variant="Bold" />
                   </div>
                   <div>
                     <h2 className="text-lg font-black text-[#3E2723] font-serif">
@@ -901,7 +998,7 @@ export default function FreshCakesAdminPage() {
                   disabled={isSaving}
                   className="p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-black/5 transition-colors"
                 >
-                  <CloseSquare className="w-5 h-5" variant="Bold" />
+                  <CloseSquare color="currentColor" className="w-5 h-5" variant="Bold" />
                 </button>
               </div>
 
@@ -909,7 +1006,7 @@ export default function FreshCakesAdminPage() {
               <form onSubmit={handleSaveProduct} className="space-y-4 pt-4">
                 {formError && (
                   <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold flex items-center gap-2">
-                    <Warning2 className="w-4 h-4 shrink-0" />
+                    <Warning2 color="currentColor" className="w-4 h-4 shrink-0" />
                     <span>{formError}</span>
                   </div>
                 )}
@@ -1058,7 +1155,7 @@ export default function FreshCakesAdminPage() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <CloudPlus className="w-3.5 h-3.5 text-[#C5A059]" />
+                      <CloudPlus color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" />
                       <span>Upload Device</span>
                     </button>
                     <button
@@ -1070,7 +1167,7 @@ export default function FreshCakesAdminPage() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Gallery className="w-3.5 h-3.5 text-[#C5A059]" />
+                      <Gallery color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" />
                       <span>Media Library</span>
                     </button>
                     <button
@@ -1136,7 +1233,7 @@ export default function FreshCakesAdminPage() {
                           onClick={() => setFormThumbnail("")}
                           className="p-2 text-muted-foreground hover:text-foreground"
                         >
-                          <CloseSquare className="w-4 h-4" />
+                          <CloseSquare color="currentColor" className="w-4 h-4" />
                         </button>
                       )}
                     </div>
@@ -1207,7 +1304,7 @@ export default function FreshCakesAdminPage() {
                   >
                     {isSaving ? (
                       <>
-                        <Refresh2 className="w-4 h-4 mr-1.5 animate-spin" />
+                        <Refresh2 color="currentColor" className="w-4 h-4 mr-1.5 animate-spin" />
                         Saving...
                       </>
                     ) : editingProduct ? (
@@ -1233,6 +1330,18 @@ export default function FreshCakesAdminPage() {
         onClose={() => !isDeleting && setProductToDelete(null)}
         isLoading={isDeleting}
         variant="danger"
+      />
+
+      <QuickInwardStockModal
+        isOpen={!!inwardModalProduct}
+        mode="FRESH_BAKES"
+        product={inwardModalProduct}
+        branches={stockBranches}
+        onClose={() => setInwardModalProduct(null)}
+        onSuccess={(msg) => {
+          showToast(msg);
+          fetchCatalogStock();
+        }}
       />
     </div>
   );

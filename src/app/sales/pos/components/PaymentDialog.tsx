@@ -64,7 +64,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
     if (id === 'uma') return "Uma Char Rasta";
     if (id === 'khanderao') return "Khanderao Market";
     if (id === 'elora' || id === 'ellora') return "Ellora Park";
-    if (id === 'varasiya' || id === 'warashiya') return "Factory Warashiya";
+    if (id === 'varasiya' || id === 'warasiya' || id === 'warashiya') return "Factory Warasiya";
     return "Uma Char Rasta";
   }
   
@@ -380,11 +380,11 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                 
                 <div className="grid grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Calendar2 className="w-3 h-3"/> Target Date</label>
+                    <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Calendar2 color="currentColor" className="w-3 h-3"/> Target Date</label>
                     <input type="date" min={todayStr} value={targetDate} onChange={e => setTargetDate(e.target.value)} className="w-full bg-secondary/5 border-0 border-b-2 border-border/40 focus:border-primary focus:ring-0 px-3 py-3 font-serif text-lg transition-colors rounded-t-lg" />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Clock className="w-3 h-3"/> Target Time</label>
+                    <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Clock color="currentColor" className="w-3 h-3"/> Target Time</label>
                     <div className="flex gap-2">
                       <select 
                         value={selHour} 
@@ -420,7 +420,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
 
               {/* Customer Info */}
               <div className="space-y-6">
-                <h3 className="font-serif text-xl font-bold border-b border-border/40 pb-2 flex items-center gap-2"><User className="w-5 h-5 text-primary"/> Customer Details</h3>
+                <h3 className="font-serif text-xl font-bold border-b border-border/40 pb-2 flex items-center gap-2"><User color="currentColor" className="w-5 h-5 text-primary"/> Customer Details</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest">Full Name *</label>
@@ -439,7 +439,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
               {/* Address (If Delivery) */}
               {orderType === 'DELIVERY' && (
                 <div className="space-y-6 animate-in slide-in-from-top-4 fade-in duration-300">
-                  <h3 className="font-serif text-xl font-bold border-b border-border/40 pb-2 flex items-center gap-2"><Location className="w-5 h-5 text-primary"/> Delivery Address</h3>
+                  <h3 className="font-serif text-xl font-bold border-b border-border/40 pb-2 flex items-center gap-2"><Location color="currentColor" className="w-5 h-5 text-primary"/> Delivery Address</h3>
                   
                   <div className="space-y-4 relative z-50">
                     <div className="space-y-1">
@@ -644,7 +644,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
               
               {/* Internal Overrides */}
               <div className="space-y-4">
-                <h3 className="text-[10px] font-bold text-secondary uppercase tracking-[0.2em] flex items-center gap-2"><Warning2 className="w-3 h-3"/> POS Overrides</h3>
+                <h3 className="text-[10px] font-bold text-secondary uppercase tracking-[0.2em] flex items-center gap-2"><Warning2 color="currentColor" className="w-3 h-3"/> POS Overrides</h3>
                 
                 {/* Priority */}
                 <div className="flex bg-white rounded-full p-1 border border-border/40 shadow-sm">
@@ -664,7 +664,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                   <div className="flex gap-4 items-end">
                     <div className="flex-1 space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Tag className="w-3 h-3"/> Discount</label>
+                        <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Tag color="currentColor" className="w-3 h-3"/> Discount</label>
                         {isSalesperson && (
                           <span className="text-[9px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">Max 25% (Sales)</span>
                         )}
@@ -690,7 +690,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                   </div>
                   {isDiscountExceeded && (
                     <div className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300 p-2.5 rounded-xl flex items-start gap-1.5 animate-in fade-in">
-                      <Warning2 className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
+                      <Warning2 color="currentColor" className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />
                       <span>Salesperson discount is capped at 25% max ({discountType === 'PERCENT' ? '25%' : `₹${maxDiscountAmount.toFixed(2)}`}). For higher discounts, please contact Admin (Rishi Bhai).</span>
                     </div>
                   )}
@@ -718,13 +718,13 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
               {/* Payment Method */}
               <div className="grid grid-cols-3 gap-3">
                 <button onClick={() => setMethod('CASH')} className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all ${method === 'CASH' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
-                  <MoneyArchive className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">Cash</span>
+                  <MoneyArchive color="currentColor" className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">Cash</span>
                 </button>
                 <button onClick={() => setMethod('UPI')} className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all ${method === 'UPI' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
-                  <Mobile className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">UPI</span>
+                  <Mobile color="currentColor" className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">UPI</span>
                 </button>
                 <button onClick={() => setMethod('CARD')} className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all ${method === 'CARD' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
-                  <Card className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">Card</span>
+                  <Card color="currentColor" className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">Card</span>
                 </button>
               </div>
 
@@ -733,7 +733,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                 <div className="bg-gradient-to-b from-sky-50 to-blue-50/80 border-2 border-sky-300 p-4 rounded-2xl space-y-3 shadow-md animate-in fade-in zoom-in-95 duration-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <Mobile className="w-4 h-4 text-sky-700" />
+                      <Mobile color="currentColor" className="w-4 h-4 text-sky-700" />
                       <span className="font-black text-[11px] uppercase tracking-wider text-sky-900">Scan Paytm UPI QR</span>
                     </div>
                     <span className="text-[9px] font-black bg-sky-200 text-sky-900 px-2 py-0.5 rounded-full">GOPAL BAKERY</span>
@@ -779,7 +779,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
         {/* Checkout Error Banner — shown when API fails */}
         {checkoutError && (
           <div className="mx-6 md:mx-8 mb-0 p-4 bg-rose-50 border-2 border-rose-500 rounded-2xl flex items-start gap-3">
-            <Warning2 className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <Warning2 color="currentColor" className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
             <div className="flex-1">
               <p className="font-black text-rose-900 text-sm uppercase tracking-wide">Order Not Saved</p>
               <p className="font-bold text-rose-700 text-xs mt-1 leading-relaxed">{checkoutError}</p>

@@ -55,7 +55,7 @@ export default function AuthCallbackPage() {
           transition={{ repeat: Infinity, duration: 1.5, ease: "linear" }}
           className="w-12 h-12 bg-[#2C1A14] rounded-full mx-auto flex items-center justify-center shadow-md"
         >
-          <MagicStar className="w-6 h-6 text-white" />
+          <MagicStar color="currentColor" className="w-6 h-6 text-white" />
         </motion.div>
         <h1 className="text-xl font-heading font-bold text-[#2C1A14]">Finishing Authentication...</h1>
         <p className="text-xs text-muted-foreground">Confirming your session. You will be redirected shortly.</p>

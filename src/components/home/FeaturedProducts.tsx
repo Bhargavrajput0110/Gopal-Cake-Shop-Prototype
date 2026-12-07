@@ -484,7 +484,7 @@ export function FeaturedProducts() {
               View Full Menu
             </span>
             <span className="w-8 h-8 rounded-full border border-current flex items-center justify-center group-hover:bg-[var(--brand-deep-rose)] group-hover:border-[var(--brand-deep-rose)] group-hover:text-white transition-all duration-300">
-              <ArrowRight2 className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight2 color="currentColor" className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </span>
           </Link>
         </div>

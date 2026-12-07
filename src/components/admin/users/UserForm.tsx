@@ -324,7 +324,7 @@ export function UserForm({
                       : "bg-card hover:bg-emerald-500/10 hover:text-emerald-700 text-foreground border border-border"
                   }`}
                 >
-                  <TickCircle className="w-3.5 h-3.5" variant={isAllDeliverySelected ? "Bold" : "Linear"} />
+                  <TickCircle color="currentColor" className="w-3.5 h-3.5" variant={isAllDeliverySelected ? "Bold" : "Linear"} />
                   Select All
                 </button>
                 <button
@@ -340,7 +340,7 @@ export function UserForm({
             {/* Global delivery indicator */}
             {isAllDeliverySelected && (
               <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
-                <TickCircle className="w-4 h-4 text-emerald-600 shrink-0" variant="Bold" />
+                <TickCircle color="currentColor" className="w-4 h-4 text-emerald-600 shrink-0" variant="Bold" />
                 <span className="text-xs font-semibold text-emerald-800">
                   <strong>Global Delivery Driver:</strong> Covers all {allBranchIds.length} branches across Vadodara.
                 </span>
@@ -381,7 +381,7 @@ export function UserForm({
             {/* Warning if nothing selected */}
             {selectedDeliveryBranchIds.length === 0 && (
               <div className="flex items-center gap-1.5 text-xs text-destructive font-semibold mt-1">
-                <Warning2 className="w-4 h-4 shrink-0" />
+                <Warning2 color="currentColor" className="w-4 h-4 shrink-0" />
                 No branch selected — driver will have NO access to delivery tasks.
               </div>
             )}
@@ -406,7 +406,7 @@ export function UserForm({
             </select>
             {branchMissing && (
               <div className="flex items-center gap-1.5 text-xs text-destructive font-semibold mt-1">
-                <Warning2 className="w-3.5 h-3.5" />
+                <Warning2 color="currentColor" className="w-3.5 h-3.5" />
                 No branch assigned — this user will have NO access to branch features.
               </div>
             )}
@@ -415,7 +415,7 @@ export function UserForm({
 
         {isGlobal && (
           <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-            <TickCircle className="w-4 h-4 text-emerald-500 shrink-0" variant="Bold" />
+            <TickCircle color="currentColor" className="w-4 h-4 text-emerald-500 shrink-0" variant="Bold" />
             <span className="text-xs font-semibold text-emerald-700">
               Administrators have <strong>global access</strong> across all branches — no branch assignment needed.
             </span>
@@ -424,7 +424,7 @@ export function UserForm({
 
         {isVendor && (
           <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20">
-            <Warning2 className="w-4 h-4 text-amber-500 shrink-0" />
+            <Warning2 color="currentColor" className="w-4 h-4 text-amber-500 shrink-0" />
             <span className="text-xs font-semibold text-amber-700">
               Vendor accounts are not branch-scoped. They only see their assigned vendor tasks.
             </span>
@@ -465,11 +465,11 @@ export function UserForm({
             "Processing…"
           ) : isEditing ? (
             <>
-              <Save2 className="w-4 h-4" /> Save Changes
+              <Save2 color="currentColor" className="w-4 h-4" /> Save Changes
             </>
           ) : (
             <>
-              <Send className="w-4 h-4" /> Send Invite
+              <Send color="currentColor" className="w-4 h-4" /> Send Invite
             </>
           )}
         </button>

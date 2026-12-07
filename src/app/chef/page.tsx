@@ -400,7 +400,7 @@ export default function ChefDashboardPage() {
               <>
               <div className="flex flex-col items-end">
                 <div className="flex items-center justify-end gap-1.5 font-black text-base bg-black/20 px-2.5 py-1 rounded-lg">
-                  <Clock className="w-4 h-4 shrink-0" /> {timeLeftStr}
+                  <Clock color="currentColor" className="w-4 h-4 shrink-0" /> {timeLeftStr}
                 </div>
                 {order.timeTarget && (
                   <div className="text-right mt-1.5" suppressHydrationWarning>
@@ -439,7 +439,7 @@ export default function ChefDashboardPage() {
             <div className="flex flex-wrap items-center gap-1.5">
               {(order.createdByName || order.createdBy) && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 font-bold border border-blue-200 text-[10px]">
-                  <User size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
+                  <User color="currentColor" size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
                 </span>
               )}
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
@@ -455,7 +455,7 @@ export default function ChefDashboardPage() {
                     ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
                     : 'bg-rose-50 text-rose-700 border-rose-200'
                 }`}>
-                  <TruckFast size={11} variant="Bold" />
+                  <TruckFast color="currentColor" size={11} variant="Bold" />
                   {order.assignedDriverName ? `Driver: ${order.assignedDriverName}` : 'Driver: Unassigned'}
                   {order.deliveryAssignedByName && <span className="text-[9px] opacity-75 font-normal">(by {order.deliveryAssignedByName})</span>}
                 </span>
@@ -471,13 +471,13 @@ export default function ChefDashboardPage() {
           {/* Customer Delivery Address (for Delivery orders) */}
           {order.orderType === 'delivery' && (order.deliveryAddress || (order as any).delivery?.address) && (
             <div className="mb-3 p-2.5 bg-emerald-50 border-2 border-emerald-300 rounded-xl flex items-start gap-2 text-emerald-950">
-              <Location className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <Location color="currentColor" className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800">Delivery Destination</span>
                   {order.customerPhone && (
                     <a href={`tel:${order.customerPhone}`} className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-1">
-                      <Call className="w-3 h-3" /> {order.customerPhone}
+                      <Call color="currentColor" className="w-3 h-3" /> {order.customerPhone}
                     </a>
                   )}
                 </div>
@@ -571,7 +571,7 @@ export default function ChefDashboardPage() {
           {/* Pending Ingredients Warning */}
           {order.ingredientRequests && order.ingredientRequests.filter(r=>r.status==="pending").length > 0 && !isReady && (
             <div className="mt-4 p-3 bg-amber-50 border-2 border-amber-400 rounded-xl">
-              <p className="font-black text-amber-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1"><Warning2 className="w-4 h-4"/> WAITING ON INGREDIENTS</p>
+              <p className="font-black text-amber-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1"><Warning2 color="currentColor" className="w-4 h-4"/> WAITING ON INGREDIENTS</p>
               <p className="font-bold text-amber-800 text-sm">
                 {order.ingredientRequests.filter(r=>r.status==="pending").map(r => r.itemName).join(", ")}
               </p>
@@ -596,7 +596,7 @@ export default function ChefDashboardPage() {
           ) : !isReady ? (
             <>
               <button disabled={isUpdating} onClick={() => setShowMissingModal(order)} className="flex-1 py-4 bg-white border-2 border-rose-200 text-rose-700 font-black uppercase tracking-widest text-xs rounded-xl hover:bg-rose-50 active:scale-95 flex flex-col items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-wait">
-                <Warning2 className="w-5 h-5" /> Issue
+                <Warning2 color="currentColor" className="w-5 h-5" /> Issue
               </button>
               <button 
                 disabled={isUpdating}
@@ -607,7 +607,7 @@ export default function ChefDashboardPage() {
                   setIsUpdating(false);
                 }} 
                 className="flex-[2] py-4 bg-emerald-500 text-white font-black uppercase tracking-widest text-sm rounded-xl hover:bg-emerald-600 shadow-md active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-wait">
-                {isUpdating ? <span className="animate-pulse">UPDATING...</span> : <><TickCircle className="w-6 h-6" /> Mark Ready</>}
+                {isUpdating ? <span className="animate-pulse">UPDATING...</span> : <><TickCircle color="currentColor" className="w-6 h-6" /> Mark Ready</>}
               </button>
             </>
           ) : (
@@ -630,7 +630,7 @@ export default function ChefDashboardPage() {
                       ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
                       : 'bg-amber-100 text-amber-800 border border-amber-300'
                   }`}>
-                    <TruckFast size={11} variant="Bold" />
+                    <TruckFast color="currentColor" size={11} variant="Bold" />
                     {order.assignedDriverName ? (
                       <>
                         Driver: {order.assignedDriverName}
@@ -672,7 +672,7 @@ export default function ChefDashboardPage() {
             exit={{ opacity: 0, y: -20, x: "-50%" }}
             className="fixed top-6 left-1/2 z-[100] bg-gray-900 border border-gray-800 shadow-2xl rounded-2xl px-6 py-4 flex items-center gap-3"
           >
-            <TickCircle className="w-6 h-6 text-emerald-400" />
+            <TickCircle color="currentColor" className="w-6 h-6 text-emerald-400" />
             <span className="font-bold text-sm uppercase tracking-widest text-white">{toastMessage}</span>
           </motion.div>
         )}
@@ -683,7 +683,7 @@ export default function ChefDashboardPage() {
         <div className="px-3 sm:px-6 py-2 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 sm:gap-3">
           <div className="flex items-center justify-between w-full md:w-auto gap-3">
             <h1 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2">
-              <Reserve className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400" /> KDS Terminal
+              <Reserve color="currentColor" className="w-5 h-5 sm:w-6 sm:h-6 text-amber-400" /> KDS Terminal
             </h1>
             {isAdmin ? (
               <div className="flex items-center gap-2">
@@ -756,7 +756,7 @@ export default function ChefDashboardPage() {
               className={`p-1.5 rounded-lg border bg-gray-800 border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 transition-colors ${isRefreshing ? 'animate-spin text-amber-400' : ''}`}
               title="Refresh Tickets"
             >
-              <Refresh2 className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Refresh2 color="currentColor" className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
             <button 
               onClick={toggleMute} 
@@ -856,7 +856,7 @@ export default function ChefDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
               {queueOrders.length === 0 ? (
                 <div className="col-span-full py-32 flex flex-col items-center justify-center text-gray-400">
-                  <Reserve className="w-20 h-20 mb-4 opacity-20" />
+                  <Reserve color="currentColor" className="w-20 h-20 mb-4 opacity-20" />
                   <h3 className="text-3xl font-black mb-2 text-gray-300">
                     NO PENDING TICKETS
                   </h3>
@@ -883,7 +883,7 @@ export default function ChefDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
               {totalOrders.length === 0 ? (
                 <div className="col-span-full py-32 flex flex-col items-center justify-center text-gray-400">
-                  <Reserve className="w-20 h-20 mb-4 opacity-20" />
+                  <Reserve color="currentColor" className="w-20 h-20 mb-4 opacity-20" />
                   <h3 className="text-3xl font-black mb-2 text-gray-300">NO ORDERS FOUND</h3>
                   <p className="font-bold text-sm uppercase tracking-widest">Waiting for incoming tickets...</p>
                 </div>
@@ -905,7 +905,7 @@ export default function ChefDashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
             {myTasksOrders.length === 0 ? (
               <div className="col-span-full py-32 flex flex-col items-center justify-center text-gray-400">
-                <Refresh2 className="w-20 h-20 mb-4 opacity-20" />
+                <Refresh2 color="currentColor" className="w-20 h-20 mb-4 opacity-20" />
                 <h3 className="text-3xl font-black mb-2 text-gray-300">NO ONGOING TICKETS</h3>
                 <p className="font-bold text-sm uppercase tracking-widest">Accept an order from the tickets list</p>
               </div>
@@ -919,7 +919,7 @@ export default function ChefDashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6">
             {readyOrders.length === 0 ? (
               <div className="col-span-full py-32 flex flex-col items-center justify-center text-gray-400">
-                <Bag className="w-20 h-20 mb-4 opacity-20" />
+                <Bag color="currentColor" className="w-20 h-20 mb-4 opacity-20" />
                 <h3 className="text-3xl font-black mb-2 text-gray-300">NO READY ORDERS</h3>
               </div>
             ) : (
@@ -938,12 +938,12 @@ export default function ChefDashboardPage() {
               <div className="flex justify-between items-start mb-6 shrink-0 border-b-2 border-gray-100 pb-4">
                 <div>
                   <h3 className="text-3xl font-black text-rose-600 flex items-center gap-3 tracking-tight">
-                    <Warning2 className="w-8 h-8" />
+                    <Warning2 color="currentColor" className="w-8 h-8" />
                     REPORT ISSUE
                   </h3>
                   <p className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-2">Ticket #{showMissingModal.orderNumber || showMissingModal.id.slice(-6)}</p>
                 </div>
-                <button onClick={() => setShowMissingModal(null)} className="p-3 bg-gray-100 rounded-full hover:bg-gray-200"><CloseSquare className="w-6 h-6"/></button>
+                <button onClick={() => setShowMissingModal(null)} className="p-3 bg-gray-100 rounded-full hover:bg-gray-200"><CloseSquare color="currentColor" className="w-6 h-6"/></button>
               </div>
 
               <div className="overflow-y-auto flex-1 pr-2 custom-scrollbar space-y-6">
@@ -1001,7 +1001,7 @@ export default function ChefDashboardPage() {
       <AnimatePresence>
         {fullscreenImage && (
           <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 bg-black/95 backdrop-blur-md z-[100] flex items-center justify-center p-4">
-            <button onClick={() => setFullscreenImage(null)} className="absolute top-6 right-6 p-4 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"><CloseSquare className="w-8 h-8"/></button>
+            <button onClick={() => setFullscreenImage(null)} className="absolute top-6 right-6 p-4 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"><CloseSquare color="currentColor" className="w-8 h-8"/></button>
             <motion.img 
               initial={{scale:0.9, opacity:0}} animate={{scale:1, opacity:1}} exit={{scale:0.9, opacity:0}}
               src={fullscreenImage} 
@@ -1022,7 +1022,7 @@ export default function ChefDashboardPage() {
               @keyframes shrink { from { width: 100%; } to { width: 0%; } }
             `}} />
             <div className="flex items-start gap-3">
-              <div className="p-3 bg-emerald-100 text-emerald-600 rounded-full animate-bounce"><Reserve className="w-8 h-8" variant="Bold" /></div>
+              <div className="p-3 bg-emerald-100 text-emerald-600 rounded-full animate-bounce"><Reserve color="currentColor" className="w-8 h-8" variant="Bold" /></div>
               <div className="flex-1 mt-1">
                 <h4 className="font-black text-gray-900 text-xl tracking-tight leading-none uppercase">NEW TICKET!</h4>
                 {newOrderPopup.count > 1 ? (

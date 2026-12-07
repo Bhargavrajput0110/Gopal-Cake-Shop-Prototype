@@ -30,8 +30,8 @@ export function PauseModal({ item, onClose, onConfirm }: PauseModalProps) {
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-card border border-border shadow-lg rounded-xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="flex justify-between items-center p-4 border-b border-border bg-muted/30">
-          <h2 className="text-lg font-black uppercase flex items-center gap-2"><Pause className="w-5 h-5" /> Pause Item</h2>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted text-muted-foreground"><CloseSquare className="w-5 h-5" /></button>
+          <h2 className="text-lg font-black uppercase flex items-center gap-2"><Pause color="currentColor" className="w-5 h-5" /> Pause Item</h2>
+          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted text-muted-foreground"><CloseSquare color="currentColor" className="w-5 h-5" /></button>
         </div>
         <div className="p-4 space-y-4">
           <p className="text-sm font-bold text-muted-foreground">Select reason for pausing:</p>
@@ -88,8 +88,8 @@ export function IngredientRequestModal({ item, onClose, onConfirm }: IngredientR
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-card border border-border shadow-lg rounded-xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="flex justify-between items-center p-4 border-b border-border bg-amber-500/10 text-amber-600">
-          <h2 className="text-lg font-black uppercase flex items-center gap-2"><Warning2 className="w-5 h-5" /> Request Ingredient</h2>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-amber-500/20"><CloseSquare className="w-5 h-5" /></button>
+          <h2 className="text-lg font-black uppercase flex items-center gap-2"><Warning2 color="currentColor" className="w-5 h-5" /> Request Ingredient</h2>
+          <button onClick={onClose} className="p-2 rounded-full hover:bg-amber-500/20"><CloseSquare color="currentColor" className="w-5 h-5" /></button>
         </div>
         <div className="p-4 space-y-4">
           <select 
@@ -127,7 +127,7 @@ export function ImageModal({ imageUrl, onClose }: ImageModalProps) {
     <div className="fixed inset-0 z-[100] bg-black/95 flex flex-col animate-in fade-in duration-200">
       <div className="flex justify-end p-4">
         <button onClick={onClose} className="p-3 bg-white/10 rounded-full text-white hover:bg-white/20">
-          <CloseSquare className="w-6 h-6" />
+          <CloseSquare color="currentColor" className="w-6 h-6" />
         </button>
       </div>
       <div className="flex-1 flex items-center justify-center p-4 min-h-0">
