@@ -130,7 +130,7 @@ export default function AdminCategories() {
     }
   };
 
-  const confirmDelete = (id: string, categoryId: string) => {
+  const confirmDelete = (categoryId: string, _name?: string) => {
     setItemToDelete(categoryId);
   };
 

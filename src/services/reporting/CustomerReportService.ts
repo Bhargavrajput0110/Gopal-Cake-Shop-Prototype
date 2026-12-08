@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { getBranchFilterValues } from '@/lib/branches';
 import { CustomerMetricsDTO, ReportingFilters } from './types';
 
 export class CustomerReportService {
@@ -9,7 +10,7 @@ export class CustomerReportService {
     const where: any = {
       createdAt: { gte: startDate, lte: endDate }
     };
-    if (branchId) where.branchId = branchId;
+    if (branchId) where.branchId = { in: getBranchFilterValues(branchId) };
 
     const orders = await prisma.order.findMany({
       where,

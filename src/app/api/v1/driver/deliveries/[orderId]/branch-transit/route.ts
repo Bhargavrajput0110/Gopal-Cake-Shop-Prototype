@@ -50,6 +50,13 @@ export const PATCH = withApiHandler(async (ctx) => {
     )
   }
 
+  if (appRole === 'DELIVERY' && transfer.transportedBy && transfer.transportedBy !== user.id) {
+    return NextResponse.json(
+      { error: 'Forbidden: This transfer is assigned to another driver.' },
+      { status: 403 }
+    )
+  }
+
   if (transfer.status === 'IN_TRANSIT') {
     // Idempotent — already in transit, return success
     return NextResponse.json({ success: true, message: 'Transfer already in transit.', transferId })
@@ -64,20 +71,25 @@ export const PATCH = withApiHandler(async (ctx) => {
 
   const orderId = transfer.order.id
 
-  // Mark transfer as IN_TRANSIT
-  await prisma.$transaction(async (tx) => {
-    await tx.branchTransfer.update({
-      where: { id: transferId },
+  // Mark transfer as IN_TRANSIT atomically
+  const updated = await prisma.$transaction(async (tx) => {
+    const res = await tx.branchTransfer.updateMany({
+      where: {
+        id: transferId,
+        status: 'ACCEPTED',
+        ...(appRole === 'DELIVERY' ? { OR: [{ transportedBy: null }, { transportedBy: user.id }] } : {}),
+      },
       data: {
         status: 'IN_TRANSIT',
-        transportedBy: user.id,
+        transportedBy: transfer.transportedBy || user.id,
       }
     })
+    if (res.count === 0) return false
 
     // Assign driver to order if not already set
     await tx.order.update({
       where: { id: orderId },
-      data: { driverId: user.id }
+      data: { driverId: transfer.transportedBy || user.id }
     })
 
     // Publish outbox event for real-time staff dashboards
@@ -101,7 +113,15 @@ export const PATCH = withApiHandler(async (ctx) => {
       branchId: transfer.toBranchId,
       actorId: user.id,
     }, tx)
+    return true
   })
+
+  if (!updated) {
+    return NextResponse.json(
+      { error: 'Conflict: Transfer was already claimed or moved by another driver.' },
+      { status: 409 }
+    )
+  }
 
   // Fire outbox processor in background
   try {

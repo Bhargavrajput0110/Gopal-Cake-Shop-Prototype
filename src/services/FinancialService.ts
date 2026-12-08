@@ -26,49 +26,86 @@ export class FinancialService {
     notes?: string;
     actorId: string;
     role: Role;
+    capToOutstanding?: boolean;
   }) {
-    const { orderId, type, amount, method, referenceId, notes, actorId, role } = params;
+    const { orderId, type, amount, method, referenceId, notes, actorId, role, capToOutstanding = false } = params;
 
     // INVARIANTS
-    if (amount <= 0 && type !== 'WRITE_OFF') {
-      throw new Error('Ledger entry amount must be greater than 0');
+    if (!Number.isFinite(amount) || (amount <= 0 && type !== 'WRITE_OFF')) {
+      const err: any = new Error('Ledger entry amount must be greater than 0');
+      err.status = 400;
+      throw err;
     }
     if (!actorId) {
-      throw new Error('Manual financial actions require an actorId');
-    }
-
-    const summary = await FinancialService.calculateFinancialSummary(orderId);
-    
-    // Prevent overpayment
-    if (type === 'PAYMENT' && amount > summary.outstandingAmount) {
-      throw new Error(`Amount ₹${amount} exceeds the outstanding balance of ₹${summary.outstandingAmount}`);
-    }
-
-    const order = await prisma.order.findUnique({
-      where: { id: orderId }
-    });
-
-    if (!order) {
-      throw new Error(`Order ${orderId} not found`);
+      const err: any = new Error('Manual financial actions require an actorId');
+      err.status = 400;
+      throw err;
     }
 
     return await prisma.$transaction(async (tx) => {
+      // 0. Serialize concurrent ledger writes for this order via schema-independent Postgres advisory xact lock
+      if (typeof (tx as any).$executeRaw === 'function') {
+        await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pay:${orderId}`}))`;
+      }
+
       // 1. Check idempotency if referenceId is provided
       if (referenceId) {
         const existing = await tx.ledgerEntry.findUnique({
           where: { referenceId }
         });
         if (existing) {
+          if (existing.orderId !== orderId) {
+            const err: any = new Error('Conflict: Transaction referenceId belongs to a different record');
+            err.status = 409;
+            throw err;
+          }
           return existing; // Return existing successfully (idempotent skip)
         }
       }
 
-      // 2. Create Ledger Entry
+      // 2. Fetch fresh order & ledger inside lock to eliminate overpayment races
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { ledgerEntries: true, payments: true }
+      });
+
+      if (!order) {
+        const err: any = new Error(`Order ${orderId} not found`);
+        err.status = 404;
+        throw err;
+      }
+
+      const summary = await FinancialService.calculateFinancialSummary(order);
+      let effectiveAmount = amount;
+
+      // Prevent overpayment atomically inside locked transaction
+      if (type === 'PAYMENT') {
+        if (summary.outstandingAmount <= 0) {
+          const err: any = new Error('This order has already been fully paid and has no outstanding balance.');
+          err.status = 409;
+          throw err;
+        }
+        if (capToOutstanding) {
+          effectiveAmount = Math.min(amount, summary.outstandingAmount);
+          effectiveAmount = Math.round(effectiveAmount * 100) / 100;
+          if (effectiveAmount <= 0) {
+            const err: any = new Error('This order has already been fully paid and has no outstanding balance.');
+            err.status = 409;
+            throw err;
+          }
+        } else if (amount > summary.outstandingAmount) {
+          const err: any = new Error(`Amount ₹${amount} exceeds the outstanding balance of ₹${summary.outstandingAmount}`);
+          err.status = 400;
+          throw err;
+        }
+      }
+
+      // 3. Create Ledger Entry
       const entry = await tx.ledgerEntry.create({
         data: {
           orderId,
           type,
-          amount,
+          amount: effectiveAmount,
           method,
           status: 'SUCCESS', // Assuming synchronous success for now
           referenceId,
@@ -78,7 +115,7 @@ export class FinancialService {
         }
       });
 
-      // 3. Create Timeline (which emits TIMELINE_CREATED -> Notification Matrix)
+      // 4. Create Timeline (which emits TIMELINE_CREATED -> Notification Matrix)
       await TimelineService.create({
         orderId,
         actorId,
@@ -87,11 +124,11 @@ export class FinancialService {
         eventType: 'SYSTEM_ACTION',
         status: order.status,
         nextState: order.status,
-        note: `Recorded ${type} of ₹${amount} via ${method || 'INTERNAL'}. ${notes || ''}`,
+        note: `Recorded ${type} of ₹${effectiveAmount} via ${method || 'INTERNAL'}. ${notes || ''}`,
         reasonCode: referenceId || null
       }, tx as any);
 
-      // 4. Create Audit Log for deep financial transparency
+      // 5. Create Audit Log for deep financial transparency
       await tx.auditLog.create({
         data: {
           actorId,
@@ -177,8 +214,8 @@ export class FinancialService {
     // The amount actually owed left to pay
     // Adjust total to account for waivers and write-offs
     const effectiveTotal = Math.max(0, totalAmount - waivedAmount - writeOffAmount);
-    let outstandingAmount = effectiveTotal - paidAmount;
-    if (outstandingAmount < 0) outstandingAmount = 0; // Overpayments shouldn't show as negative due in normal flow, though they are prevented.
+    let outstandingAmount = Math.round((effectiveTotal - paidAmount) * 100) / 100;
+    if (outstandingAmount <= 0) outstandingAmount = 0; // Overpayments shouldn't show as negative due in normal flow, though they are prevented.
 
     let paymentStatus: FinancialSummary['paymentStatus'] = 'UNPAID';
     if (paidAmount >= effectiveTotal && effectiveTotal > 0) {

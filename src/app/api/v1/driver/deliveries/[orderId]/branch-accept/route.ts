@@ -44,17 +44,45 @@ export const PATCH = withApiHandler(async (ctx) => {
     return NextResponse.json({ error: 'Transfer already completed.' }, { status: 409 })
   }
 
+  if (transfer.transportedBy) {
+    if (transfer.transportedBy === user.id) {
+      return NextResponse.json({
+        success: true,
+        message: 'Transfer task already accepted by you.',
+        transferId,
+        orderId: transfer.order.id,
+      })
+    }
+    return NextResponse.json({ error: 'Conflict: Transfer has already been claimed by another driver.' }, { status: 409 })
+  }
+
+  if (transfer.status !== 'PENDING' && transfer.status !== 'ACCEPTED') {
+    return NextResponse.json(
+      { error: `Transfer cannot be accepted in status ${transfer.status}.` },
+      { status: 409 }
+    )
+  }
+
   const orderId = transfer.order.id
   const driverName = user.name || 'Driver'
 
-  await prisma.$transaction(async (tx) => {
-    // 1. Update transfer transportedBy
-    await tx.branchTransfer.update({
-      where: { id: transferId },
+  const claimed = await prisma.$transaction(async (tx) => {
+    // 1. Atomically claim unassigned transfer (prevents race condition overwriting transportedBy)
+    const claimResult = await tx.branchTransfer.updateMany({
+      where: {
+        id: transferId,
+        status: { in: ['PENDING', 'ACCEPTED'] },
+        transportedBy: null
+      },
       data: {
-        transportedBy: user.id
+        transportedBy: user.id,
+        status: 'ACCEPTED'
       }
     })
+
+    if (claimResult.count === 0) {
+      return false
+    }
 
     // 2. Assign driver to order
     await tx.order.update({
@@ -87,7 +115,16 @@ export const PATCH = withApiHandler(async (ctx) => {
       branchId: transfer.toBranchId,
       actorId: user.id,
     }, tx)
+
+    return true
   })
+
+  if (!claimed) {
+    return NextResponse.json(
+      { error: 'Conflict: Transfer was already claimed by another driver or is no longer available.' },
+      { status: 409 }
+    )
+  }
 
   return NextResponse.json({
     success: true,

@@ -83,6 +83,11 @@ export async function transferRawItemsBetweenBranches(
   const syncedItems: SyncedTransferItemRecord[] = [];
   let totalValue = 0;
 
+  // Pre-resolve source rows and acquire ALL source + destination advisory locks in lexicographical order
+  // BEFORE performing any UPDATE/CREATE to prevent Postgres 40P01 deadlocks on concurrent multi-item or bidirectional transfers.
+  const resolvedItems: Array<{ item: TransferLineInput; sourceRow: NonNullable<Awaited<ReturnType<typeof tx.rawIngredient.findFirst>>> }> = [];
+  const lockKeySet = new Set<string>();
+
   for (const item of params.items) {
     let sourceRow: Awaited<ReturnType<typeof tx.rawIngredient.findFirst>> = null;
 
@@ -106,20 +111,40 @@ export async function transferRawItemsBetweenBranches(
       throw new Error(`"${item.name || item.rawIngredientId}" was not found in ${fromLabel}.`);
     }
 
-    const available = Number(sourceRow.currentStock);
-    if (available < item.qty) {
+    const normName = sourceRow.name.trim().toLowerCase();
+    lockKeySet.add(`raw:${fromBranchId ?? 'CENTRAL'}:${normName}`);
+    lockKeySet.add(`raw:${toBranchId ?? 'CENTRAL'}:${normName}`);
+    resolvedItems.push({ item, sourceRow });
+  }
+
+  if (typeof (tx as any).$executeRaw === 'function') {
+    const sortedKeys = Array.from(lockKeySet).sort();
+    for (const key of sortedKeys) {
+      await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
+    }
+  }
+
+  for (const { item, sourceRow } of resolvedItems) {
+    const qtyDecimal = new Prisma.Decimal(Number(item.qty.toFixed(3)));
+    const deducted = await tx.rawIngredient.updateMany({
+      where: {
+        id: sourceRow.id,
+        currentStock: { gte: qtyDecimal },
+      },
+      data: {
+        currentStock: { decrement: qtyDecimal },
+      },
+    });
+
+    if (deducted.count === 0) {
+      const freshSource = await tx.rawIngredient.findUnique({ where: { id: sourceRow.id } });
+      const available = freshSource ? Number(freshSource.currentStock) : 0;
       throw new Error(
         `Insufficient stock for "${sourceRow.name}" in ${fromLabel}: available ${available} ${sourceRow.unit}, requested ${item.qty} ${sourceRow.unit}.`
       );
     }
 
-    const nextSourceStock = Number((available - item.qty).toFixed(3));
-    await tx.rawIngredient.update({
-      where: { id: sourceRow.id },
-      data: { currentStock: new Prisma.Decimal(nextSourceStock) },
-    });
-
-    // Increment existing destination item or create it inheriting full catalog metadata
+    // Increment existing destination item atomically or create it inheriting full catalog metadata
     const destRow = await tx.rawIngredient.findFirst({
       where: {
         name: { equals: sourceRow.name, mode: 'insensitive' },
@@ -134,11 +159,10 @@ export async function transferRawItemsBetweenBranches(
     let toIngredientId: string;
 
     if (destRow) {
-      const nextDestStock = Number((Number(destRow.currentStock) + item.qty).toFixed(3));
       const updatedDest = await tx.rawIngredient.update({
         where: { id: destRow.id },
         data: {
-          currentStock: new Prisma.Decimal(nextDestStock),
+          currentStock: { increment: qtyDecimal },
           ...(Number(destRow.costPerUnit) <= 0 && unitCost > 0
             ? { costPerUnit: new Prisma.Decimal(unitCost) }
             : {}),
@@ -159,7 +183,7 @@ export async function transferRawItemsBetweenBranches(
           subCategory: sourceRow.subCategory,
           variantLabel: sourceRow.variantLabel,
           unit: sourceRow.unit,
-          currentStock: new Prisma.Decimal(item.qty),
+          currentStock: qtyDecimal,
           minAlertLevel: sourceRow.minAlertLevel,
           costPerUnit: sourceRow.costPerUnit,
           sellingPrice: sourceRow.sellingPrice,

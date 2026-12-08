@@ -3,16 +3,41 @@ import { withApiHandler } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 
+const ALLOWED_INGREDIENT_STATUSES = [
+  'PENDING',
+  'IN_PROGRESS',
+  'FULFILLED',
+  'RESOLVED',
+  'DELIVERED',
+  'CANCELLED',
+] as const;
+
+const safeTextSchema = z
+  .string()
+  .trim()
+  .min(1, 'Field cannot be empty')
+  .max(200, 'Field is too long')
+  .refine((val) => !/[<>]/.test(val), 'HTML tags or angle brackets are not allowed');
+
 const IngredientRequestSchema = z.object({
-  itemCode: z.string(),
-  itemName: z.string(),
-  qty: z.number().optional(),
-  unit: z.string().optional()
+  itemCode: safeTextSchema,
+  itemName: safeTextSchema,
+  qty: z.number().finite().positive('Quantity must be greater than 0').optional(),
+  unit: z
+    .string()
+    .trim()
+    .max(50)
+    .refine((val) => !/[<>]/.test(val), 'HTML tags or angle brackets are not allowed')
+    .optional(),
 });
 
 const IngredientRequestUpdateSchema = z.object({
-  requestId: z.string(),
-  status: z.string()
+  requestId: z.string().trim().min(1),
+  status: z
+    .string()
+    .trim()
+    .transform((s) => s.toUpperCase())
+    .pipe(z.enum(ALLOWED_INGREDIENT_STATUSES)),
 });
 
 export const GET = withApiHandler(async ({ req, params, appRole }) => {
@@ -40,7 +65,12 @@ export const POST = withApiHandler(async ({ req, params, appRole, user }) => {
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
   const payload = IngredientRequestSchema.safeParse(body);
   if (!payload.success) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
 
@@ -66,7 +96,12 @@ export const PATCH = withApiHandler(async ({ req, params, appRole }) => {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
   const payload = IngredientRequestUpdateSchema.safeParse(body);
   if (!payload.success) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
 

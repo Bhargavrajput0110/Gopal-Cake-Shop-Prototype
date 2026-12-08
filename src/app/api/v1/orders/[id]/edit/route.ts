@@ -22,7 +22,12 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     }
 
     const { id } = await context.params
-    const updates = await req.json()
+    let updates: any
+    try {
+      updates = await req.json()
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
     
     const existingOrder = await prisma.order.findUnique({ 
       where: { id },
@@ -44,6 +49,20 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       return NextResponse.json({ error: 'Order is locked and cannot be edited. A chef has already accepted it.' }, { status: 400 })
     }
 
+    // Validate & normalize customerPhone if provided
+    let normalizedCustomerPhone: string | undefined = undefined;
+    if (updates.customerPhone !== undefined) {
+      if (typeof updates.customerPhone !== 'string' && typeof updates.customerPhone !== 'number') {
+        return NextResponse.json({ error: 'Invalid 10-digit phone number' }, { status: 400 });
+      }
+      const digits = String(updates.customerPhone).replace(/\D/g, '');
+      const normalized = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+      if (!/^\d{10}$/.test(normalized)) {
+        return NextResponse.json({ error: 'Invalid 10-digit phone number' }, { status: 400 });
+      }
+      normalizedCustomerPhone = normalized;
+    }
+
     // Determine what changed for the Audit Log
     const changes: any = {}
     
@@ -58,7 +77,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     }
 
     // Process Customer Details
-    if (updates.customerName !== undefined || updates.customerPhone !== undefined) {
+    if (updates.customerName !== undefined || normalizedCustomerPhone !== undefined) {
       if (existingOrder.customer) {
         let nameChanged = false;
         let phoneChanged = false;
@@ -66,14 +85,14 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
           changes.customerName = { old: existingOrder.customer.name, new: updates.customerName };
           nameChanged = true;
         }
-        if (updates.customerPhone !== undefined && updates.customerPhone !== existingOrder.customer.phone) {
-          changes.customerPhone = { old: existingOrder.customer.phone, new: updates.customerPhone };
+        if (normalizedCustomerPhone !== undefined && normalizedCustomerPhone !== existingOrder.customer.phone) {
+          changes.customerPhone = { old: existingOrder.customer.phone, new: normalizedCustomerPhone };
           phoneChanged = true;
         }
         
         if (nameChanged || phoneChanged) {
           const newName = updates.customerName !== undefined ? updates.customerName : existingOrder.customer.name;
-          const newPhone = updates.customerPhone !== undefined ? updates.customerPhone : existingOrder.customer.phone;
+          const newPhone = normalizedCustomerPhone !== undefined ? normalizedCustomerPhone : existingOrder.customer.phone;
           
           // Before updating customer, ensure phone doesn't conflict
           if (phoneChanged) {
@@ -139,9 +158,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     }
 
     // Only Admin or Manager can modify order financial totals during edit
+    // (Salesperson may also set initial quote pricing while order is still in QUOTE_DRAFT or QUOTE_SENT)
     const requestedTotal = updates.totalAmount !== undefined ? updates.totalAmount : updates.grandTotal;
     const requestedSubtotal = updates.subtotal !== undefined ? updates.subtotal : requestedTotal;
-    const canEditFinancials = ['ADMIN', 'MANAGER'].includes(role);
+    const isQuoteStage = existingOrder.status === 'QUOTE_DRAFT' || existingOrder.status === 'QUOTE_SENT';
+    const canEditFinancials = ['ADMIN', 'MANAGER'].includes(role) || (role === 'SALESPERSON' && isQuoteStage);
 
     if ((requestedTotal !== undefined || requestedSubtotal !== undefined) && !canEditFinancials) {
       return NextResponse.json(

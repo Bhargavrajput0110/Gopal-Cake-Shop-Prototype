@@ -1,14 +1,21 @@
 import { NextResponse } from 'next/server'
 import { withApiHandler, HandlerContext } from '@/lib/withApiHandler'
-import { CatalogService } from '@/services/CatalogService'
+import { CatalogService, hasUnsafeHtmlTags, isSafeCategoryImageUrl } from '@/services/CatalogService'
 import { z } from 'zod'
 
 const CategorySchema = z.object({
-  name: z.string().min(1),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Category name is required')
+    .refine((val) => !hasUnsafeHtmlTags(val), 'Category name must not contain HTML or script tags'),
   categoryId: z.string().optional(),
   slug: z.string().optional(),
   description: z.string().optional(),
-  imageUrl: z.string().nullish(),
+  imageUrl: z
+    .string()
+    .nullish()
+    .refine((val) => isSafeCategoryImageUrl(val), 'Invalid or unsafe image URL'),
   displayOrder: z.number().default(0),
   status: z.string().default('active')
 })

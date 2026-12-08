@@ -12,6 +12,26 @@ const handler = async (ctx: HandlerContext) => {
     return NextResponse.json({ error: 'Order ID is required' }, { status: 400 })
   }
 
+  const normalizedRole = ctx.appRole ? String(ctx.appRole).toUpperCase() : ''
+  if (!normalizedRole || normalizedRole.startsWith('VENDOR_')) {
+    return NextResponse.json({ error: 'Access denied' }, { status: 403 })
+  }
+
+  const isAdmin = normalizedRole === 'ADMIN' || normalizedRole === 'SUPER_ADMIN'
+  const isDelivery = normalizedRole === 'DELIVERY'
+  const isHotBakesChef =
+    normalizedRole === 'CHEF' &&
+    Boolean(
+      ctx.user &&
+        (ctx.user.phone === '9054090380' ||
+          ctx.user.name?.toLowerCase().includes('santosh') ||
+          ctx.user.name?.toLowerCase().includes('hot bake'))
+    )
+
+  if (!isAdmin && !isDelivery && !isHotBakesChef && !ctx.branchId) {
+    return NextResponse.json({ error: 'Access denied: No branch assigned' }, { status: 403 })
+  }
+
   const order = await prisma.order.findFirst({
     where: {
       OR: [
@@ -25,7 +45,8 @@ const handler = async (ctx: HandlerContext) => {
       ledgerEntries: true,
       items: {
         include: {
-          media: true
+          media: true,
+          product: { include: { category: true } }
         }
       }
     }
@@ -35,8 +56,37 @@ const handler = async (ctx: HandlerContext) => {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 })
   }
 
-  if (ctx.appRole !== 'ADMIN' && ctx.branchId && toBranchId(order.branchId) !== toBranchId(ctx.branchId)) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 })
+  if (!isAdmin) {
+    if (isDelivery) {
+      const deliveryScope = (ctx.user as any)?.deliveryScope
+      const isGlobalDriver =
+        deliveryScope === 'ALL' ||
+        deliveryScope === 'INTER_BRANCH' ||
+        (!deliveryScope && !ctx.branchId)
+      const isAssignedDriver = Boolean(order.driverId && order.driverId === ctx.user?.id)
+      const isSameBranch = Boolean(ctx.branchId && toBranchId(order.branchId) === toBranchId(ctx.branchId))
+      if (!isAssignedDriver && !isSameBranch && !isGlobalDriver) {
+        return NextResponse.json({ error: 'Access denied' }, { status: 403 })
+      }
+    } else if (isHotBakesChef) {
+      const hasHotBakesItem = order.items.some((item: any) => {
+        const name = (item.productName || item.product?.name || '').toLowerCase()
+        return (
+          item.product?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
+          item.product?.category?.slug === 'hot-bakes' ||
+          name.includes('puff') ||
+          name.includes('bake') ||
+          name.includes('hot bake') ||
+          name.includes('patties')
+        )
+      })
+      const isSameBranch = Boolean(ctx.branchId && toBranchId(order.branchId) === toBranchId(ctx.branchId))
+      if (!hasHotBakesItem && !isSameBranch) {
+        return NextResponse.json({ error: 'Access denied' }, { status: 403 })
+      }
+    } else if (!ctx.branchId || toBranchId(order.branchId) !== toBranchId(ctx.branchId)) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
+    }
   }
 
   const summary = await FinancialService.calculateFinancialSummary(order);

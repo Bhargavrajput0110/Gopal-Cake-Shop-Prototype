@@ -123,8 +123,10 @@ interface RawIngredient {
 export default function InventoryPage() {
   const { data: session, status: sessionStatus } = useSession();
   const role = ((session?.user as any)?.role || '').toUpperCase();
-  const isAdmin = role === "ADMIN" || Boolean(session?.user?.name?.toLowerCase().includes("rishi")) || (typeof window !== "undefined" && window.location.pathname.startsWith("/admin"));
+  const isAdmin = role === "ADMIN" || Boolean(session?.user?.name?.toLowerCase().includes("rishi"));
   const isSales = role === "SALESPERSON";
+  const isManager = role === "MANAGER";
+  const isBranchLocked = isSales || isManager;
   const userBranchId = (session?.user as any)?.branchId;
 
   // Granular Permission Evaluation (Customizable by Rishi Bhai in User Management)
@@ -498,14 +500,14 @@ export default function InventoryPage() {
       .catch(() => {});
   }, []);
 
-  // If salesperson, lock branch to assigned branch
+  // Lock branch to assigned branch for SALESPERSON and MANAGER
   useEffect(() => {
-    if (isSales && userBranchId && selectedBranch !== userBranchId) {
+    if (isBranchLocked && userBranchId && selectedBranch !== userBranchId) {
       setSelectedBranch(userBranchId);
       setInwardBranch(userBranchId);
       setRawBranch(userBranchId);
     }
-  }, [isSales, userBranchId, selectedBranch]);
+  }, [isBranchLocked, userBranchId, selectedBranch]);
 
   // Auto-switch to first permitted tab if current activeTab is restricted by Rishi Bhai
   useEffect(() => {
@@ -569,7 +571,7 @@ export default function InventoryPage() {
 
   // Synchronize modal defaults with selected filter
   const handleOpenInward = () => {
-    if (isSales && userBranchId) setInwardBranch(userBranchId);
+    if (isBranchLocked && userBranchId) setInwardBranch(userBranchId);
     else if (selectedBranch !== "ALL") setInwardBranch(selectedBranch);
     else if (branches.length > 0 && !inwardBranch) setInwardBranch(branches[0].id);
     setSelectedInwardProductId("");
@@ -577,27 +579,27 @@ export default function InventoryPage() {
   };
 
   const handleOpenHotBakes = () => {
-    if (isSales && userBranchId) setInwardBranch(userBranchId);
+    if (isBranchLocked && userBranchId) setInwardBranch(userBranchId);
     else if (selectedBranch !== "ALL") setInwardBranch(selectedBranch);
     else if (branches.length > 0 && !inwardBranch) setInwardBranch(branches[0].id);
     setShowHotBakesModal(true);
   };
 
   const handleOpenBrownie = () => {
-    if (isSales && userBranchId) setInwardBranch(userBranchId);
+    if (isBranchLocked && userBranchId) setInwardBranch(userBranchId);
     else if (selectedBranch !== "ALL") setInwardBranch(selectedBranch);
     else if (branches.length > 0 && !inwardBranch) setInwardBranch(branches[0].id);
     setShowBrownieModal(true);
   };
 
   const handleOpenPrep = () => {
-    if (isSales && userBranchId) setInwardBranch(userBranchId);
+    if (isBranchLocked && userBranchId) setInwardBranch(userBranchId);
     else if (selectedBranch !== "ALL") setInwardBranch(selectedBranch);
     setShowPrepModal(true);
   };
 
   const handleOpenRaw = (defaultCategory?: string, defaultSubGroup?: string) => {
-    if (isSales && userBranchId) setRawBranch(userBranchId);
+    if (isBranchLocked && userBranchId) setRawBranch(userBranchId);
     else if (selectedBranch !== "ALL") setRawBranch(selectedBranch);
     else setRawBranch("ALL");
     const cat = defaultCategory && defaultCategory !== "ALL"
@@ -1624,7 +1626,7 @@ export default function InventoryPage() {
         <div className="flex flex-col gap-2.5 p-3 sm:p-4 bg-card border border-[#E8D5C4]/90 dark:border-zinc-800 rounded-2xl shadow-xs">
           {/* Top Row: Outlet + Search */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-            {isSales ? (
+            {isBranchLocked ? (
               <div className="flex items-center gap-2 px-3.5 py-2 bg-primary/10 border border-primary/20 rounded-xl text-xs font-black text-primary">
                 <span>📍 Outlet:</span>
                 <span>{branches.find(b => b.id === (userBranchId || selectedBranch))?.name || "Assigned Branch"}</span>
@@ -2659,7 +2661,7 @@ export default function InventoryPage() {
           canPrep={canPrep}
           canRaw={canRaw}
           canEditDelete={canEditDelete}
-          isSales={isSales}
+          isSales={isBranchLocked}
           branches={branches}
           selectedBranch={selectedBranch}
           onBranchChange={setSelectedBranch}
@@ -2738,8 +2740,9 @@ export default function InventoryPage() {
         }}
         catalogItems={rawIngredients}
         branches={branches}
-        defaultBranchId={selectedBranch === "ALL" ? "CENTRAL" : selectedBranch}
-        isSales={isSales}
+        defaultBranchId={isBranchLocked && userBranchId ? userBranchId : (selectedBranch === "ALL" ? "CENTRAL" : selectedBranch)}
+        isSales={isBranchLocked}
+        submitUrl={isSales ? "/api/v1/sales/purchase-bills" : "/api/v1/admin/accounts/logbook"}
         lockedBranchName={branches.find((b) => b.id === (userBranchId || selectedBranch))?.name}
       />
 
@@ -2753,7 +2756,8 @@ export default function InventoryPage() {
         }}
         catalogItems={rawIngredients}
         branches={branches}
-        defaultFromBranchId={selectedBranch === "ALL" ? "CENTRAL" : selectedBranch}
+        defaultFromBranchId={!isAdmin && userBranchId ? userBranchId : (selectedBranch === "ALL" ? "CENTRAL" : selectedBranch)}
+        lockedFromBranchId={!isAdmin && userBranchId ? userBranchId : undefined}
       />
 
       {/* MODAL 1: Finished Cakes Inward (Barcodes & Best Before) */}
@@ -2787,7 +2791,7 @@ export default function InventoryPage() {
                   <Shop color="currentColor" size={16} className="text-[var(--brand-deep-rose)]" variant="Bold" />
                   <span>Select Branch *</span>
                 </label>
-                {isSales ? (
+                {isBranchLocked ? (
                   <div className="px-3.5 py-2.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-black text-primary flex items-center gap-2">
                     <span>📍</span>
                     <span>{branches.find(b => b.id === (userBranchId || inwardBranch))?.name || "Assigned Branch"}</span>
@@ -3000,7 +3004,7 @@ export default function InventoryPage() {
             <form onSubmit={handleCreateHotBake} className="space-y-3">
               <div>
                 <label className="font-bold text-foreground mb-1 block">Outlet Branch *</label>
-                {isSales ? (
+                {isBranchLocked ? (
                   <div className="px-3.5 py-2.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-black text-primary flex items-center gap-2">
                     <span>📍</span>
                     <span>{branches.find(b => b.id === (userBranchId || inwardBranch))?.name || "Assigned Branch"}</span>
@@ -3174,7 +3178,7 @@ export default function InventoryPage() {
             <form onSubmit={handleCreateBrownieTray} className="space-y-3">
               <div>
                 <label className="font-bold text-foreground mb-1 block">Receiving Outlet Branch *</label>
-                {isSales ? (
+                {isBranchLocked ? (
                   <div className="px-3.5 py-2.5 rounded-xl bg-primary/10 border border-primary/20 text-xs font-black text-primary flex items-center gap-2">
                     <span>📍</span>
                     <span>{branches.find(b => b.id === (userBranchId || inwardBranch))?.name || "Assigned Branch"}</span>

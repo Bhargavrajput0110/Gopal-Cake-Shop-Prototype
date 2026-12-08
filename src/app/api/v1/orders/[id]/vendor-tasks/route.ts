@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withApiHandler } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
+import { toBranchId } from '@/lib/branches';
 import { z } from 'zod';
 
 const VendorTaskSchema = z.object({
@@ -19,11 +20,22 @@ const VendorTaskUpdateSchema = z.object({
   note: z.string().optional()
 });
 
-export const GET = withApiHandler(async ({ req, params, appRole }) => {
+export const GET = withApiHandler(async ({ req, params, appRole, branchId }) => {
   const { id: orderId } = params;
 
   if (!appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(appRole)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  if (appRole !== 'ADMIN' && !branchId) {
+    return NextResponse.json({ error: 'Forbidden: No branch assigned' }, { status: 403 });
+  }
+
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { id: true, branchId: true } });
+  if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+
+  if (appRole !== 'ADMIN' && toBranchId(order.branchId) !== toBranchId(branchId)) {
+    return NextResponse.json({ error: 'Forbidden: Cross-branch access denied' }, { status: 403 });
   }
 
   const tasks = await prisma.vendorTask.findMany({
@@ -34,15 +46,23 @@ export const GET = withApiHandler(async ({ req, params, appRole }) => {
   return NextResponse.json({ success: true, data: tasks });
 });
 
-export const POST = withApiHandler(async ({ req, params, appRole }) => {
+export const POST = withApiHandler(async ({ req, params, appRole, branchId }) => {
   const { id: orderId } = params;
 
   if (!appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(appRole)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  if (appRole !== 'ADMIN' && !branchId) {
+    return NextResponse.json({ error: 'Forbidden: No branch assigned' }, { status: 403 });
+  }
+
   const order = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+
+  if (appRole !== 'ADMIN' && toBranchId(order.branchId) !== toBranchId(branchId)) {
+    return NextResponse.json({ error: 'Forbidden: Cross-branch access denied' }, { status: 403 });
+  }
 
   const body = await req.json();
   const payload = VendorTaskSchema.safeParse(body);
@@ -161,20 +181,31 @@ export const POST = withApiHandler(async ({ req, params, appRole }) => {
   return NextResponse.json({ success: true, data: task });
 });
 
-export const PATCH = withApiHandler(async ({ req, params, appRole }) => {
+export const PATCH = withApiHandler(async ({ req, params, appRole, branchId }) => {
   const { id: orderId } = params;
 
   if (!appRole || !['ADMIN', 'MANAGER', 'CHEF', 'KITCHEN', 'SALESPERSON'].includes(appRole)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
+  if (appRole !== 'ADMIN' && !branchId) {
+    return NextResponse.json({ error: 'Forbidden: No branch assigned' }, { status: 403 });
+  }
+
   const body = await req.json();
   const payload = VendorTaskUpdateSchema.safeParse(body);
   if (!payload.success) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
 
-  const existingTask = await prisma.vendorTask.findUnique({ where: { id: payload.data.taskId } });
+  const existingTask = await prisma.vendorTask.findUnique({
+    where: { id: payload.data.taskId },
+    include: { order: { select: { id: true, branchId: true } } }
+  });
   if (!existingTask || existingTask.orderId !== orderId) {
     return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+  }
+
+  if (appRole !== 'ADMIN' && toBranchId(existingTask.order.branchId) !== toBranchId(branchId)) {
+    return NextResponse.json({ error: 'Forbidden: Cross-branch access denied' }, { status: 403 });
   }
 
   const dataToUpdate: any = {};

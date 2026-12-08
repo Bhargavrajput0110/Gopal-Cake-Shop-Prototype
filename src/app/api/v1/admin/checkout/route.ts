@@ -81,7 +81,22 @@ export const POST = withApiHandler(async (ctx: HandlerContext) => {
     }
 
     // 4. Process Checkout
-    const order = await StorefrontEngine.processCheckout(context, payload)
+    let order
+    try {
+      order = await StorefrontEngine.processCheckout(context, payload)
+    } catch (err: any) {
+      const msg = typeof err?.message === 'string' ? err.message : 'Admin checkout failed'
+      if (/^forbidden/i.test(msg)) {
+        return NextResponse.json({ success: false, error: msg }, { status: 403 })
+      }
+      if (/double scan|already sold|duplicate barcode|insufficient .*stock|insufficient brownie|insufficient hot bakes/i.test(msg)) {
+        return NextResponse.json({ success: false, error: msg }, { status: 409 })
+      }
+      if (/cannot sell|invalid|inactive|not available|coupon|minimum order value|maximum usage limit|expired|exceeds 20km|at least one item/i.test(msg)) {
+        return NextResponse.json({ success: false, error: msg }, { status: 400 })
+      }
+      throw err
+    }
 
     return NextResponse.json({ 
       success: true, 

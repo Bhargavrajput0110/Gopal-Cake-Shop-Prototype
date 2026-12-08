@@ -33,7 +33,7 @@ export const BRANCHES: Branch[] = [
     shortName: 'Khanderao',
     address: '76W2+WQ9, Rajmahal Rd, Khanderao Market Char Rasta, Prabhat Nagar, Mandvi, Vadodara, Gujarat 390001',
     phone: '+91 92659 76305',
-    aliases: ['Khanderao Market', 'Khanderao Branch (HQ)', 'Khanderao Branch', 'B_KHM', 'cmswuiita00011su3977ajl1z', 'CMSWUIITA00011SU3977AJL1Z', '3977ajl1z'],
+    aliases: ['Khanderao Market', 'Khanderao Branch (HQ)', 'Khanderao Branch', 'B_KHM', 'KHM', 'KHD', 'cmswuiita00011su3977ajl1z', 'CMSWUIITA00011SU3977AJL1Z', '3977ajl1z'],
   },
   {
     id: 'varasiya',
@@ -41,7 +41,7 @@ export const BRANCHES: Branch[] = [
     shortName: 'Warasiya',
     address: 'Opp T-8, Behind Hari Seva School, Warasiya Colony, Vadodara, Gujarat 390006',
     phone: '+91 96622 19666',
-    aliases: ['Warasiya Factory', 'Warasiya', 'Warashiya Factory', 'Warashiya', 'Varasiya Factory Outlet', 'Varasiya Factory', 'Varasiya', 'Factory Warasiya', 'Factory Warashiya', 'Factory Varasiya', 'B_VAR', 'cmswuiiu000021su3kv1mr41f', 'cmswuiic00021su3kv1mr41f', 'CMSWUIIU000021SU3KV1MR41F', 'CMSWUIIC00021SU3KV1MR41F', 'kv1mr41f'],
+    aliases: ['Warasiya Factory', 'Warasiya', 'Warashiya Factory', 'Warashiya', 'Varasiya Factory Outlet', 'Varasiya Factory', 'Varasiya', 'Factory Warasiya', 'Factory Warashiya', 'Factory Varasiya', 'B_VAR', 'WAR', 'VAR', 'cmswuiiu000021su3kv1mr41f', 'cmswuiic00021su3kv1mr41f', 'CMSWUIIU000021SU3KV1MR41F', 'CMSWUIIC00021SU3KV1MR41F', 'kv1mr41f'],
   },
   {
     id: 'elora',
@@ -49,7 +49,7 @@ export const BRANCHES: Branch[] = [
     shortName: 'Ellora Park',
     address: 'Shop No.1, Ellora Park Rd, Nr. Neo Mobile and Jalaram Lassi, Opp. Shakti Farsan, Odhavpura, Ellora Park, Hari Nagar, Vadodara, Gujarat 390023',
     phone: '+91 94091 57804',
-    aliases: ['Elora Park Branch', 'Ellora Park', 'Ellora Park Branch', 'B_ELL', 'cmswuiiun00031su3vfrn9eq5', 'CMSWUIIUN00031SU3VFRN9EQ5', 'vfrn9eq5'],
+    aliases: ['Elora Park Branch', 'Ellora Park', 'Ellora Park Branch', 'ellora', 'B_ELL', 'ELR', 'ELL', 'cmswuiiun00031su3vfrn9eq5', 'CMSWUIIUN00031SU3VFRN9EQ5', 'vfrn9eq5'],
   },
 ];
 
@@ -167,22 +167,61 @@ export function computeBranchRoadDistanceKm(
   return Number((R * c * 1.3).toFixed(1));
 }
 
-/** Generate 100% sequential order number starting from 0001 per branch (atomic under concurrency via Postgres advisory xact lock) */
+const BRANCH_FILTER_CODES: Record<BranchId, string[]> = {
+  uma: ['uma', 'UMA', 'B_UMA'],
+  khanderao: ['khanderao', 'KHD', 'KHM', 'B_KHM', 'cmswuiita00011su3977ajl1z'],
+  varasiya: ['varasiya', 'WAR', 'VAR', 'B_VAR', 'cmswuiiu000021su3kv1mr41f', 'cmswuiic00021su3kv1mr41f'],
+  elora: ['elora', 'ellora', 'ELR', 'ELL', 'B_ELL', 'cmswuiiun00031su3vfrn9eq5'],
+};
+
+/**
+ * Return all canonical, raw, DB CUID, short code, and alias values for a branch
+ * so Prisma `{ in: getBranchFilterValues(branchId) }` queries match rows regardless
+ * of whether `branchId` was stored as a CUID, canonical slug, short code, or legacy label.
+ */
+export function getBranchFilterValues(rawId: string): string[] {
+  const trimmed = typeof rawId === 'string' ? rawId.trim() : '';
+  if (!trimmed) return [];
+  const canonical = toBranchId(trimmed);
+  const branch = BRANCHES.find((b) => b.id === canonical);
+  const values = new Set<string>([trimmed, canonical]);
+  if (branch) {
+    values.add(branch.displayName);
+    values.add(branch.shortName);
+    for (const alias of branch.aliases) {
+      values.add(alias);
+    }
+  }
+  for (const code of BRANCH_FILTER_CODES[canonical] || []) {
+    values.add(code);
+  }
+  return Array.from(values);
+}
+
+/** Parse and strictly validate the PostgreSQL schema name from DATABASE_URL (defaults to 'public'). */
+function getDatabaseSchema(): string {
+  const dbUrl = typeof process !== 'undefined' ? (process.env.DATABASE_URL || '') : '';
+  const match = dbUrl.match(/[?&]schema=([^&#]+)/);
+  const candidate = match?.[1] ?? 'public';
+  return /^[A-Za-z0-9_]+$/.test(candidate) ? candidate : 'public';
+}
+
+/** Generate 100% sequential order number starting from 0001 per branch (atomic under concurrency via Postgres advisory xact lock, O(1) memory SQL MAX, schema-qualified for public/postgres_test) */
 export async function generateSequentialOrderNumber(tx: any, rawBranchId?: string | null): Promise<string> {
   const code = getBranchNumericCode(rawBranchId);
-  if (typeof tx?.$executeRaw === 'function' && typeof tx?.$queryRaw === 'function') {
+  if (typeof tx?.$executeRaw === 'function') {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${code}))`;
-    const pattern = `^${code}-[0-9]{1,5}$`;
+  }
+  if (typeof tx?.$queryRawUnsafe === 'function') {
+    const schema = getDatabaseSchema();
     const prefixPattern = `^${code}-`;
-    const rows = await tx.$queryRaw<Array<{ max_seq: number | null }>>`
-      SELECT COALESCE(
-        MAX(CAST(regexp_replace("orderNumber", ${prefixPattern}, '') AS INTEGER)),
-        0
-      ) AS max_seq
-      FROM "Order"
-      WHERE "orderNumber" ~ ${pattern}
-    `;
-    const currentMax = Number(rows?.[0]?.max_seq ?? 0);
+    const matchPattern = `^${code}-[0-9]+$`;
+    const rows = (await tx.$queryRawUnsafe(
+      `SELECT COALESCE(MAX(CAST(regexp_replace("orderNumber", $1, '') AS INTEGER)), 0) AS "maxSeq" FROM "${schema}"."Order" WHERE "orderNumber" ~ $2`,
+      prefixPattern,
+      matchPattern
+    )) as Array<{ maxSeq?: number | bigint | string | null }>;
+    const currentMax = Number(rows?.[0]?.maxSeq ?? 0) || 0;
     const nextSeq = (currentMax + 1).toString().padStart(4, '0');
     return `${code}-${nextSeq}`;
   }

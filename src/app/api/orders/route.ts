@@ -19,6 +19,11 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
+    const userBranchId = (session.user as any)?.branchId as string | undefined;
+    if (role !== 'ADMIN' && !userBranchId) {
+      return NextResponse.json({ success: false, error: 'Forbidden: No branch assigned' }, { status: 403 });
+    }
+    const targetBranchInput = role === 'ADMIN' ? body.branch : userBranchId;
     
     const customer = await CustomerSearchService.resolveCustomer({
       phone: body.customerPhone,
@@ -27,28 +32,28 @@ export async function POST(req: Request) {
 
     // Determine correct branch ID by mapping frontend legacy IDs to DB codes
     let branchCode = 'KHD'; // Default to Khanderao
-    if (body.branch) {
-      const b = body.branch.toLowerCase();
+    if (targetBranchInput) {
+      const b = targetBranchInput.toLowerCase();
       if (b.includes('uma')) branchCode = 'UMA';
       else if (b.includes('elor') || b.includes('ellor')) branchCode = 'ELL';
-      else if (b.includes('varas')) branchCode = 'VAR';
+      else if (b.includes('varas') || b.includes('waras')) branchCode = 'VAR';
       else if (b.includes('khand')) branchCode = 'KHD';
-      else branchCode = body.branch; // fallback
+      else branchCode = targetBranchInput; // fallback
     }
 
-    let resolvedBranchId = toBranchId(body.branch);
+    let resolvedBranchId = targetBranchInput || toBranchId(targetBranchInput);
     const branchRecord = await prisma.branch.findFirst({
       where: {
         OR: [
+          { id: targetBranchInput },
           { code: branchCode },
-          { id: body.branch },
-          { code: body.branch },
-          { name: { contains: 'Khanderao' } }
+          { code: targetBranchInput },
+          ...(targetBranchInput ? [] : [{ name: { contains: 'Khanderao' } }])
         ]
       }
     });
-    if (branchRecord && !body.branch) {
-      resolvedBranchId = toBranchId(branchRecord.code || branchRecord.name || branchRecord.id);
+    if (branchRecord) {
+      resolvedBranchId = branchRecord.id;
     }
 
     const itemsData = body.items.map((item: any) => {

@@ -59,15 +59,53 @@ export async function GET() {
 
     const now = new Date();
     const userBranchId = (session.user as any)?.branchId as string | undefined;
+    const isBranchLocked = role === 'SALESPERSON' || role === 'MANAGER';
+    if (isBranchLocked && !userBranchId) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: No branch assigned to your account.' },
+        { status: 403 }
+      );
+    }
     const branchScopeWhere =
-      role === 'SALESPERSON' && userBranchId ? { branchId: userBranchId } : {};
+      isBranchLocked && userBranchId ? { branchId: userBranchId } : {};
+
+    // Proactively refresh IN_STOCK units whose bestBeforeDate has passed so EXPIRED counts and parent batch closingQty stay synchronized
+    await prisma.$transaction(async (tx) => {
+      const expiringUnits = await tx.inventoryUnit.findMany({
+        where: {
+          ...branchScopeWhere,
+          status: InventoryUnitStatus.IN_STOCK,
+          bestBeforeDate: { lt: now },
+        },
+        select: { id: true, batchId: true },
+      });
+      if (expiringUnits.length === 0) return;
+
+      const ids = expiringUnits.map((u) => u.id);
+      const flipped = await tx.inventoryUnit.updateMany({
+        where: { id: { in: ids }, status: InventoryUnitStatus.IN_STOCK },
+        data: { status: InventoryUnitStatus.EXPIRED },
+      });
+      if (flipped.count > 0) {
+        const byBatch = new Map<string, number>();
+        for (const u of expiringUnits) {
+          byBatch.set(u.batchId, (byBatch.get(u.batchId) || 0) + 1);
+        }
+        for (const [bId, cnt] of byBatch.entries()) {
+          await tx.inventoryBatch.updateMany({
+            where: { id: bId, closingQty: { gte: cnt } },
+            data: { closingQty: { decrement: cnt } },
+          });
+        }
+      }
+    });
 
     const [branches, catalogProducts, inStockUnits, openHotBakeBatches, expiredUnitsCount] =
       await Promise.all([
         prisma.branch.findMany({
           where: {
             isActive: true,
-            ...(role === 'SALESPERSON' && userBranchId ? { id: userBranchId } : {}),
+            ...(isBranchLocked && userBranchId ? { id: userBranchId } : {}),
           },
           select: { id: true, name: true, code: true },
           orderBy: { name: 'asc' },
@@ -119,8 +157,11 @@ export async function GET() {
         prisma.inventoryUnit.count({
           where: {
             ...branchScopeWhere,
-            status: InventoryUnitStatus.EXPIRED,
             category: InventoryCategory.FRESH_BAKES,
+            OR: [
+              { status: InventoryUnitStatus.EXPIRED },
+              { status: InventoryUnitStatus.IN_STOCK, bestBeforeDate: { lt: now } },
+            ],
           },
         }),
       ]);

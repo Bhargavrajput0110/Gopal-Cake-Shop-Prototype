@@ -1,17 +1,17 @@
 import { z } from 'zod'
 
 export const CreateCouponSchema = z.object({
-  code: z.string().min(3),
+  code: z.string().trim().min(3),
   discountType: z.enum(['FLAT', 'PERCENTAGE']),
   discountValue: z.number().positive(),
-  minOrderValue: z.number().positive().optional(),
-  maxDiscount: z.number().positive().optional(),
-  usageLimit: z.number().positive().optional(),
-  validFrom: z.string().datetime().optional(),
-  validUntil: z.string().datetime().optional(),
+  minOrderValue: z.number().positive().nullish(),
+  maxDiscount: z.number().positive().nullish(),
+  usageLimit: z.number().int().positive().nullish(),
+  validFrom: z.string().datetime().nullish(),
+  validUntil: z.string().datetime().nullish(),
   isActive: z.boolean().optional(),
-  applicableBranchId: z.string().optional(),
-  applicableCategoryId: z.string().optional(),
+  applicableBranchId: z.string().nullish(),
+  applicableCategoryId: z.string().nullish(),
 })
 
 export type CreateCouponDTO = z.infer<typeof CreateCouponSchema>
@@ -24,5 +24,14 @@ export type CouponResponseDTO = {
   code: string
   discountType: string
   discountValue: number
+  minOrderValue: number | null
+  maxDiscount: number | null
+  usageLimit: number | null
+  usedCount: number
+  validFrom: string | null
+  validUntil: string | null
   isActive: boolean
+  applicableBranchId: string | null
+  applicableCategoryId: string | null
+  createdAt: string
 }

@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
-import { supabaseAdmin } from '@/lib/supabase';
 import { auth } from '@/auth';
+import { CatalogService, hasUnsafeHtmlTags, isSafeCategoryImageUrl } from '@/services/CatalogService';
 
-export function invalidateCategoriesCache() {
-  (globalThis as typeof globalThis & { categoriesCache?: unknown }).categoriesCache = null;
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error && typeof (error as any).message === 'string') {
+    return (error as any).message;
+  }
+  return 'Unexpected server error';
 }
 
 export async function GET() {
@@ -12,20 +16,17 @@ export async function GET() {
       categoriesCache?: unknown;
     };
     if (!globalRef.categoriesCache) {
-      const { data, error } = await supabaseAdmin
-        .from('categories')
-        .select('*')
-        .is('deletedAt', null)
-        .order('displayOrder', { ascending: true });
-
-      if (error) throw error;
-      globalRef.categoriesCache = data;
+      const categories = await CatalogService.listCategories();
+      globalRef.categoriesCache = categories.map((c) => ({
+        ...c,
+        categoryId: c.slug,
+        status: c.isActive ? 'active' : 'archived',
+      }));
     }
     return NextResponse.json(globalRef.categoriesCache);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Categories GET error:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: getErrorMessage(error) }, { status: 500 });
   }
 }
 
@@ -36,22 +37,52 @@ export async function POST(req: Request) {
     if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    const body = await req.json();
-    const { data, error } = await supabaseAdmin
-      .from('categories')
-      .insert(body)
-      .select()
-      .single();
 
-    if (error) throw error;
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    if (!name || hasUnsafeHtmlTags(name)) {
+      return NextResponse.json({ error: 'Invalid category name' }, { status: 400 });
+    }
+
+    const imageUrl = body?.imageUrl !== undefined && body?.imageUrl !== null ? String(body.imageUrl).trim() : null;
+    if (!isSafeCategoryImageUrl(imageUrl)) {
+      return NextResponse.json({ error: 'Invalid or unsafe image URL' }, { status: 400 });
+    }
+
+    const slug =
+      (typeof body?.slug === 'string' && body.slug.trim()) ||
+      (typeof body?.categoryId === 'string' && body.categoryId.trim()) ||
+      name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+    const category = await CatalogService.createCategory({
+      name,
+      slug,
+      description: typeof body?.description === 'string' ? body.description : undefined,
+      imageUrl: imageUrl || null,
+      displayOrder: typeof body?.displayOrder === 'number' && Number.isFinite(body.displayOrder) ? body.displayOrder : 0,
+      isActive: body?.status !== 'archived' && body?.status !== 'inactive' && body?.isActive !== false,
+    });
 
     // Invalidate categories cache
     (globalThis as typeof globalThis & { categoriesCache?: unknown }).categoriesCache = null;
 
-    return NextResponse.json(data, { status: 201 });
+    return NextResponse.json(
+      {
+        ...category,
+        categoryId: category.slug,
+        status: category.isActive ? 'active' : 'archived',
+      },
+      { status: 201 }
+    );
   } catch (error: any) {
     console.error('Categories POST error:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: message }, { status: 400 });
+    const status = error?.code === 'P2002' ? 409 : (typeof error?.status === 'number' ? error.status : 400);
+    return NextResponse.json({ error: getErrorMessage(error) }, { status });
   }
 }

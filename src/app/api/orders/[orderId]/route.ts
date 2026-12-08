@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
 import { isPieceOrNonWeightItem, formatItemWeight } from '@/lib/itemUtils';
+import { toBranchId } from '@/lib/branches';
 
 export async function GET(req: Request, { params }: { params: Promise<{ orderId: string }> | { orderId: string } }) {
   try {
@@ -9,16 +10,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ orderId:
     const { orderId } = resolvedParams;
     const session = await auth().catch(() => null);
     const role = (session?.user as any)?.role?.toUpperCase();
+    const userBranchId = (session?.user as any)?.branchId as string | undefined;
     const isStaff = Boolean(session?.user && ['ADMIN', 'MANAGER', 'SALESPERSON', 'CHEF', 'DELIVERY'].includes(role));
 
-    // Fetch the actual order from Prisma with all relations
+    // Unauthenticated callers may ONLY look up by unguessable trackingId (prevents sequential orderNumber enumeration)
     const order = await prisma.order.findFirst({
-      where: {
-        OR: [
-          { id: orderId },
-          { orderNumber: orderId }
-        ]
-      },
+      where: isStaff
+        ? { OR: [{ id: orderId }, { orderNumber: orderId }, { trackingId: orderId }] }
+        : { trackingId: orderId },
       include: {
         customer: true,
         branch: true,
@@ -32,6 +31,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ orderId:
 
     if (!order) {
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
+    }
+
+    if (isStaff && role !== 'ADMIN' && role !== 'DELIVERY') {
+      if (!userBranchId || toBranchId(order.branchId) !== toBranchId(userBranchId)) {
+        return NextResponse.json({ success: false, error: "Forbidden: Order belongs to another branch" }, { status: 403 });
+      }
     }
 
     // Format the response to match what the frontend expects

@@ -59,6 +59,7 @@ export class BranchTransferService {
     reason?: string;
     notes?: string;
     newTargetDate?: Date | string;
+    isAdmin?: boolean;
   }) {
     return prisma.$transaction(async (tx) => {
       // Validate order existence
@@ -67,6 +68,19 @@ export class BranchTransferService {
         select: { branchId: true, status: true, orderNumber: true, targetDate: true }
       });
       if (!order) throw new Error('Order not found');
+
+      if (!params.isAdmin) {
+        if (!params.fromBranchId || toBranchId(order.branchId) !== toBranchId(params.fromBranchId)) {
+          throw new Error('FORBIDDEN');
+        }
+      }
+
+      if (toBranchId(params.fromBranchId || order.branchId) === toBranchId(params.toBranchId)) {
+        const err: any = new Error('Source and destination branches must be different');
+        err.status = 400;
+        err.code = 'VALIDATION_ERROR';
+        throw err;
+      }
 
       // Check if there are any active transfers
       const activeTransfer = await tx.branchTransfer.findFirst({

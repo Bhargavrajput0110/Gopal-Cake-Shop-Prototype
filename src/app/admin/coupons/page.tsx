@@ -49,7 +49,8 @@ export default function AdminCoupons() {
     try {
       const res = await fetch("/api/v1/coupons");
       if (res.ok) {
-        setCoupons(await res.json());
+        const json = await res.json();
+        setCoupons(Array.isArray(json) ? json : (Array.isArray(json?.data) ? json.data : []));
       }
     } catch (error) {
       console.error("Failed to fetch data:", error);

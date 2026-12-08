@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { withApiHandler } from '@/lib/withApiHandler'
 import { prisma as db } from '@/lib/prisma'
 import { FinancialService } from '@/services/FinancialService'
-import { Role } from '@prisma/client'
+import { PaymentMethod, Role } from '@prisma/client'
 import { OrderTransitionService } from '@/services/OrderTransitionService'
 import { toBranchId } from '@/lib/branches'
 
@@ -18,13 +18,13 @@ export const POST = withApiHandler(async (ctx) => {
   const { method } = body;
   const amount = Number(body.amount);
 
-  if (!amount || amount <= 0 || !method) {
-    return NextResponse.json({ success: false, error: 'amount (positive number) and method are required' }, { status: 400 })
+  if (!Number.isFinite(amount) || amount <= 0 || !method || !Object.values(PaymentMethod).includes(method)) {
+    return NextResponse.json({ success: false, error: 'amount (positive number) and valid payment method are required' }, { status: 400 })
   }
 
   const order = await db.order.findUnique({
     where: { id },
-    include: { ledgerEntries: true, payments: true }
+    select: { id: true, branchId: true, deliveryType: true, status: true }
   })
 
   if (!order) {
@@ -32,39 +32,34 @@ export const POST = withApiHandler(async (ctx) => {
   }
 
   // Branch isolation: non-ADMIN users can only record payments on their own branch's orders
-  if (ctx.appRole !== 'ADMIN' && ctx.branchId && toBranchId(order.branchId) !== toBranchId(ctx.branchId)) {
-    return NextResponse.json({ success: false, error: 'Access denied: order belongs to a different branch' }, { status: 403 })
+  if (ctx.appRole !== 'ADMIN') {
+    if (!ctx.branchId || toBranchId(order.branchId) !== toBranchId(ctx.branchId)) {
+      return NextResponse.json({ success: false, error: 'Access denied: order belongs to a different branch' }, { status: 403 })
+    }
   }
-
-  // Calculate REAL outstanding balance from ledger (ground truth — ignores stale Order.pendingBalance field)
-  const summary = await FinancialService.calculateFinancialSummary(order);
-  const balance = summary.outstandingAmount;
-
-  if (balance <= 0) {
-    return NextResponse.json({ success: false, error: 'This order has no outstanding balance to collect.' }, { status: 400 })
-  }
-
-  // Cap amount at actual outstanding balance — handles floating-point drift and stale pendingBalance
-  // (e.g. if order.pendingBalance=2 but real ledger shows 1.99, we pay 1.99 not 2)
-  const safeAmount = Math.min(amount, balance);
 
   // Idempotency: client can pass x-transaction-id header to prevent duplicates
   const referenceId = ctx.req.headers.get('x-transaction-id') || undefined
 
+  // Balance check, cap-to-outstanding, and overpayment prevention execute atomically inside FinancialService lock
   let payment;
   try {
     payment = await FinancialService.recordLedgerEntry({
       orderId: id,
       type: 'PAYMENT',
-      amount: safeAmount,
+      amount,
       method,
       referenceId,
       actorId: ctx.user?.id || 'SYSTEM',
-      role: ctx.appRole as Role
+      role: ctx.appRole as Role,
+      capToOutstanding: true,
     });
   } catch (err: any) {
     console.error('[Payments] recordLedgerEntry failed:', err.message, err.stack);
-    return NextResponse.json({ success: false, error: err.message || 'Failed to record payment' }, { status: 400 });
+    if (err.status === 409 || err.status === 404 || err.status === 400) {
+      return NextResponse.json({ success: false, error: err.message || 'Payment rejected' }, { status: err.status });
+    }
+    return NextResponse.json({ success: false, error: 'Failed to record payment' }, { status: 500 });
   }
 
   // Auto-handover: re-fetch fresh summary AFTER payment is recorded

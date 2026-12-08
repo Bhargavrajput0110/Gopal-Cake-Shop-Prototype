@@ -503,16 +503,21 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       });
       const data = await response.json();
       
-      if (!data.success) {
-        alert(data.error || data.message || "Failed to update order fields");
+      if (!response.ok || !data.success) {
+        const errMsg = data.error || data.message || "Failed to update order fields";
+        alert(errMsg);
         // Revert on failure by refetching
         await refetchOrders();
+        throw new Error(errMsg);
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      alert("Failed to update order fields");
+      if (!e?.message) {
+        alert("Failed to update order fields");
+      }
       // Revert on failure by refetching
       await refetchOrders();
+      throw e;
     }
   };
 

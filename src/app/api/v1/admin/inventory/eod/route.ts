@@ -29,25 +29,63 @@ export async function POST(req: NextRequest) {
         error: "Forbidden: You do not have permission to run the End-of-Day store closing wizard." 
       }, { status: 403 });
     }
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid JSON request body" }, { status: 400 });
+    }
     let { 
       branchId, 
       dispositions = [], 
       cashReconciliation, 
-      closingNotes 
+      closingNotes,
+      date
     } = body;
 
-    // Branch Isolation: strictly lock SALESPERSON to their assigned branch
-    if (role === 'SALESPERSON') {
+    if (date !== undefined && date !== null && date !== '') {
+      const parsedDate = new Date(date);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ success: false, error: "Invalid date format" }, { status: 400 });
+      }
+    }
+
+    if (dispositions !== undefined && !Array.isArray(dispositions)) {
+      return NextResponse.json({ success: false, error: "dispositions must be an array" }, { status: 400 });
+    }
+
+    if (cashReconciliation !== undefined && cashReconciliation !== null) {
+      if (typeof cashReconciliation !== 'object') {
+        return NextResponse.json({ success: false, error: "cashReconciliation must be an object" }, { status: 400 });
+      }
+      if (
+        cashReconciliation.physicalCash !== undefined &&
+        (!Number.isFinite(Number(cashReconciliation.physicalCash)) || Number(cashReconciliation.physicalCash) < 0)
+      ) {
+        return NextResponse.json({ success: false, error: "physicalCash must be a non-negative number" }, { status: 400 });
+      }
+      if (
+        cashReconciliation.systemCash !== undefined &&
+        (!Number.isFinite(Number(cashReconciliation.systemCash)) || Number(cashReconciliation.systemCash) < 0)
+      ) {
+        return NextResponse.json({ success: false, error: "systemCash must be a non-negative number" }, { status: 400 });
+      }
+    }
+
+    // Branch Isolation: strictly lock SALESPERSON and MANAGER to their assigned branch
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
       const userBranchId = (session.user as any)?.branchId;
       if (!userBranchId) {
-        return NextResponse.json({ success: false, error: "Forbidden: No branch is assigned to your salesperson account." }, { status: 403 });
+        return NextResponse.json({ success: false, error: "Forbidden: No branch is assigned to your account." }, { status: 403 });
+      }
+      if (branchId && branchId !== 'ALL' && branchId !== userBranchId) {
+        return NextResponse.json({ success: false, error: "Forbidden: Cannot run End-of-Day closing for another branch." }, { status: 403 });
       }
       branchId = userBranchId;
     }
 
-    if (!branchId) {
-      return NextResponse.json({ success: false, error: "branchId is required" }, { status: 400 });
+    if (!branchId || branchId === 'ALL') {
+      return NextResponse.json({ success: false, error: "A valid branchId is required" }, { status: 400 });
     }
 
     const userId = session?.user?.id || undefined;
@@ -58,7 +96,8 @@ export async function POST(req: NextRequest) {
       dispositions,
       cashReconciliation,
       closingNotes,
-      actorId: userId
+      actorId: userId,
+      date
     }, prisma);
 
     return NextResponse.json({
@@ -68,6 +107,13 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("POST /api/v1/admin/inventory/eod error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const status =
+      error?.status === 409 ? 409 :
+      error?.status === 400 ? 400 :
+      error?.code === 'P2002' ? 409 :
+      error?.code === 'P2003' ? 400 :
+      500;
+    const message = error?.code === 'P2003' ? 'Invalid branchId provided' : error.message;
+    return NextResponse.json({ success: false, error: message }, { status });
   }
 }

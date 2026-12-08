@@ -96,9 +96,11 @@ const PROTECTED_PREFIXES = [
   '/api/branches',
   '/api/categories',
   '/api/coupons',
+  '/api/customers',
   '/api/deliveries',
   '/api/messages',
   '/api/notifications',
+  '/api/orders',
   '/api/products',
   '/api/reviews',
   '/api/settings',
@@ -197,7 +199,8 @@ export default auth(function proxy(req: NextRequest) {
     (req.method === 'GET' && (
       pathname === '/api/products' ||
       pathname === '/api/reviews' ||
-      pathname === '/api/notifications/vapid-public-key'
+      pathname === '/api/notifications/vapid-public-key' ||
+      /^\/api\/orders\/[^/]+$/.test(pathname)
     )) ||
     (req.method === 'POST' && (
       pathname === '/api/reviews' ||
@@ -347,9 +350,20 @@ export default auth(function proxy(req: NextRequest) {
   // ── 4. Tiered Rate Limiting ────────────────────────────────────────────────
   if (process.env.IS_PLAYWRIGHT !== 'true' && process.env.NODE_ENV !== 'development') {
     if (pathname.startsWith('/api/')) {
-      if (pathname.startsWith('/api/auth') || pathname.startsWith('/login')) {
-        // Auth endpoints — tighten per-IP limit (15 req/min) to slow brute force
+      const isReadOnlyAuthEndpoint =
+        req.method === 'GET' &&
+        (pathname === '/api/auth/session' || pathname === '/api/auth/providers');
+
+      if (pathname.startsWith('/api/auth') && !isReadOnlyAuthEndpoint) {
+        // Auth mutation/login endpoints — tighten per-IP limit (15 req/min) to slow brute force
         if (!checkRateLimit(`auth:${ip}`, 15, 60_000)) {
+          return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
+        }
+      } else if (isReadOnlyAuthEndpoint) {
+        // Read-only session/provider checks — use generous internal limit so navigating /admin/* never hits 429
+        const userKey = session?.user?.id ? `u:${session.user.id}` : `ip:${ip}`;
+        const sessionLimit = session?.user?.id ? 300 : 120;
+        if (!checkRateLimit(`internal:${userKey}`, sessionLimit, 60_000)) {
           return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
         }
       } else if (pathname.startsWith('/api/v1/public/orders/by-phone')) {
@@ -365,6 +379,11 @@ export default auth(function proxy(req: NextRequest) {
         if (!checkRateLimit(`pay:${ip}`, 25, 60_000)) {
           return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
         }
+      } else if (pathname.startsWith('/api/v1/public/coupons')) {
+        // Coupon validation — moderate per-IP limit (30 req/min) to prevent code brute-forcing
+        if (!checkRateLimit(`coupon:${ip}`, 30, 60_000)) {
+          return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
+        }
       } else if (pathname.startsWith('/api/v1/public/')) {
         // Public catalog & tracking APIs — 60 req/min per IP
         if (!checkRateLimit(`public:${ip}`, 60, 60_000)) {
@@ -377,6 +396,11 @@ export default auth(function proxy(req: NextRequest) {
         if (!checkRateLimit(`internal:${userKey}`, internalLimit, 60_000)) {
           return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
         }
+      }
+    } else if (pathname.startsWith('/login') && req.method === 'POST') {
+      // Login form POSTs — keep strict 15 req/min per-IP limit
+      if (!checkRateLimit(`auth:${ip}`, 15, 60_000)) {
+        return NextResponse.json({ error: 'Too Many Requests' }, { status: 429 });
       }
     }
   }

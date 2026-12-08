@@ -40,6 +40,7 @@ async function getRawTransferSession() {
 
   return {
     userId: (session.user as any)?.id as string | undefined,
+    branchId: (session.user as any)?.branchId as string | undefined,
     role,
     canRead,
     canTransfer,
@@ -56,7 +57,21 @@ export async function GET() {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
     }
 
+    let where: any = {};
+    if (ctx.role !== 'ADMIN') {
+      if (!ctx.branchId) {
+        return NextResponse.json(
+          { success: false, error: 'Forbidden: No branch assigned to your account.' },
+          { status: 403 }
+        );
+      }
+      where = {
+        OR: [{ fromBranchId: ctx.branchId }, { toBranchId: ctx.branchId }],
+      };
+    }
+
     const transfers = await prisma.rawStockTransfer.findMany({
+      where,
       include: {
         fromBranch: { select: { id: true, name: true, code: true } },
         toBranch: { select: { id: true, name: true, code: true } },
@@ -101,7 +116,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request body' }, { status: 400 });
+    }
+
+    if (Array.isArray(body.items)) {
+      for (const raw of body.items) {
+        const q = Number((raw as any)?.qty);
+        if (!Number.isFinite(q) || q <= 0) {
+          return NextResponse.json(
+            { success: false, error: 'Each transfer item must have a positive quantity.' },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
     const rawFrom = normalizeInventoryBranchId(body.fromBranchId);
     const rawTo = normalizeInventoryBranchId(body.toBranchId);
     const normalizedItems = normalizeTransferLines(body.items);
@@ -136,6 +169,24 @@ export async function POST(req: NextRequest) {
 
     const fromBranchId = fromBranch ? fromBranch.id : null;
     const toBranchId = toBranch ? toBranch.id : null;
+
+    // Branch isolation: non-ADMIN (MANAGER, SALESPERSON, etc.) can only transfer OUT of their own assigned branch
+    if (ctx.role !== 'ADMIN') {
+      if (!ctx.branchId) {
+        return NextResponse.json(
+          { success: false, error: 'Forbidden: No branch assigned to your account.' },
+          { status: 403 }
+        );
+      }
+      const staffDbBranch = matchBranchFromList(activeBranches, ctx.branchId);
+      const allowedFromId = staffDbBranch?.id || ctx.branchId;
+      if (!fromBranchId || fromBranchId !== allowedFromId) {
+        return NextResponse.json(
+          { success: false, error: 'Forbidden: You can only transfer stock out of your assigned branch.' },
+          { status: 403 }
+        );
+      }
+    }
 
     if (fromBranchId === toBranchId) {
       return NextResponse.json(

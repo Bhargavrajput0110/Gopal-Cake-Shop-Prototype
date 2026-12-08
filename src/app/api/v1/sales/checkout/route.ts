@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { auth } from '@/auth'
+import { prisma } from '@/lib/prisma'
 import { StorefrontEngine, CheckoutContext, CheckoutPayload } from '@/lib/orders/StorefrontEngine'
 import { CustomerSearchService } from '@/lib/customers/CustomerSearchService'
-import { OrderSource, PaymentMethod, PaymentType, DeliveryType } from '@prisma/client'
+import { OrderSource, PaymentMethod, PaymentType, DeliveryType, Prisma } from '@prisma/client'
 
 const SalesCheckoutSchema = z.object({
   idempotencyKey: z.string().min(1, 'Idempotency key is required'),
@@ -33,12 +34,43 @@ const SalesCheckoutSchema = z.object({
 export async function POST(req: Request) {
   try {
     const session = await auth()
-    if (!session || !session.user || !['SALESPERSON', 'ADMIN', 'MANAGER'].includes(session.user.role)) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const role = ((session?.user as any)?.role || '').toUpperCase()
+    if (!session || !session.user || !['SALESPERSON', 'ADMIN', 'MANAGER'].includes(role)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
     }
 
-    const body = await req.json()
+    let body: any
+    try {
+      body = await req.json()
+    } catch {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request body' }, { status: 400 })
+    }
+
     const data = SalesCheckoutSchema.parse(body)
+
+    if (Number.isNaN(new Date(data.deliveryDate).getTime())) {
+      return NextResponse.json({ success: false, error: 'Invalid deliveryDate format' }, { status: 400 })
+    }
+
+    // Strict branch lock: non-ADMIN (SALESPERSON and MANAGER) are locked to their assigned branchId (ignore spoofed data.branchId)
+    let effectiveBranchId = data.branchId
+    if (role !== 'ADMIN') {
+      let userBranchId = (session.user as any)?.branchId as string | null | undefined
+      if (!userBranchId && session.user.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { branchId: true },
+        })
+        userBranchId = dbUser?.branchId
+      }
+      if (!userBranchId) {
+        return NextResponse.json(
+          { success: false, error: 'Forbidden: No branch is assigned to your account.' },
+          { status: 403 }
+        )
+      }
+      effectiveBranchId = userBranchId
+    }
 
     // 1. Resolve Customer
     const customer = await CustomerSearchService.resolveCustomer({
@@ -50,7 +82,7 @@ export async function POST(req: Request) {
     // 2. Build Payload
     const payload: CheckoutPayload = {
       customerId: customer.id,
-      branchId: data.branchId,
+      branchId: effectiveBranchId,
       items: data.items,
       deliveryType: data.deliveryType,
       targetDate: data.deliveryDate,
@@ -81,6 +113,60 @@ export async function POST(req: Request) {
     })
   } catch (error: any) {
     console.error('Sales Checkout Error:', error)
-    return NextResponse.json({ error: error.message }, { status: 400 })
+
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { success: false, error: 'Validation failed', details: error.issues },
+        { status: 400 }
+      )
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        return NextResponse.json({ success: false, error: 'Duplicate order or resource conflict.' }, { status: 409 })
+      }
+      if (error.code === 'P2003') {
+        return NextResponse.json({ success: false, error: 'Invalid reference data provided.' }, { status: 400 })
+      }
+      if (error.code === 'P2025') {
+        return NextResponse.json({ success: false, error: 'Referenced record not found.' }, { status: 404 })
+      }
+      if (error.code === 'P2024' || error.code === 'P2028' || error.code === 'P2034') {
+        return NextResponse.json({ success: false, error: 'Service temporarily busy. Please retry.' }, { status: 503 })
+      }
+      return NextResponse.json({ success: false, error: 'Database error while processing checkout.' }, { status: 500 })
+    }
+
+    if (error instanceof Prisma.PrismaClientValidationError) {
+      return NextResponse.json({ success: false, error: 'Invalid checkout request data.' }, { status: 400 })
+    }
+
+    if (error?.name?.startsWith('Prisma')) {
+      return NextResponse.json({ success: false, error: 'Service temporarily unavailable.' }, { status: 503 })
+    }
+
+    const msg = typeof error?.message === 'string' ? error.message : 'Checkout failed'
+
+    if (/^forbidden/i.test(msg)) {
+      return NextResponse.json({ success: false, error: msg }, { status: 403 })
+    }
+
+    if (
+      /double scan|already sold|duplicate barcode|concurrency_error|insufficient .*stock|insufficient brownie|insufficient hot bakes|cannot sell (expired|damaged)/i.test(
+        msg
+      )
+    ) {
+      return NextResponse.json({ success: false, error: msg }, { status: 409 })
+    }
+
+    if (
+      /cannot be ordered|invalid |inactive|not available|coupon|not accepting orders|at least one item|minimum order value|maximum usage limit|expired|exceeds 20km|promo codes/i.test(
+        msg
+      )
+    ) {
+      return NextResponse.json({ success: false, error: msg }, { status: 400 })
+    }
+
+    return NextResponse.json({ success: false, error: 'Internal server error while processing checkout.' }, { status: 500 })
   }
 }

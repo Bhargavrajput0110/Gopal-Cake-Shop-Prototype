@@ -44,12 +44,26 @@ export default function CheckoutPage() {
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => uuidv4());
+  const idempotencyKeyRef = React.useRef<string>(idempotencyKey);
   // Pre-created order: populated eagerly when customer reaches Step 3
-  const [preCreatedOrder, setPreCreatedOrder] = useState<{ orderId: string; trackingId: string } | null>(null);
+  const [preCreatedOrder, setPreCreatedOrder] = useState<{ orderId: string; trackingId: string; totalAmount?: number } | null>(null);
   const [preCreateError, setPreCreateError] = useState<string | null>(null);
   const [isPreCreating, setIsPreCreating] = useState(false);
   // Ref to the in-flight pre-creation promise so handlePlaceOrder can await it
-  const preCreatePromiseRef = React.useRef<Promise<{ orderId: string; trackingId: string } | null> | null>(null);
+  const preCreatePromiseRef = React.useRef<Promise<{ orderId: string; trackingId: string; totalAmount?: number } | null> | null>(null);
+  // Promo / Discount code state
+  const [couponEnabled, setCouponEnabled] = useState(true);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountType: string;
+    discountValue: number;
+    maxDiscount: number | null;
+    minOrderValue: number | null;
+    discountAmount: number;
+  } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   // Pre-initialized Razorpay modal — ready to .open() instantly
   const preRzpRef = React.useRef<any>(null);
   const preRzpPaymentRecordRef = React.useRef<any>(null);
@@ -212,6 +226,135 @@ export default function CheckoutPage() {
       .catch(console.error);
   }, []);
 
+  useEffect(() => {
+    fetch("/api/v1/public/coupons/validate")
+      .then((r) => r.json())
+      .then((data) => {
+        if (typeof data?.enabled === "boolean") {
+          setCouponEnabled(data.enabled);
+          if (!data.enabled) {
+            setAppliedCoupon(null);
+            setCouponError(null);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const isQuoteRequest = items.some((item) => item.isCustom);
+  const effectiveDeliveryCharge = deliveryType === "DELIVERY" ? deliveryCharge : 0;
+  const discountAmount = !isQuoteRequest && appliedCoupon
+    ? Math.round(Math.max(0, Math.min(appliedCoupon.discountAmount, subtotal)) * 100) / 100
+    : 0;
+  const grandTotal = Math.round(Math.max(0, subtotal + effectiveDeliveryCharge - discountAmount) * 100) / 100;
+  const advancePayable = Math.round((grandTotal / 2) * 100) / 100;
+
+  const resetPreCreatedOrder = React.useCallback(() => {
+    const nextKey = uuidv4();
+    idempotencyKeyRef.current = nextKey;
+    setIdempotencyKey(nextKey);
+    setPreCreatedOrder(null);
+    setPreCreateError(null);
+    preCreatePromiseRef.current = null;
+    preRzpRef.current = null;
+    preRzpPayTypeRef.current = null;
+    preRzpPaymentRecordRef.current = null;
+    preRzpTrackingIdRef.current = null;
+    preRzpOrderIdRef.current = null;
+  }, []);
+
+  const validateAndApplyCoupon = React.useCallback(async (rawCode: string, silent: boolean = false) => {
+    const trimmed = rawCode.trim().toUpperCase();
+    if (!trimmed) {
+      if (!silent) setCouponError("Please enter a promo code.");
+      return;
+    }
+    setIsValidatingCoupon(true);
+    setCouponError(null);
+    try {
+      const targetBranchId = deliveryType === "PICKUP" && branchId ? branchId : "uma";
+      const res = await fetch("/api/v1/public/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: trimmed,
+          subtotal,
+          branchId: targetBranchId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.valid || !data?.coupon) {
+        if (silent) {
+          setAppliedCoupon(null);
+          resetPreCreatedOrder();
+        }
+        setCouponError(data?.error || "Invalid or inapplicable promo code.");
+        return;
+      }
+
+      setAppliedCoupon(data.coupon);
+      setCouponInput(data.coupon.code);
+      setCouponError(null);
+      resetPreCreatedOrder();
+      if (!silent) {
+        setToast({
+          id: Date.now().toString(),
+          title: "Promo Code Applied",
+          message: `${data.coupon.code} applied — you save ₹${data.coupon.discountAmount}!`,
+          variant: "success",
+        });
+      }
+    } catch {
+      if (!silent) {
+        setCouponError("Could not verify promo code. Please try again.");
+      }
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  }, [branchId, deliveryType, resetPreCreatedOrder, subtotal]);
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+    setCouponInput("");
+    resetPreCreatedOrder();
+  };
+
+  // Re-validate applied coupon if subtotal, branch, or delivery mode changes
+  const appliedCouponCode = appliedCoupon?.code ?? null;
+  useEffect(() => {
+    if (!appliedCouponCode) return;
+    if (isQuoteRequest || !couponEnabled || subtotal <= 0) {
+      setAppliedCoupon(null);
+      setCouponError(null);
+      return;
+    }
+    let cancelled = false;
+    const targetBranchId = deliveryType === "PICKUP" && branchId ? branchId : "uma";
+    fetch("/api/v1/public/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: appliedCouponCode,
+        subtotal,
+        branchId: targetBranchId,
+      }),
+    })
+      .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        if (cancelled) return;
+        if (!ok || !d?.valid || !d?.coupon) {
+          setAppliedCoupon(null);
+          setCouponError(d?.error || "Promo code is no longer valid for this cart.");
+          resetPreCreatedOrder();
+        } else if (d.coupon.discountAmount !== appliedCoupon?.discountAmount) {
+          setAppliedCoupon(d.coupon);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [appliedCouponCode, subtotal, branchId, deliveryType, isQuoteRequest, couponEnabled]);
+
   // Invalidate any pre-created order or pre-built Razorpay modal if cart or order inputs change
   useEffect(() => {
     if (items.length === 0) return;
@@ -238,17 +381,11 @@ export default function CheckoutPage() {
       name: formData.name,
       phone: formData.phone,
       email: formData.email,
+      couponCode: appliedCoupon?.code || null,
+      discountAmount,
     });
     if (prevOrderFingerprintRef.current && prevOrderFingerprintRef.current !== fingerprint) {
-      setIdempotencyKey(uuidv4());
-      setPreCreatedOrder(null);
-      setPreCreateError(null);
-      preCreatePromiseRef.current = null;
-      preRzpRef.current = null;
-      preRzpPayTypeRef.current = null;
-      preRzpPaymentRecordRef.current = null;
-      preRzpTrackingIdRef.current = null;
-      preRzpOrderIdRef.current = null;
+      resetPreCreatedOrder();
     }
     prevOrderFingerprintRef.current = fingerprint;
   }, [
@@ -266,6 +403,9 @@ export default function CheckoutPage() {
     formData.name,
     formData.phone,
     formData.email,
+    appliedCoupon?.code,
+    discountAmount,
+    resetPreCreatedOrder,
   ]);
 
   const validateStep1 = () => {
@@ -347,10 +487,8 @@ export default function CheckoutPage() {
     return true;
   };
 
-  const isQuoteRequest = items.some((item) => item.isCustom);
-
   /** Fires the checkout API silently and caches the result. Safe to call multiple times. */
-  const firePreCreateOrder = (payType: "ADVANCE" | "FULL"): Promise<{ orderId: string; trackingId: string } | null> => {
+  const firePreCreateOrder = (payType: "ADVANCE" | "FULL"): Promise<{ orderId: string; trackingId: string; totalAmount?: number } | null> => {
     if (preCreatePromiseRef.current) return preCreatePromiseRef.current;
 
     const promise = (async () => {
@@ -360,7 +498,7 @@ export default function CheckoutPage() {
         const selectedBranch = branches.find((b) => b.id === branchId);
         const finalBranchId = deliveryType === "PICKUP" && branchId ? branchId : "uma";
         const checkoutPayload = {
-          idempotencyKey,
+          idempotencyKey: idempotencyKeyRef.current,
           customer: { name: formData.name.trim(), phone: formData.phone.trim(), email: formData.email.trim() },
           address:
             deliveryType === "PICKUP"
@@ -387,6 +525,7 @@ export default function CheckoutPage() {
           deliveryLatitude: deliveryType === "DELIVERY" && deliveryLatitude ? deliveryLatitude : undefined,
           deliveryLongitude: deliveryType === "DELIVERY" && deliveryLongitude ? deliveryLongitude : undefined,
           deliveryDate: new Date(`${date}T${time}:00`).toISOString(),
+          couponCode: appliedCoupon?.code || undefined,
           type: "ORDER",
         };
 
@@ -405,11 +544,12 @@ export default function CheckoutPage() {
         }
 
         const data = await res.json();
-        const result = { orderId: data.orderId, trackingId: data.trackingId };
+        const serverTotal = typeof data.totalAmount === "number" ? data.totalAmount : grandTotal;
+        const result = { orderId: data.orderId, trackingId: data.trackingId, totalAmount: serverTotal };
         setPreCreatedOrder(result);
 
         // ⚡ Immediately pre-create Razorpay gateway order so modal is INSTANT
-        preInitRazorpay(data.orderId, data.trackingId, payType);
+        preInitRazorpay(data.orderId, data.trackingId, payType, serverTotal);
 
         return result;
       } catch (e: any) {
@@ -430,11 +570,11 @@ export default function CheckoutPage() {
    * After the DB order exists, immediately call Razorpay create-order API and
    * pre-build the Razorpay modal so clicking "Place Order" just calls .open().
    */
-  const preInitRazorpay = async (orderId: string, trackingId: string, payType: "ADVANCE" | "FULL") => {
+  const preInitRazorpay = async (orderId: string, trackingId: string, payType: "ADVANCE" | "FULL", serverTotalAmount?: number) => {
     if (typeof window === "undefined" || !(window as any).Razorpay) return;
     try {
-      const finalGrandTotal = deliveryType === "DELIVERY" ? subtotal + deliveryCharge : subtotal;
-      const paymentAmount = payType === "ADVANCE" ? finalGrandTotal / 2 : finalGrandTotal;
+      const finalGrandTotal = typeof serverTotalAmount === "number" ? serverTotalAmount : grandTotal;
+      const paymentAmount = payType === "ADVANCE" ? Math.round((finalGrandTotal / 2) * 100) / 100 : finalGrandTotal;
 
       const orderRes = await fetch("/api/v1/payments/create-order", {
         method: "POST",
@@ -486,7 +626,7 @@ export default function CheckoutPage() {
               orderNumber: preRzpOrderIdRef.current || '',
               phone: formData.phone,
               placedAt: new Date().toISOString(),
-              totalAmount: deliveryType === 'DELIVERY' ? subtotal + deliveryCharge : subtotal,
+              totalAmount: finalGrandTotal,
               previewItems: items.map(i => `${i.name} × ${i.quantity}`).join(', '),
             });
           }
@@ -598,10 +738,12 @@ export default function CheckoutPage() {
       createdOrderId = resolved.orderId;
       trackingId = resolved.trackingId;
 
-      const finalGrandTotal = deliveryType === "DELIVERY" ? subtotal + deliveryCharge : subtotal;
+      const finalGrandTotal = typeof resolved.totalAmount === "number" ? resolved.totalAmount : grandTotal;
 
       if (paymentMethod === "ADVANCE_50" || paymentMethod === "ONLINE_100") {
-        const paymentAmount = paymentMethod === "ADVANCE_50" ? finalGrandTotal / 2 : finalGrandTotal;
+        const paymentAmount = paymentMethod === "ADVANCE_50"
+          ? Math.round((finalGrandTotal / 2) * 100) / 100
+          : finalGrandTotal;
         const desiredPayType = paymentMethod === "ADVANCE_50" ? "ADVANCE" : "FULL";
         let sdkSuccess = false;
 
@@ -661,7 +803,7 @@ export default function CheckoutPage() {
                         orderNumber: createdOrderId || '',
                         phone: formData.phone,
                         placedAt: new Date().toISOString(),
-                        totalAmount: deliveryType === 'DELIVERY' ? subtotal + deliveryCharge : subtotal,
+                        totalAmount: finalGrandTotal,
                         previewItems: items.map(i => `${i.name} × ${i.quantity}`).join(', '),
                       });
                       clearCart();
@@ -1194,8 +1336,18 @@ export default function CheckoutPage() {
                       </h2>
                       <div className="space-y-4">
                         {[
-                          { id: "ADVANCE_50", label: "50% Advance Payment", desc: "Pay 50% now via UPI/Card to confirm your order, pay the rest on delivery/pickup." },
-                          { id: "ONLINE_100", label: "100% Online Payment", desc: "Pay the full amount securely now via UPI or Card." }
+                          {
+                            id: "ADVANCE_50",
+                            label: "50% Advance Payment",
+                            desc: "Pay 50% now via UPI/Card to confirm your order, pay the rest on delivery/pickup.",
+                            payable: advancePayable,
+                          },
+                          {
+                            id: "ONLINE_100",
+                            label: "100% Online Payment",
+                            desc: "Pay the full amount securely now via UPI or Card.",
+                            payable: grandTotal,
+                          }
                         ].map((method) => (
                           <div
                             key={method.id}
@@ -1208,11 +1360,16 @@ export default function CheckoutPage() {
                                 : "border-border/60 hover:border-[var(--brand-deep-rose)]/30 bg-transparent"
                             }`}
                           >
-                            <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center ${paymentMethod === method.id ? "border-[var(--brand-deep-rose)]" : "border-foreground/30"}`}>
+                            <div className={`w-5 h-5 rounded-full border-2 mt-0.5 flex items-center justify-center shrink-0 ${paymentMethod === method.id ? "border-[var(--brand-deep-rose)]" : "border-foreground/30"}`}>
                               {paymentMethod === method.id && <div className="w-2.5 h-2.5 rounded-full bg-[var(--brand-deep-rose)]" />}
                             </div>
-                            <div>
-                              <div className="font-serif font-bold text-base text-foreground leading-tight">{method.label}</div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="font-serif font-bold text-base text-foreground leading-tight">{method.label}</div>
+                                <span className="font-serif font-bold text-sm text-[var(--brand-deep-rose)] shrink-0">
+                                  Pay ₹{method.payable}
+                                </span>
+                              </div>
                               <div className="text-xs font-serif italic text-foreground/50 mt-1">{method.desc}</div>
                             </div>
                           </div>
@@ -1305,12 +1462,99 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
+                {/* Promo / Discount Code */}
+                {!isQuoteRequest && couponEnabled && (
+                  <div className="pt-4 border-t border-border/40 space-y-2.5">
+                    <label
+                      htmlFor="checkout-coupon-input"
+                      className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/60 flex items-center gap-1.5"
+                    >
+                      <svg className="w-3.5 h-3.5 text-[var(--brand-deep-rose)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                      </svg>
+                      Have a Promo / Discount Code?
+                    </label>
+                    {appliedCoupon ? (
+                      <div
+                        data-testid="applied-coupon-banner"
+                        className="flex items-center justify-between gap-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                              {appliedCoupon.code}
+                            </span>
+                            <span className="text-[10px] font-sans font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-600 text-white">
+                              Applied
+                            </span>
+                          </div>
+                          <p className="text-xs font-serif text-emerald-800 dark:text-emerald-300 mt-0.5">
+                            You save ₹{discountAmount} on this order
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRemoveCoupon}
+                          data-testid="remove-coupon-btn"
+                          className="text-[11px] font-sans font-bold uppercase tracking-wider text-rose-600 hover:text-rose-700 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition-colors shrink-0 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input
+                          id="checkout-coupon-input"
+                          data-testid="coupon-input"
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) => {
+                            setCouponInput(e.target.value.toUpperCase());
+                            if (couponError) setCouponError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              validateAndApplyCoupon(couponInput);
+                            }
+                          }}
+                          placeholder="Enter code (e.g. WELCOME10)"
+                          className="flex-1 min-w-0 bg-background border border-border/70 focus:border-[var(--brand-deep-rose)] rounded-xl px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider text-foreground placeholder:normal-case placeholder:font-sans placeholder:tracking-normal focus:outline-none transition-colors"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => validateAndApplyCoupon(couponInput)}
+                          disabled={isValidatingCoupon || !couponInput.trim()}
+                          data-testid="apply-coupon-btn"
+                          className="px-4 py-2.5 rounded-xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-sans font-bold uppercase tracking-wider text-[11px] transition-colors disabled:opacity-40 cursor-pointer shrink-0"
+                        >
+                          {isValidatingCoupon ? "..." : "Apply"}
+                        </button>
+                      </div>
+                    )}
+                    {couponError && (
+                      <p data-testid="coupon-error" className="text-xs font-sans text-rose-600 font-medium">
+                        {couponError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Price Calculation */}
                 <div className="space-y-3 text-base pt-4 border-t border-border/40">
                   <div className="flex justify-between font-serif text-foreground/70">
                     <span>Subtotal</span>
                     <span>₹{subtotal}</span>
                   </div>
+                  {discountAmount > 0 && appliedCoupon && (
+                    <div
+                      data-testid="discount-summary-row"
+                      className="flex justify-between font-serif text-emerald-700 dark:text-emerald-400 font-medium"
+                    >
+                      <span>Discount ({appliedCoupon.code})</span>
+                      <span>-₹{discountAmount}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between font-serif text-foreground/70">
                     <span>Fulfillment</span>
                     <span className="font-medium text-foreground">
@@ -1319,7 +1563,12 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex justify-between items-center pt-4 border-t border-border/40">
                     <span className="font-serif font-bold text-xl text-foreground">Grand Total</span>
-                    <span className="font-serif font-bold text-2xl text-[var(--brand-deep-rose)]">₹{deliveryType === "DELIVERY" ? subtotal + deliveryCharge : subtotal}</span>
+                    <span
+                      data-testid="checkout-grand-total"
+                      className="font-serif font-bold text-2xl text-[var(--brand-deep-rose)]"
+                    >
+                      ₹{grandTotal}
+                    </span>
                   </div>
                 </div>
 

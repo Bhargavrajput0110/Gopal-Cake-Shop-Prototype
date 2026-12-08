@@ -139,6 +139,7 @@ export interface ExecuteEodClosingParams {
   cashReconciliation?: EodCashReconciliationInput;
   closingNotes?: string;
   actorId?: string;
+  date?: string | Date;
 }
 
 export interface EodClosingResult {
@@ -164,11 +165,49 @@ export async function executeEodClosing(
   }
 
   const client = dbClient || prisma;
-  const now = new Date();
+  const now = params.date ? new Date(params.date) : new Date();
+  if (Number.isNaN(now.getTime())) {
+    const err: any = new Error('Invalid EOD date');
+    err.status = 400;
+    throw err;
+  }
+  // Compute dateKey and day bounds consistently in IST (Asia/Kolkata, UTC+05:30)
+  const dateKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+  const startOfDay = new Date(`${dateKey}T00:00:00+05:30`);
+  const endOfDay = new Date(`${dateKey}T23:59:59.999+05:30`);
+  const eodRefId = `EOD:${params.branchId}:${dateKey}`;
   let damagedRecorded = 0;
 
   // Execute in transaction if client supports $transaction
   const runInsideTx = async (tx: any) => {
+    // 0. Serialize concurrent EOD calls for this branch/day via Postgres advisory transaction lock
+    if (typeof tx.$executeRaw === 'function') {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`eod:${params.branchId}:${dateKey}`}))`;
+    }
+
+    // Prevent duplicate EOD closing / duplicate cash reconciliation LedgerEntry rows for the same branch/day
+    if (typeof tx.ledgerEntry?.findFirst === 'function') {
+      const existingEod = await tx.ledgerEntry.findFirst({
+        where: {
+          branchId: params.branchId,
+          OR: [
+            { referenceId: eodRefId },
+            {
+              referenceId: null,
+              notes: { startsWith: 'EOD Cash Reconciliation:' },
+              createdAt: { gte: startOfDay, lte: endOfDay },
+            },
+          ],
+        },
+        select: { id: true },
+      });
+      if (existingEod) {
+        const err: any = new Error(`EOD closing has already been completed for this branch on ${dateKey}.`);
+        err.status = 409;
+        throw err;
+      }
+    }
+
     // 1. Process Hot Bakes Leftover Dispositions
     for (const disp of params.dispositions || []) {
       if (!disp.batchId) continue;
@@ -219,6 +258,28 @@ export async function executeEodClosing(
     });
     const closedBatchesCount = updateResult.count || 0;
 
+    // If no open batches remained and no cash reconciliation was supplied, reject if EOD already closed batches today
+    if (
+      closedBatchesCount === 0 &&
+      (params.dispositions || []).length === 0 &&
+      !params.cashReconciliation &&
+      typeof tx.inventoryBatch?.findFirst === 'function'
+    ) {
+      const alreadyClosedToday = await tx.inventoryBatch.findFirst({
+        where: {
+          branchId: params.branchId,
+          isClosed: true,
+          closedAt: { gte: startOfDay, lte: endOfDay },
+        },
+        select: { id: true },
+      });
+      if (alreadyClosedToday) {
+        const err: any = new Error(`EOD closing has already been completed for this branch on ${dateKey}.`);
+        err.status = 409;
+        throw err;
+      }
+    }
+
     // 3. Cash Reconciliation & Ledger Entry
     const { physicalCash, systemCash, variance } = calculateCashVariance(
       params.cashReconciliation?.physicalCash ?? 0,
@@ -234,8 +295,10 @@ export async function executeEodClosing(
           currency: 'INR',
           method: PaymentMethod.CASH,
           status: PaymentStatus.SUCCESS,
+          referenceId: eodRefId,
           actorId: params.actorId || null,
           branchId: params.branchId,
+          createdAt: now,
           notes: `EOD Cash Reconciliation: Physical ₹${physicalCash}, System ₹${systemCash}, Variance ${variance >= 0 ? '+' : ''}₹${variance}${params.closingNotes ? ` | ${params.closingNotes}` : ''}`
         }
       });

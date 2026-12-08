@@ -23,19 +23,19 @@ export function CategoryForm({ formData, setFormData, onSubmit, isSaving }: Cate
 
   return (
     <form onSubmit={onSubmit} className="space-y-6 pb-8">
-      
+
       <div className="space-y-4">
         <h3 className="text-sm font-bold text-foreground border-b border-border pb-2">General Information</h3>
-        
+
         <div className="space-y-2">
           <label className="text-sm font-semibold text-foreground">Category Name *</label>
-          <input 
+          <input
             required
-            type="text" 
+            type="text"
             value={formData.name}
-            onChange={e => setFormData({...formData, name: e.target.value})}
-            className="w-full px-3 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50" 
-            placeholder="e.g., Birthday Cakes" 
+            onChange={e => setFormData({ ...formData, name: e.target.value })}
+            className="w-full px-3 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+            placeholder="e.g., Birthday Cakes"
           />
         </div>
 
@@ -96,7 +96,7 @@ export function CategoryForm({ formData, setFormData, onSubmit, isSaving }: Cate
           />
 
           <input
-            type="url"
+            type="text"
             value={formData.imageUrl}
             onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
             className="w-full px-3 py-2 bg-background border border-input rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
@@ -106,12 +106,12 @@ export function CategoryForm({ formData, setFormData, onSubmit, isSaving }: Cate
 
         <div className="space-y-2">
           <label className="text-sm font-semibold text-foreground">Display Order *</label>
-          <input 
+          <input
             required
-            type="number" 
+            type="number"
             value={formData.displayOrder}
-            onChange={e => setFormData({...formData, displayOrder: e.target.value})}
-            className="w-full px-3 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50" 
+            onChange={e => setFormData({ ...formData, displayOrder: e.target.value })}
+            className="w-full px-3 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
           />
           <p className="text-xs text-muted-foreground mt-1">Lower numbers appear first on the website.</p>
         </div>
@@ -119,10 +119,10 @@ export function CategoryForm({ formData, setFormData, onSubmit, isSaving }: Cate
         <div className="space-y-2">
           <label className="text-sm font-semibold text-foreground">Status</label>
           <div className="relative">
-            <select 
+            <select
               value={formData.status}
-              onChange={e => setFormData({...formData, status: e.target.value as any})}
-              className="w-full pl-3 pr-9 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none cursor-pointer" 
+              onChange={e => setFormData({ ...formData, status: e.target.value as any })}
+              className="w-full pl-3 pr-9 py-2 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none cursor-pointer"
             >
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
@@ -133,8 +133,8 @@ export function CategoryForm({ formData, setFormData, onSubmit, isSaving }: Cate
       </div>
 
       <div className="pt-4 flex gap-3">
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           disabled={isSaving}
           className="flex-1 py-2.5 bg-primary text-primary-foreground rounded-lg font-bold text-sm flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
         >

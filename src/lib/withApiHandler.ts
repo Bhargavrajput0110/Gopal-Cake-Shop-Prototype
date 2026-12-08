@@ -22,6 +22,7 @@ export type HandlerContext = {
   user: any // Supabase user
   appRole: Role | null
   branchId: string | null
+  rawBranchId: string | null
   deliveryScopes: string[] | null
   params: Record<string, string>
 }
@@ -50,7 +51,8 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
 
     let user = null
     let appRole = null
-    let branchId = null
+    let branchId: string | null = null
+    let rawBranchId: string | null = null
     let deliveryScopes: string[] | null = null
 
     // Authentication (if not public)
@@ -86,7 +88,8 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
           customPermissions: (session.user as any).customPermissions || null
         }
         appRole = ((session.user as any).role as string)?.toUpperCase() as Role
-        branchId = (session.user as any).branchId ? toBranchId((session.user as any).branchId) : null
+        rawBranchId = (session.user as any).branchId || null
+        branchId = rawBranchId ? toBranchId(rawBranchId) : null
       } else {
         // 2. Try Supabase Auth (cookies or Authorization: Bearer token from browser customer session)
         const authHeader = req.headers.get('authorization');
@@ -101,7 +104,8 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
           appRole = (user.app_metadata?.role as Role)
             || (process.env.NODE_ENV === 'test' ? (user.user_metadata?.role as Role) : null)
             || null
-          branchId = user.app_metadata?.branchId ? toBranchId(user.app_metadata.branchId) : null
+          rawBranchId = user.app_metadata?.branchId || null
+          branchId = rawBranchId ? toBranchId(rawBranchId) : null
         }
       }
 
@@ -136,10 +140,9 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
             const prismaUser = await prisma.user.findFirst({ where: lookupWhere });
             if (prismaUser) {
               appRole = prismaUser.role as Role
-              if (prismaUser.branchId) {
-                branchId = prismaUser.branchId;
-              }
-              (user as any).deliveryScope = prismaUser.deliveryScope;
+              rawBranchId = prismaUser.branchId ?? null
+              branchId = prismaUser.branchId ?? null
+              ;(user as any).deliveryScope = prismaUser.deliveryScope;
               (user as any).customPermissions = prismaUser.customPermissions;
               (user as any).name = prismaUser.name;
               (user as any).phone = prismaUser.phone;
@@ -229,6 +232,7 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
         user,
         appRole,
         branchId,
+        rawBranchId,
         deliveryScopes,
         params: resolvedParams as Record<string, string>
       }
@@ -252,7 +256,9 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
         return errorResponse('Validation Failed', 'VALIDATION_ERROR', 400, details, requestId)
       }
 
-      if (error.message === 'INVALID_SETTING_KEY') {
+      const errMessage = typeof error?.message === 'string' ? error.message : ''
+
+      if (errMessage === 'INVALID_SETTING_KEY') {
         return errorResponse('Invalid Setting Key', 'FORBIDDEN', 403, [], requestId)
       }
 
@@ -268,18 +274,36 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
         return errorResponse(`Database Error${detail}`, 'DATABASE_ERROR', 500, [], requestId)
       }
 
-      if (error.message.includes('CONCURRENCY_ERROR') || error.message.includes('Invalid state transition') || error.message === 'REASON_REQUIRED') {
-        return errorResponse(error.message, 'CONFLICT', 409, [], requestId)
+      if (errMessage === 'UNAUTHORIZED') {
+        return errorResponse('Unauthorized', 'UNAUTHORIZED', 401, [], requestId)
       }
 
-      if (error.message === 'FORBIDDEN' || error.message.includes('Permission denied')) {
-        return errorResponse(error.message, 'FORBIDDEN', 403, [], requestId)
+      if (errMessage === 'ORDER_NOT_FOUND') {
+        return errorResponse('Order not found', 'NOT_FOUND', 404, [], requestId)
+      }
+
+      if (
+        error?.status === 400 ||
+        error?.code === 'VALIDATION_ERROR' ||
+        errMessage.includes('VALIDATION_ERROR') ||
+        errMessage.startsWith('Invalid action:') ||
+        errMessage.includes('Cannot mark ready while vendor tasks are still pending')
+      ) {
+        return errorResponse(errMessage || 'Validation Failed', 'VALIDATION_ERROR', 400, [], requestId)
+      }
+
+      if (errMessage.includes('CONCURRENCY_ERROR') || errMessage.includes('Invalid state transition') || errMessage === 'REASON_REQUIRED') {
+        return errorResponse(errMessage, 'CONFLICT', 409, [], requestId)
+      }
+
+      if (errMessage === 'FORBIDDEN' || errMessage.includes('Permission denied')) {
+        return errorResponse(errMessage, 'FORBIDDEN', 403, [], requestId)
       }
 
       return errorResponse(
-        error.message || 'Internal Server Error',
-        error.code || 'INTERNAL_ERROR',
-        error.status || 500,
+        errMessage || 'Internal Server Error',
+        error?.code || 'INTERNAL_ERROR',
+        error?.status || 500,
         [],
         requestId
       )

@@ -815,13 +815,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
     setSubmittingQuote(true);
     try {
       const finalTotal = Math.max(0, priceNum - selectedDiscount);
-      await updateOrderFields(order.id, { 
-        grandTotal: finalTotal,
-        subtotal: priceNum,
-        discount: selectedDiscount,
-        pendingBalance: finalTotal - (order.advancePaid || 0)
-      });
-      // 1. Send quote to customer (WhatsApp notification with payment link)
+      // 1. Send quote to customer (sets server-authoritative pricing & WhatsApp payment link)
       await updateOrderStatus(order.id, "QUOTE_SENT", false, "Salesperson", { discount: selectedDiscount, basePrice: priceNum });
       
       // 2. Auto-approve to kitchen as price is already reviewed and set
@@ -849,11 +843,6 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
     setSubmittingQuote(true);
     try {
       const finalTotal = Math.max(0, priceNum - selectedDiscount);
-      await updateOrderFields(order.id, { 
-        grandTotal: finalTotal,
-        subtotal: priceNum,
-        pendingBalance: finalTotal - (order.advancePaid || 0)
-      });
       await updateOrderStatus(order.id, "WAITING_FOR_CHEF", false, "Salesperson", { discount: selectedDiscount, basePrice: priceNum });
       
       onWhatsApp(`Order #${order.orderNumber} approved and sent to kitchen for ₹${finalTotal}! 🎂`);

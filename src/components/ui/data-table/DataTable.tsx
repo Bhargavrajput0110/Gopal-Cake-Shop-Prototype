@@ -135,20 +135,35 @@ export function DataTable<TData, TValue = unknown>({
   persistState = false,
   debug = false,
 }: DataTableProps<TData, TValue>) {
-  // ── Local Storage State Hook ──────────────────────────────────────────────
+  // ── Local Storage State Hook (SSR-hydration-safe: loads from localStorage in useEffect) ──
   const usePersistentState = <T,>(key: string, initial: T): [T, React.Dispatch<React.SetStateAction<T>>] => {
-    const [state, setState] = React.useState<T>(() => {
-      if (!persistState || typeof window === "undefined") return initial
-      const stored = localStorage.getItem(`table_${label}_${key}`)
-      return stored ? JSON.parse(stored) : initial
-    })
-    
+    const storageKey = `table_${label}_${key}`
+    const [state, setState] = React.useState<T>(initial)
+    const hydratedRef = React.useRef(false)
+
     React.useEffect(() => {
-      if (persistState && typeof window !== "undefined") {
-        localStorage.setItem(`table_${label}_${key}`, JSON.stringify(state))
+      if (!persistState || typeof window === "undefined") return
+      try {
+        const stored = localStorage.getItem(storageKey)
+        if (stored !== null) {
+          setState(JSON.parse(stored))
+        }
+      } catch {
+        // Ignore corrupted localStorage values or privacy-mode storage errors
+      } finally {
+        hydratedRef.current = true
       }
-    }, [state, persistState, key])
-    
+    }, [persistState, storageKey])
+
+    React.useEffect(() => {
+      if (!persistState || typeof window === "undefined" || !hydratedRef.current) return
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(state))
+      } catch {
+        // Ignore quota / privacy-mode storage errors
+      }
+    }, [state, persistState, storageKey])
+
     return [state, setState]
   }
 

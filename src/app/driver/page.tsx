@@ -47,7 +47,10 @@ export default function DriverDashboard() {
     const date = new Date(d.getTime() - (offset*60*1000));
     return date.toISOString().split('T')[0];
   }
-  const [selectedDate, setSelectedDate] = React.useState<string>(getLocalDateString(new Date()))
+  const [selectedDate, setSelectedDate] = React.useState<string>('')
+  React.useEffect(() => {
+    setSelectedDate(getLocalDateString(new Date()))
+  }, [])
   
   // Modal state
   const [activeTask, setActiveTask] = React.useState<DriverOrderDTO | null>(null)
@@ -238,8 +241,15 @@ export default function DriverDashboard() {
       } catch (err: any) {
         console.error("Action failed:", err);
         const errMsg = err?.message || String(err);
-        if (errMsg.includes('CONCURRENCY_ERROR') || errMsg.includes('Conflict')) {
-          setToastMessage(`Order status already updated. Refreshing...`);
+        const status = err?.status || err?.statusCode;
+        const isClientRejection =
+          status === 400 ||
+          status === 403 ||
+          status === 404 ||
+          status === 409 ||
+          /CONCURRENCY_ERROR|Conflict|Invalid|Forbidden|Cannot|already|outside driver/i.test(errMsg);
+        if (isClientRejection) {
+          setToastMessage(errMsg.length < 100 ? errMsg : `Order status already updated. Refreshing...`);
           queryClient.invalidateQueries({ queryKey: ['driver-tasks', activeDriver?.id] });
         } else {
           queueAction(payload);

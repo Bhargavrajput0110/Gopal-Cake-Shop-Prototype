@@ -135,7 +135,7 @@ export default function DashboardPage({ branchId, branchName }: DashboardPagePro
   const [kpis, setKpis] = useState<DashboardKPIs | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
 
   const fetchKPIs = useCallback(async () => {
     setError(null);
@@ -173,7 +173,7 @@ export default function DashboardPage({ branchId, branchName }: DashboardPagePro
             {branchName ? `${branchName} Dashboard` : "Executive Dashboard"}
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            Today's operational overview · Last updated {lastRefresh.toLocaleTimeString()}
+            Today's operational overview · Last updated {lastRefresh ? lastRefresh.toLocaleTimeString() : "—"}
           </p>
         </div>
         <button

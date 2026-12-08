@@ -7,6 +7,9 @@ import { z } from 'zod';
 const UpdateCustomerSchema = CreateCustomerSchema.partial();
 
 export const PATCH = withApiHandler(async (ctx) => {
+  if (!ctx.appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(ctx.appRole)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
   const body = await ctx.req.json();
   const data = UpdateCustomerSchema.parse(body);
   const id = ctx.params.id;

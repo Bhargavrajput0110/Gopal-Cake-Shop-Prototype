@@ -164,9 +164,20 @@ export default function AdminAccountsPage() {
   // Navigation & View Tabs
   const [activeTab, setActiveTab] = useState<"daily" | "monthly" | "passbook" | "retailers">("daily");
 
-  // Date controls
-  const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), "yyyy-MM-dd"));
-  const [selectedMonth, setSelectedMonth] = useState<string>(format(new Date(), "yyyy-MM"));
+  // Date controls (initialized on client mount to prevent SSR/IST hydration mismatch)
+  const [selectedDate, setSelectedDate] = useState<string>("");
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
+
+  const safeFormatDate = (iso: string, fmt: string) => {
+    if (!iso) return "—";
+    try {
+      const parsed = parseISO(iso);
+      if (Number.isNaN(parsed.getTime())) return "—";
+      return format(parsed, fmt);
+    } catch {
+      return "—";
+    }
+  };
 
   // Filters
   const [retailerFilter, setRetailerFilter] = useState<string>("all");
@@ -202,7 +213,7 @@ export default function AdminAccountsPage() {
     newRetailerPhone: "",
     newRetailerCategory: "Dairy & Fresh Cream (Amul, etc.)",
     isNewRetailer: false,
-    date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+    date: "",
     type: "BILLING" as "BILLING" | "PAYMENT" | "RETURN" | "ADJUSTMENT",
     amount: "",
     paymentMethod: "CASH",
@@ -232,6 +243,13 @@ export default function AdminAccountsPage() {
   });
   const [submittingRetailer, setSubmittingRetailer] = useState<boolean>(false);
 
+  useEffect(() => {
+    const now = new Date();
+    setSelectedDate((prev) => prev || format(now, "yyyy-MM-dd"));
+    setSelectedMonth((prev) => prev || format(now, "yyyy-MM"));
+    setEntryForm((prev) => (prev.date ? prev : { ...prev, date: format(now, "yyyy-MM-dd'T'HH:mm") }));
+  }, []);
+
   // Fetch Retailers / Suppliers
   const fetchRetailers = async () => {
     try {
@@ -254,6 +272,7 @@ export default function AdminAccountsPage() {
 
   // Fetch Logbook (Daily or Monthly)
   const fetchLogbook = async () => {
+    if (activeTab === "monthly" ? !selectedMonth : !selectedDate) return;
     setLoading(true);
     try {
       let url = `/api/v1/admin/accounts/logbook?view=${activeTab === "monthly" ? "monthly" : "daily"}`;
@@ -711,7 +730,7 @@ export default function AdminAccountsPage() {
             onClick={() => {
               setEntryForm((prev) => ({
                 ...prev,
-                date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+                date: "",
                 retailerId: retailersList[0]?.id || "",
                 amount: "",
                 type: isSupplierMode ? "BILLING" : "BILLING",
@@ -1003,6 +1022,7 @@ export default function AdminAccountsPage() {
             <div className="flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto">
               <button
                 onClick={() => {
+                  if (!selectedDate) return;
                   const prev = subDays(parseISO(selectedDate), 1);
                   setSelectedDate(format(prev, "yyyy-MM-dd"));
                 }}
@@ -1021,6 +1041,7 @@ export default function AdminAccountsPage() {
 
               <button
                 onClick={() => {
+                  if (!selectedDate) return;
                   const next = addDays(parseISO(selectedDate), 1);
                   setSelectedDate(format(next, "yyyy-MM-dd"));
                 }}
@@ -1073,7 +1094,7 @@ export default function AdminAccountsPage() {
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
                   {isSupplierMode ? "Supplier Transactions on" : "Retailer Transactions on"}{" "}
-                  {format(parseISO(selectedDate), "dd MMMM yyyy")}
+                  {safeFormatDate(selectedDate, "dd MMMM yyyy")}
                 </h2>
                 <p className="text-[11px] sm:text-xs text-zinc-500">
                   {logbookData?.entries.length || 0} entries recorded
@@ -1087,7 +1108,7 @@ export default function AdminAccountsPage() {
               <div className="p-8 sm:p-12 text-center space-y-3">
                 <LucideReceipt className="w-10 h-10 sm:w-12 sm:h-12 mx-auto text-zinc-300 dark:text-zinc-600" />
                 <div className="text-sm sm:text-base font-bold text-zinc-700 dark:text-zinc-300">
-                  No logbook entries for {format(parseISO(selectedDate), "dd MMM yyyy")}
+                  No logbook entries for {safeFormatDate(selectedDate, "dd MMM yyyy")}
                 </div>
                 <p className="text-xs text-zinc-500 max-w-sm mx-auto">
                   {isSupplierMode
@@ -1316,6 +1337,7 @@ export default function AdminAccountsPage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
+                  if (!selectedMonth) return;
                   const [y, m] = selectedMonth.split("-").map(Number);
                   const prev = subMonths(new Date(y, m - 1, 1), 1);
                   setSelectedMonth(format(prev, "yyyy-MM"));
@@ -1334,6 +1356,7 @@ export default function AdminAccountsPage() {
 
               <button
                 onClick={() => {
+                  if (!selectedMonth) return;
                   const [y, m] = selectedMonth.split("-").map(Number);
                   const next = addMonths(new Date(y, m - 1, 1), 1);
                   setSelectedMonth(format(next, "yyyy-MM"));
@@ -1352,7 +1375,7 @@ export default function AdminAccountsPage() {
             </div>
 
             <div className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-              Showing statement for: {format(parseISO(`${selectedMonth}-01`), "MMMM yyyy")}
+              Showing statement for: {safeFormatDate(selectedMonth ? `${selectedMonth}-01` : "", "MMMM yyyy")}
             </div>
           </div>
 
@@ -1362,8 +1385,8 @@ export default function AdminAccountsPage() {
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
                   {isSupplierMode
-                    ? `Daily Purchases vs Payments Made (${format(parseISO(`${selectedMonth}-01`), "MMMM yyyy")})`
-                    : `Daily Billed vs Collections (${format(parseISO(`${selectedMonth}-01`), "MMMM yyyy")})`}
+                    ? `Daily Purchases vs Payments Made (${safeFormatDate(selectedMonth ? `${selectedMonth}-01` : "", "MMMM yyyy")})`
+                    : `Daily Billed vs Collections (${safeFormatDate(selectedMonth ? `${selectedMonth}-01` : "", "MMMM yyyy")})`}
                 </h3>
                 <div className="flex items-center gap-4 text-xs font-semibold">
                   <span className="flex items-center gap-1.5">
@@ -1412,7 +1435,7 @@ export default function AdminAccountsPage() {
               <div>
                 <h2 className="text-base font-bold text-zinc-900 dark:text-white">
                   {isSupplierMode ? "Supplier Purchase & Balance Statement" : "Retailer Khata Statement"} (
-                  {format(parseISO(`${selectedMonth}-01`), "MMMM yyyy")})
+                  {safeFormatDate(selectedMonth ? `${selectedMonth}-01` : "", "MMMM yyyy")})
                 </h2>
                 <p className="text-xs text-zinc-500">
                   {isSupplierMode
@@ -1599,7 +1622,7 @@ export default function AdminAccountsPage() {
                       ...prev,
                       retailerId: passbookData.retailer.id,
                       type: passbookData.retailer.partyType === "VENDOR" ? "PAYMENT" : "PAYMENT",
-                      date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+                      date: "",
                       amount: "",
                     }));
                     setShowAddEntryModal(true);

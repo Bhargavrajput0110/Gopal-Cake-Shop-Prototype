@@ -26,11 +26,40 @@ async function getSessionAndPerms() {
   return { session, role, customPerms, allowed };
 }
 
-function effectiveBranchId(requestedId: string | null | undefined, role: string, session: any): string | null {
-  if (role === 'SALESPERSON') {
-    return (session.user as any)?.branchId || null;
+function resolveScopedBranch(
+  requestedId: string | null | undefined,
+  role: string,
+  session: any,
+  allowCentral = false
+): { branchId: string | null; error?: NextResponse } {
+  if (role === 'SALESPERSON' || role === 'MANAGER') {
+    const userBranchId = (session.user as any)?.branchId || null;
+    if (!userBranchId) {
+      return {
+        branchId: null,
+        error: NextResponse.json(
+          { success: false, error: 'Forbidden: No branch assigned to your account.' },
+          { status: 403 }
+        ),
+      };
+    }
+    if (
+      requestedId &&
+      requestedId !== 'ALL' &&
+      !(allowCentral && requestedId === 'CENTRAL') &&
+      requestedId !== userBranchId
+    ) {
+      return {
+        branchId: null,
+        error: NextResponse.json(
+          { success: false, error: 'Forbidden: Cannot access raw ingredients outside your assigned branch.' },
+          { status: 403 }
+        ),
+      };
+    }
+    return { branchId: userBranchId };
   }
-  return requestedId || null;
+  return { branchId: requestedId || null };
 }
 // ───────────────────────────────────────────────────────────────────────────
 
@@ -45,9 +74,13 @@ export async function GET(req: NextRequest) {
     const rawBranchId = searchParams.get('branchId');
 
     const where: any = {};
-    if (role === 'SALESPERSON') {
-      const staffBranch = effectiveBranchId(rawBranchId, role, session);
-      if (staffBranch) {
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
+      const scoped = resolveScopedBranch(rawBranchId, role, session, true);
+      if (scoped.error) return scoped.error;
+      const staffBranch = scoped.branchId;
+      if (rawBranchId === 'CENTRAL') {
+        where.branchId = null;
+      } else if (staffBranch) {
         where.OR = [{ branchId: staffBranch }, { branchId: null }];
       }
     } else if (rawBranchId === 'CENTRAL') {
@@ -97,7 +130,12 @@ export async function POST(req: NextRequest) {
     if (!session) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     if (!allowed) return NextResponse.json({ success: false, error: 'Forbidden: Raw Ingredients access not permitted.' }, { status: 403 });
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request body' }, { status: 400 });
+    }
     const {
       name,
       category,
@@ -115,36 +153,51 @@ export async function POST(req: NextRequest) {
       action = 'CREATE_OR_UPDATE'
     } = body;
 
-    const branchId = effectiveBranchId(rawBranchId, role, session);
+    const scoped = resolveScopedBranch(rawBranchId, role, session, false);
+    if (scoped.error) return scoped.error;
+    const branchId = scoped.branchId;
 
     if (action === 'ADJUST_STOCK') {
       const { id, adjustmentQty, operation = 'ADD' } = body;
       if (!id) return NextResponse.json({ success: false, error: 'Ingredient ID required' }, { status: 400 });
 
-      const existing = await prisma.rawIngredient.findUnique({ where: { id } });
-      if (!existing) {
-        return NextResponse.json({ success: false, error: 'Ingredient not found' }, { status: 404 });
+      const rawAdj = Number(adjustmentQty);
+      if (!Number.isFinite(rawAdj) || rawAdj <= 0) {
+        return NextResponse.json({ success: false, error: 'adjustmentQty must be a positive number' }, { status: 400 });
       }
 
-      // Branch isolation for SALESPERSON
-      if (role === 'SALESPERSON' && branchId && existing.branchId && existing.branchId !== branchId) {
-        return NextResponse.json({ success: false, error: 'Forbidden: Ingredient belongs to a different branch.' }, { status: 403 });
-      }
+      const result = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'raw_ing:' + String(id)}))`;
+        const existing = await tx.rawIngredient.findUnique({ where: { id } });
+        if (!existing) {
+          return { status: 404 as const, error: 'Ingredient not found' };
+        }
 
-      const validAdjustment = Math.abs(Number(adjustmentQty)) || 0;
-      const newQty = operation === 'ADD'
-        ? Number(existing.currentStock) + validAdjustment
-        : Math.max(0, Number(existing.currentStock) - validAdjustment);
+        // Branch isolation for SALESPERSON and MANAGER (also blocks null Central Warehouse rows)
+        if ((role === 'SALESPERSON' || role === 'MANAGER') && (!branchId || existing.branchId !== branchId)) {
+          return { status: 403 as const, error: 'Forbidden: Ingredient belongs to a different branch or Central Warehouse.' };
+        }
 
-      const updated = await prisma.rawIngredient.update({
-        where: { id },
-        data: { currentStock: newQty }
+        const newQty = operation === 'ADD'
+          ? Number(existing.currentStock) + rawAdj
+          : Math.max(0, Number(existing.currentStock) - rawAdj);
+
+        const updated = await tx.rawIngredient.update({
+          where: { id },
+          data: { currentStock: newQty }
+        });
+
+        return { status: 200 as const, existing, updated, newQty };
       });
+
+      if (result.status !== 200) {
+        return NextResponse.json({ success: false, error: result.error }, { status: result.status });
+      }
 
       return NextResponse.json({
         success: true,
-        message: `Updated ${existing.name} stock to ${newQty} ${existing.unit}`,
-        ingredient: updated
+        message: `Updated ${result.existing.name} stock to ${result.newQty} ${result.existing.unit}`,
+        ingredient: result.updated
       });
     }
 
@@ -158,13 +211,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Ingredient name is required' }, { status: 400 });
     }
 
+    if (currentStock !== undefined && (!Number.isFinite(Number(currentStock)) || Number(currentStock) < 0)) {
+      return NextResponse.json({ success: false, error: 'currentStock cannot be negative' }, { status: 400 });
+    }
+    if (minAlertLevel !== undefined && (!Number.isFinite(Number(minAlertLevel)) || Number(minAlertLevel) < 0)) {
+      return NextResponse.json({ success: false, error: 'minAlertLevel cannot be negative' }, { status: 400 });
+    }
+    if (costPerUnit !== undefined && (!Number.isFinite(Number(costPerUnit)) || Number(costPerUnit) < 0)) {
+      return NextResponse.json({ success: false, error: 'costPerUnit cannot be negative' }, { status: 400 });
+    }
+    if (sellingPrice !== undefined && sellingPrice !== null && sellingPrice !== '' && (!Number.isFinite(Number(sellingPrice)) || Number(sellingPrice) < 0)) {
+      return NextResponse.json({ success: false, error: 'sellingPrice cannot be negative' }, { status: 400 });
+    }
+
     let computedBestBefore: Date | null = null;
     if (bestBeforeDate) {
       computedBestBefore = new Date(bestBeforeDate);
-    } else if (shelfLifeDays) {
-      computedBestBefore = new Date();
-      computedBestBefore.setDate(computedBestBefore.getDate() + Number(shelfLifeDays));
-      computedBestBefore.setHours(23, 59, 59, 999);
+      if (Number.isNaN(computedBestBefore.getTime())) {
+        return NextResponse.json({ success: false, error: 'Invalid bestBeforeDate format' }, { status: 400 });
+      }
+    } else if (shelfLifeDays !== undefined && shelfLifeDays !== null && shelfLifeDays !== '') {
+      const days = Number(shelfLifeDays);
+      if (!Number.isFinite(days) || days < 0) {
+        return NextResponse.json({ success: false, error: 'shelfLifeDays cannot be negative' }, { status: 400 });
+      }
+      if (days > 0) {
+        computedBestBefore = new Date();
+        computedBestBefore.setDate(computedBestBefore.getDate() + days);
+        computedBestBefore.setHours(23, 59, 59, 999);
+      }
     }
 
     // Upsert strictly scoped by name + exact branchId (null for Central Warehouse)
@@ -247,24 +322,76 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Forbidden: Modify permission (inv_edit_delete) required.' }, { status: 403 });
     }
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request body' }, { status: 400 });
+    }
     const { id, name, category, subCategory, variantLabel, sellingPrice, currentStock, unit, minAlertLevel, costPerUnit, bestBeforeDate, notes } = body;
 
     if (!id) return NextResponse.json({ success: false, error: 'Ingredient ID required' }, { status: 400 });
+
+    const existing = await prisma.rawIngredient.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Ingredient not found' }, { status: 404 });
+    }
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
+      const userBranchId = (session.user as any)?.branchId;
+      if (!userBranchId || existing.branchId !== userBranchId) {
+        return NextResponse.json({ success: false, error: 'Forbidden: Cannot modify raw ingredients outside your assigned branch.' }, { status: 403 });
+      }
+    }
 
     const dataToUpdate: any = {};
     if (name !== undefined) dataToUpdate.name = name.trim();
     if (category !== undefined) dataToUpdate.category = category;
     if (subCategory !== undefined) dataToUpdate.subCategory = subCategory || null;
     if (variantLabel !== undefined) dataToUpdate.variantLabel = variantLabel || null;
-    if (sellingPrice !== undefined) dataToUpdate.sellingPrice = sellingPrice !== null && sellingPrice !== '' ? Number(sellingPrice) : null;
-    if (currentStock !== undefined) dataToUpdate.currentStock = Number(currentStock);
+    if (sellingPrice !== undefined) {
+      if (sellingPrice !== null && sellingPrice !== '') {
+        const val = Number(sellingPrice);
+        if (!Number.isFinite(val) || val < 0) {
+          return NextResponse.json({ success: false, error: 'sellingPrice cannot be negative' }, { status: 400 });
+        }
+        dataToUpdate.sellingPrice = val;
+      } else {
+        dataToUpdate.sellingPrice = null;
+      }
+    }
+    if (currentStock !== undefined) {
+      const val = Number(currentStock);
+      if (!Number.isFinite(val) || val < 0) {
+        return NextResponse.json({ success: false, error: 'currentStock cannot be negative' }, { status: 400 });
+      }
+      dataToUpdate.currentStock = val;
+    }
     if (unit !== undefined) dataToUpdate.unit = unit;
-    if (minAlertLevel !== undefined) dataToUpdate.minAlertLevel = Number(minAlertLevel);
-    if (costPerUnit !== undefined) dataToUpdate.costPerUnit = Number(costPerUnit);
+    if (minAlertLevel !== undefined) {
+      const val = Number(minAlertLevel);
+      if (!Number.isFinite(val) || val < 0) {
+        return NextResponse.json({ success: false, error: 'minAlertLevel cannot be negative' }, { status: 400 });
+      }
+      dataToUpdate.minAlertLevel = val;
+    }
+    if (costPerUnit !== undefined) {
+      const val = Number(costPerUnit);
+      if (!Number.isFinite(val) || val < 0) {
+        return NextResponse.json({ success: false, error: 'costPerUnit cannot be negative' }, { status: 400 });
+      }
+      dataToUpdate.costPerUnit = val;
+    }
     if (notes !== undefined) dataToUpdate.notes = notes;
     if (bestBeforeDate !== undefined) {
-      dataToUpdate.bestBeforeDate = bestBeforeDate ? new Date(bestBeforeDate) : null;
+      if (bestBeforeDate) {
+        const parsed = new Date(bestBeforeDate);
+        if (Number.isNaN(parsed.getTime())) {
+          return NextResponse.json({ success: false, error: 'Invalid bestBeforeDate format' }, { status: 400 });
+        }
+        dataToUpdate.bestBeforeDate = parsed;
+      } else {
+        dataToUpdate.bestBeforeDate = null;
+      }
     }
 
     const updated = await prisma.rawIngredient.update({
@@ -295,6 +422,17 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get('id');
 
     if (!id) return NextResponse.json({ success: false, error: 'Ingredient ID required' }, { status: 400 });
+
+    const existing = await prisma.rawIngredient.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Ingredient not found' }, { status: 404 });
+    }
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
+      const userBranchId = (session.user as any)?.branchId;
+      if (!userBranchId || existing.branchId !== userBranchId) {
+        return NextResponse.json({ success: false, error: 'Forbidden: Cannot delete raw ingredients outside your assigned branch.' }, { status: 403 });
+      }
+    }
 
     await prisma.rawIngredient.delete({ where: { id } });
 

@@ -52,14 +52,21 @@ export const GET = withApiHandler(async ({ req, appRole, branchId }) => {
 }, false, 'view_orders');
 
 // POST: Request a new branch transfer
-export const POST = withApiHandler(async ({ req, user, branchId }) => {
+export const POST = withApiHandler(async ({ req, user, appRole, branchId, rawBranchId }) => {
   if (!user?.id) throw new Error('User context required');
   
   const body = await req.json();
   const parsed = RequestTransferSchema.parse(body);
 
+  const isAdmin = appRole === 'ADMIN';
   // If branchId is null in user context (e.g. ADMIN), determine from request body or look up order's current branch
-  let effectiveFromBranchId: string | undefined = branchId || parsed.fromBranchId || undefined;
+  let effectiveFromBranchId: string | undefined = isAdmin
+    ? (parsed.fromBranchId || rawBranchId || branchId || undefined)
+    : (rawBranchId || branchId || undefined);
+
+  if (!isAdmin && !effectiveFromBranchId) {
+    return NextResponse.json({ error: 'Forbidden: No branch assigned' }, { status: 403 });
+  }
   if (!effectiveFromBranchId) {
     const targetOrder = await prisma.order.findUnique({
       where: { id: parsed.orderId },
@@ -79,7 +86,8 @@ export const POST = withApiHandler(async ({ req, user, branchId }) => {
     requestedBy: user.id,
     reason: parsed.reason,
     notes: parsed.notes,
-    newTargetDate: parsed.newTargetDate
+    newTargetDate: parsed.newTargetDate,
+    isAdmin,
   });
 
   return NextResponse.json(transfer, { status: 201 });

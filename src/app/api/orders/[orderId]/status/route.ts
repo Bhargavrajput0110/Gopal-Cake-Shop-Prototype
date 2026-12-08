@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@/auth';
 import { isPieceOrNonWeightItem, formatItemWeight } from '@/lib/itemUtils';
 import { PaymentMethod, PaymentType, PaymentStatus, OrderStatus } from '@prisma/client';
+import { toBranchId } from '@/lib/branches';
 
 export async function PATCH(
   req: Request,
@@ -12,9 +13,10 @@ export async function PATCH(
     // SECURITY: Direct order status & payment overrides require an authenticated staff session.
     const session = await auth();
     const role = (session?.user as any)?.role?.toUpperCase();
-    const STAFF_ROLES = ['ADMIN', 'MANAGER', 'SALESPERSON', 'CHEF', 'DELIVERY'];
-    if (!session?.user || !STAFF_ROLES.includes(role)) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    const userBranchId = (session?.user as any)?.branchId as string | undefined;
+    // Direct legacy status overrides restricted to ADMIN / MANAGER only (CHEF/DELIVERY/SALESPERSON must use /api/v1/orders/[id]/actions/[action])
+    if (!session?.user || !['ADMIN', 'MANAGER'].includes(role)) {
+      return NextResponse.json({ success: false, error: 'Forbidden: Use v1 order action endpoints.' }, { status: 403 });
     }
 
     const resolvedParams = await params;
@@ -47,28 +49,34 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
     }
 
+    if (role !== 'ADMIN') {
+      if (!userBranchId || toBranchId(order.branchId) !== toBranchId(userBranchId)) {
+        return NextResponse.json({ success: false, error: 'Forbidden: Order belongs to another branch' }, { status: 403 });
+      }
+    }
+
     const orderTotal = Number(order.totalAmount);
     const minAdvance = Math.ceil(orderTotal * 0.50);
 
     // Validate 50% minimum advance requirement on customer orders
     if (advancePaid !== undefined && advancePaid !== null) {
       const advanceNum = Number(advancePaid);
-      if (advanceNum < minAdvance - 1) {
+      if (!Number.isFinite(advanceNum) || advanceNum < minAdvance - 1) {
         return NextResponse.json({
           success: false,
           error: `Minimum 50% advance payment (₹${minAdvance}) is required to confirm this order.`
         }, { status: 400 });
       }
 
-      // Record successful advance payment
+      // Record manual advance payment (never forge verified RAZORPAY records without gateway signature)
       await prisma.payment.create({
         data: {
           orderId: order.id,
           amount: advanceNum,
-          method: PaymentMethod.RAZORPAY,
+          method: PaymentMethod.MANUAL,
           type: advanceNum < orderTotal - 0.01 ? PaymentType.ADVANCE : PaymentType.FULL,
           status: PaymentStatus.SUCCESS,
-          provider: 'RAZORPAY',
+          provider: 'MANUAL',
           verifiedAt: new Date()
         }
       });

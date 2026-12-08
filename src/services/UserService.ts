@@ -73,21 +73,28 @@ export class UserService {
     }
   }
 
+  private static httpError(message: string, status: number, code: string): Error {
+    const err: any = new Error(message)
+    err.status = status
+    err.code = code
+    return err
+  }
+
   static async updateRole(userId: string, dto: UpdateUserRoleDTO, actorId: string): Promise<UserResponseDTO> {
     if (userId === actorId) {
-      throw new Error("You cannot change your own role.")
+      throw this.httpError("You cannot change your own role.", 403, 'FORBIDDEN')
     }
 
     // Protect last MANAGE_USERS capability
     const targetUser = await prisma.user.findUnique({ where: { id: userId } })
-    if (!targetUser) throw new Error("User not found")
+    if (!targetUser) throw this.httpError("User not found", 404, 'NOT_FOUND')
     
     if (hasPermission(targetUser.role, null, PERMISSIONS.MANAGE_USERS) && !hasPermission(dto.role, null, PERMISSIONS.MANAGE_USERS)) {
       const activeAdmins = await prisma.user.count({
         where: { role: 'ADMIN', status: 'ACTIVE', id: { not: userId } }
       })
       if (activeAdmins === 0) {
-        throw new Error("Cannot remove the last user with manage_users capability.")
+        throw this.httpError("Cannot remove the last user with manage_users capability.", 400, 'BAD_REQUEST')
       }
     }
 
@@ -134,13 +141,98 @@ export class UserService {
     }
   }
 
+  static async updatePermissions(
+    userId: string,
+    dto: {
+      customPermissions: string | null
+      branchId?: string | null
+      deliveryScope?: string | null
+    },
+    actorId: string
+  ): Promise<UserResponseDTO> {
+    const targetUser = await prisma.user.findUnique({ where: { id: userId } })
+    if (!targetUser) throw this.httpError("User not found", 404, 'NOT_FOUND')
+
+    // Parse proposed customPermissions safely to guard against self-lockout or removing the sole MANAGE_USERS admin
+    let parsedPerms: Record<string, boolean> = {}
+    if (dto.customPermissions) {
+      try {
+        const parsed = JSON.parse(dto.customPermissions)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          parsedPerms = parsed
+        }
+      } catch {
+        throw this.httpError('customPermissions must be a valid JSON object', 400, 'VALIDATION_ERROR')
+      }
+    }
+
+    const revokesUserMgmt =
+      parsedPerms['settings_users'] === false || parsedPerms['manage_users'] === false
+
+    if (revokesUserMgmt) {
+      if (userId === actorId) {
+        throw this.httpError(
+          'You cannot revoke your own user management permission.',
+          403,
+          'FORBIDDEN'
+        )
+      }
+      if (targetUser.role === 'ADMIN' && targetUser.status === 'ACTIVE') {
+        const otherActiveAdmins = await prisma.user.count({
+          where: { role: 'ADMIN', status: 'ACTIVE', id: { not: userId } },
+        })
+        if (otherActiveAdmins === 0) {
+          throw this.httpError(
+            'Cannot revoke user management permission from the last active admin.',
+            400,
+            'BAD_REQUEST'
+          )
+        }
+      }
+    }
+
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        customPermissions: dto.customPermissions,
+        ...(dto.branchId !== undefined ? { branchId: dto.branchId } : {}),
+        ...(dto.deliveryScope !== undefined ? { deliveryScope: dto.deliveryScope } : {}),
+      }
+    })
+
+    await prisma.auditLog.create({
+      data: {
+        action: 'UPDATE_USER_PERMISSIONS',
+        tableName: 'USER',
+        recordId: user.id,
+        actorId: actorId.startsWith('usr_dummy') || actorId.startsWith('usr_mock') ? null : actorId,
+        oldValue: { customPermissions: targetUser.customPermissions },
+        newValue: { customPermissions: dto.customPermissions },
+      }
+    })
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      status: user.status,
+      branchId: user.branchId,
+      deliveryScope: user.deliveryScope,
+      customPermissions: user.customPermissions,
+      createdAt: user.createdAt.toISOString(),
+      lastLoginAt: (user.lastLoginAt || user.lastActivityAt)?.toISOString() || null,
+    }
+  }
+
   static async updateStatus(userId: string, dto: UpdateUserStatusDTO, actorId: string): Promise<UserResponseDTO> {
     if (userId === actorId) {
-      throw new Error("You cannot change your own status.")
+      throw this.httpError("You cannot change your own status.", 403, 'FORBIDDEN')
     }
 
     const targetUser = await prisma.user.findUnique({ where: { id: userId } })
-    if (!targetUser) throw new Error("User not found")
+    if (!targetUser) throw this.httpError("User not found", 404, 'NOT_FOUND')
 
     // Protect last MANAGE_USERS capability from being deactivated/suspended
     if (hasPermission(targetUser.role, null, PERMISSIONS.MANAGE_USERS) && dto.status !== 'ACTIVE') {
@@ -148,7 +240,7 @@ export class UserService {
         where: { role: 'ADMIN', status: 'ACTIVE', id: { not: userId } }
       })
       if (activeAdmins === 0) {
-        throw new Error("Cannot deactivate/suspend the last user with manage_users capability.")
+        throw this.httpError("Cannot deactivate/suspend the last user with manage_users capability.", 400, 'BAD_REQUEST')
       }
     }
 
@@ -191,6 +283,8 @@ export class UserService {
       role: user.role,
       status: user.status,
       branchId: user.branchId,
+      deliveryScope: user.deliveryScope,
+      customPermissions: user.customPermissions,
       createdAt: user.createdAt.toISOString(),
       lastLoginAt: (user.lastLoginAt || user.lastActivityAt)?.toISOString() || null,
     }

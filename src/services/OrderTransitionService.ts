@@ -87,6 +87,36 @@ export class OrderTransitionService {
     }
 
     const currentState = order.status as OrderStatus
+    const isDriverClaimAction = action === 'assign-driver' || action === 'pick-up' || action === 'on-the-way'
+    const isDriverAction = ['assign-driver', 'pick-up', 'on-the-way', 'deliver', 'fail-delivery'].includes(action)
+
+    // Enforce driver ownership across ALL driver actions (never let Driver B mutate Driver A's order)
+    if (role === 'DELIVERY' && isDriverAction && order.driverId && order.driverId !== actorId) {
+      throw new Error('FORBIDDEN')
+    }
+
+    // Validate quote pricing fields on send-quote (and whenever basePrice/discount are passed)
+    if (action === 'send-quote') {
+      if (basePrice === undefined || !Number.isFinite(basePrice) || basePrice <= 0) {
+        const err: any = new Error('VALIDATION_ERROR: basePrice must be greater than 0 for send-quote')
+        err.status = 400
+        err.code = 'VALIDATION_ERROR'
+        throw err
+      }
+      const effectiveDiscount = discount ?? 0
+      if (!Number.isFinite(effectiveDiscount) || effectiveDiscount < 0) {
+        const err: any = new Error('VALIDATION_ERROR: discount must be greater than or equal to 0')
+        err.status = 400
+        err.code = 'VALIDATION_ERROR'
+        throw err
+      }
+      if (effectiveDiscount > basePrice) {
+        const err: any = new Error('VALIDATION_ERROR: discount cannot exceed basePrice')
+        err.status = 400
+        err.code = 'VALIDATION_ERROR'
+        throw err
+      }
+    }
 
     // Special case: PICKUP order already in READY_FOR_PICKUP + action = 'ready'
     // This happens when a salesperson clicks "Notify Customer" after an inter-branch
@@ -96,14 +126,6 @@ export class OrderTransitionService {
       action === 'ready' &&
       currentState === 'READY_FOR_PICKUP' &&
       (order.deliveryType?.toUpperCase() === 'PICKUP')
-
-    // Idempotency check: if already in the target state for this action, just return success.
-    // Skip this check for the PICKUP re-notification case above.
-    const targetConfig = STATE_MACHINE.find((t: any) => t.action === action)
-    if (!isPickupReNotification && action !== 'send-quote' && targetConfig && currentState === targetConfig.next) {
-      console.log(`[Idempotent] Order ${orderId} is already in state ${currentState} for action ${action}`)
-      return
-    }
 
     let effectiveRole: AppRole = appRole;
     if (['chef-accept', 'start-making', 'start-decorating', 'ready'].includes(action) && appRole !== 'CHEF' && appRole !== 'ADMIN') {
@@ -123,10 +145,74 @@ export class OrderTransitionService {
       }
     }
 
+    // Check role authorization BEFORE idempotency early-return so unauthorized roles never get a 200 state oracle
+    const targetConfig = STATE_MACHINE.find((t: any) => t.action === action)
+    if (
+      !isPickupReNotification &&
+      action !== 'send-quote' &&
+      targetConfig &&
+      currentState === targetConfig.next
+    ) {
+      const roleAuthorized = effectiveRole === 'ADMIN' || targetConfig.roles.includes(effectiveRole)
+      if (!roleAuthorized) {
+        throw new Error(`Permission denied: Role '${effectiveRole}' is not allowed to perform action '${action}'`)
+      }
+      if (isDriverAction) {
+        if (order.driverId === actorId) {
+          console.log(`[Idempotent] Order ${orderId} is already in state ${currentState} for driver ${actorId}`)
+          return
+        }
+        if (order.driverId && order.driverId !== actorId && role !== 'ADMIN') {
+          throw new Error('CONCURRENCY_ERROR: Order is already assigned to another driver.')
+        }
+        if (role === 'ADMIN') {
+          return
+        }
+      } else if (action === 'chef-accept') {
+        if (order.chefId === actorId) {
+          console.log(`[Idempotent] Order ${orderId} is already in state ${currentState} for chef ${actorId}`)
+          return
+        }
+        if (order.chefId && order.chefId !== actorId && role !== 'ADMIN') {
+          throw new Error('CONCURRENCY_ERROR: Order is already accepted by another chef.')
+        }
+        if (role === 'ADMIN') {
+          return
+        }
+      } else {
+        console.log(`[Idempotent] Order ${orderId} is already in state ${currentState} for action ${action}`)
+        return
+      }
+    }
+
     const config = OrderStateMachine.validate(action, currentState, effectiveRole, order.deliveryType as any)
 
     if (config.requireReason && !note) {
       throw new Error('REASON_REQUIRED')
+    }
+
+    // Block marking order ready while any linked VendorTask is still unfinished (unless PICKUP re-notification or ADMIN override)
+    if (action === 'ready' && !isPickupReNotification && appRole !== 'ADMIN') {
+      const pendingVendorTasks = await prisma.vendorTask.count({
+        where: {
+          orderId,
+          status: {
+            notIn: [
+              'READY', 'ready',
+              'READY_FOR_PICKUP', 'ready_for_pickup',
+              'DELIVERED', 'delivered',
+              'COMPLETED', 'completed',
+              'CANCELLED', 'cancelled',
+            ]
+          }
+        }
+      })
+      if (pendingVendorTasks > 0) {
+        const err: any = new Error('Cannot mark ready while vendor tasks are still pending')
+        err.status = 400
+        err.code = 'VALIDATION_ERROR'
+        throw err
+      }
     }
 
     // Determine final next state
@@ -178,17 +264,22 @@ export class OrderTransitionService {
     // Notifications and Event Bus are now handled via TimelineService and OutboxProcessor.
 
     // Interactive Transaction
+    let skippedAsIdempotent = false
     await prisma.$transaction(async (tx) => {
       // 1. Update Order Status Conditionally
       // For PICKUP re-notification (READY_FOR_PICKUP → READY_FOR_PICKUP), skip the status update
       // because the order is already in the right state — we just need to fire the notification.
-      if (!isPickupReNotification && currentState !== nextState) {
+      if (!isPickupReNotification && (currentState !== nextState || action === 'send-quote' || (isDriverClaimAction && !order.driverId))) {
         const updateData: any = {
           status: nextState
         }
 
         if (action === 'chef-accept') {
           updateData.chefId = actorId
+        }
+
+        if (isDriverClaimAction) {
+          updateData.driverId = actorId
         }
 
         // If this action carries pricing details (like send-quote or approve), update the amounts
@@ -202,13 +293,42 @@ export class OrderTransitionService {
           updateData.type = 'ORDER'
         }
 
+        const updateWhere: any = {
+          id: orderId,
+          status: currentState // Concurrency check
+        }
+
+        if (isDriverAction && role === 'DELIVERY') {
+          updateWhere.OR = [{ driverId: null }, { driverId: actorId }]
+        } else if (action === 'chef-accept') {
+          updateWhere.OR = [{ chefId: null }, { chefId: actorId }]
+        }
+
         const updatedOrder = await tx.order.updateMany({
-          where: { 
-            id: orderId,
-            status: currentState // Concurrency check
-          },
+          where: updateWhere,
           data: updateData
         })
+
+        if (updatedOrder.count === 0) {
+          // Check if DB is already at target nextState concurrently for the SAME actor (e.g. double-click)
+          const reCheckOrder = await tx.order.findUnique({
+            where: { id: orderId },
+            select: { status: true, driverId: true, chefId: true }
+          })
+          const isSameActorIdempotent =
+            Boolean(reCheckOrder) &&
+            reCheckOrder!.status === nextState &&
+            (isDriverAction ? reCheckOrder!.driverId === actorId : true) &&
+            (action === 'chef-accept' ? reCheckOrder!.chefId === actorId : true)
+
+          if (isSameActorIdempotent) {
+            console.log(`[Idempotent/Concurrency] Order ${orderId} is already at status ${nextState} for actor ${actorId}. Skipping duplicate side effects.`)
+            skippedAsIdempotent = true
+            return
+          } else {
+            throw new Error('CONCURRENCY_ERROR: Order status was updated by another team member.')
+          }
+        }
 
         if (basePrice !== undefined) {
           await tx.orderItem.updateMany({
@@ -219,25 +339,12 @@ export class OrderTransitionService {
 
         if (['WAITING_FOR_CHEF', 'CHEF_ACCEPTED', 'MAKING', 'DECORATING', 'READY_FOR_PICKUP'].includes(nextState)) {
           await tx.orderItem.updateMany({
-            where: { orderId },
+            where: { orderId, parentItemId: null, assignedVendorId: null },
             data: {
               status: nextState as any,
               ...(action === 'chef-accept' ? { assignedChefId: actorId } : {})
             }
           })
-        }
-
-        if (updatedOrder.count === 0) {
-          // Check if DB is already at target nextState concurrently (e.g. driver double-click or rapid state sync)
-          const reCheckOrder = await tx.order.findUnique({
-            where: { id: orderId },
-            select: { status: true }
-          })
-          if (reCheckOrder && reCheckOrder.status === nextState) {
-            console.log(`[Idempotent/Concurrency] Order ${orderId} is already at status ${nextState}. Proceeding gracefully.`)
-          } else {
-            throw new Error('CONCURRENCY_ERROR: Order status was updated by another team member.')
-          }
         }
 
         // HOT BAKES AUTOMATIC INTER-BRANCH TRANSFER
@@ -332,11 +439,17 @@ export class OrderTransitionService {
       })
     })
 
+    if (skippedAsIdempotent) {
+      return
+    }
+
     const io = (global as any).io;
     if (io) {
       io.to(`branch_${order.branchId}`).emit('order_updated');
       io.to('admin_global').emit('order_updated');
     }
+
+    const effectiveDriverId = isDriverClaimAction ? actorId : ((order as any).driverId ?? null)
 
     // Dispatch notifications asynchronously in background so staff actions respond instantly (<50ms)
     OrderNotificationService.notify({
@@ -344,7 +457,7 @@ export class OrderTransitionService {
       orderId,
       orderNumber: order.orderNumber,
       branchId: order.branchId,
-      driverId: (order as any).driverId ?? null,
+      driverId: effectiveDriverId,
     }).catch(err => console.error(`[OrderTransitionService] In-app notification failed for ${orderId}:`, err))
 
     // Check if customer WhatsApp ORDER_READY notification should be suppressed due to active Inter-Branch Transfer
@@ -376,7 +489,7 @@ export class OrderTransitionService {
         branchId: order.branchId,
         nextState,
         orderNumber: order.orderNumber,
-        driverId: (order as any).driverId ?? null,
+        driverId: effectiveDriverId,
         createdAt: new Date().toISOString(),
       }, eventId).catch(err => console.error(`[OrderTransitionService] WhatsApp notification failed for ${orderId}:`, err))
     }

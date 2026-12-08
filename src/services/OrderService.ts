@@ -2,7 +2,7 @@ import { getIsolatedPrisma, prisma } from '@/lib/prisma'
 import { supabaseAdmin } from '@/lib/supabase'
 import { CreateDraftOrderDTO, UpdateDraftOrderDTO, OrderResponseDTO, DriverOrderDTO } from '@/dtos/OrderSchemas'
 import { Prisma } from '@prisma/client'
-import { toBranchId, BRANCHES } from '@/lib/branches'
+import { toBranchId, getBranchFilterValues } from '@/lib/branches'
 import { FinancialService } from '@/services/FinancialService'
 import { isPieceOrNonWeightItem } from '@/lib/itemUtils'
 
@@ -15,39 +15,45 @@ export class OrderService {
     limit: number = 20,
     filters?: { status?: string, branch?: string, driverId?: string, search?: string, startDate?: string, endDate?: string, sortField?: string, sortOrder?: string, dueSoon?: boolean, hasIssues?: boolean, user?: any, liveOnly?: boolean }
   ): Promise<{ data: OrderResponseDTO[], total: number }> {
-    const BRANCH_CUID_MAP: Record<string, string> = {
-      'elora': 'cmswuiiun00031su3vfrn9eq5',
-      'khanderao': 'khanderao',
-      'varasiya': 'cmswuiiu000021su3kv1mr41f',
-      'uma': 'uma',
-    };
-    
-    const getBranchFilterValues = (rawId: string): string[] => {
-      const canonical = toBranchId(rawId);
-      const branchObj = BRANCHES.find(b => b.id === canonical);
-      const aliases = branchObj ? branchObj.aliases : [];
-      const cuid = BRANCH_CUID_MAP[canonical] || rawId;
-      return Array.from(new Set([canonical, rawId, cuid, ...aliases]));
-    };
-
     const db = prisma
     const skip = (page - 1) * limit
     const whereClause: Prisma.OrderWhereInput = {}
 
     // Branch isolation logic
+    const normalizedRole = (role || '').toUpperCase();
+    const isAdmin = normalizedRole === 'ADMIN' || normalizedRole === 'SUPER_ADMIN';
+    const isDelivery = normalizedRole === 'DELIVERY';
+    const isHotBakesChef =
+      normalizedRole === 'CHEF' &&
+      Boolean(
+        filters?.user &&
+          (filters.user.phone === '9054090380' ||
+            filters.user.name?.toLowerCase().includes('santosh') ||
+            filters.user.name?.toLowerCase().includes('hot bake'))
+      );
+
+    // Fail closed: non-ADMIN, non-DELIVERY staff (except Hot Bakes chef) with no assigned branch get zero orders
+    if (!isAdmin && !isDelivery && !isHotBakesChef && !branchId) {
+      return { data: [], total: 0 };
+    }
+
     let targetBranchValues: string[] = [];
-    if (filters?.branch && filters.branch !== 'all') {
-      targetBranchValues = getBranchFilterValues(filters.branch);
-    } else if (filters?.branch === 'all') {
-      targetBranchValues = []; // explicitly show all branches
+    const normalizedBranchFilter = filters?.branch?.trim();
+    const isAllBranchFilter = normalizedBranchFilter?.toLowerCase() === 'all';
+    if (!isAdmin && branchId) {
+      // Strictly enforce user's assigned branch; ignore client ?branch= overrides (including 'all')
+      targetBranchValues = getBranchFilterValues(branchId);
+    } else if (normalizedBranchFilter && !isAllBranchFilter) {
+      targetBranchValues = getBranchFilterValues(normalizedBranchFilter);
+    } else if (isAllBranchFilter) {
+      targetBranchValues = []; // explicitly show all branches (ADMIN only)
     } else if (branchId) {
       targetBranchValues = getBranchFilterValues(branchId);
     }
 
-    if (targetBranchValues.length > 0) {
+    if (targetBranchValues.length > 0 && !isHotBakesChef) {
       // SPECIAL REQUIREMENT: Warasiya sales desk MUST also see orders from OTHER branches
       // IF the order contains Hot Bake items (categoryId 'cmuts899k0000ygu3pigymkyy' or puff/bake/patties in name)
-      const normalizedRole = (role || '').toUpperCase();
       const isSalesOrManager = ['SALES', 'SALESPERSON', 'MANAGER', 'ADMIN'].includes(normalizedRole);
       const isWarasiya = targetBranchValues.some(b => 
         ['varasiya', 'warasiya', 'warashiya', 'cmswuiiu000021su3kv1mr41f'].includes(b.toLowerCase())
@@ -66,6 +72,7 @@ export class OrderService {
                      { product: { category: { slug: 'hot-bakes' } } },
                      { productName: { contains: 'puff', mode: 'insensitive' } },
                      { productName: { contains: 'bake', mode: 'insensitive' } },
+                     { productName: { contains: 'hot bake', mode: 'insensitive' } },
                      { productName: { contains: 'patties', mode: 'insensitive' } }
                    ]
                  }
@@ -77,11 +84,11 @@ export class OrderService {
         whereClause.branchId = { in: targetBranchValues };
       }
     }
-    // If branchId is null AND no filter.branch → super-admin with no branch restriction (sees all)
+    // If branchId is null AND no filter.branch → super-admin (or global delivery) with no branch restriction
 
     // SPECIAL CASE: HOT BAKES CHEF (Santosh)
     // He should see only Hot Bakes items, but from ALL branches.
-    if (role === 'CHEF' && filters?.user && (filters.user.phone === '9054090380' || filters.user.name?.toLowerCase().includes('santosh'))) {
+    if (isHotBakesChef) {
       delete whereClause.branchId; // See from all branches
       whereClause.items = {
         some: {
@@ -90,6 +97,7 @@ export class OrderService {
             { product: { category: { slug: 'hot-bakes' } } },
             { productName: { contains: 'puff', mode: 'insensitive' } },
             { productName: { contains: 'bake', mode: 'insensitive' } },
+            { productName: { contains: 'hot bake', mode: 'insensitive' } },
             { productName: { contains: 'patties', mode: 'insensitive' } }
           ]
         }
@@ -326,6 +334,7 @@ export class OrderService {
               name: i.productName || product?.name || 'Custom Item',
               productName: i.productName || product?.name || 'Custom Item',
               categoryId: product?.categoryId || undefined,
+              categorySlug: product?.category?.slug || undefined,
               price: Number(i.price),
               qty: i.quantity,
               weight: (!isPieceItem && i.weight && i.weight > 0) ? (i.weight < 1 ? `${i.weight * 1000}g` : `${i.weight}kg`) : undefined,
@@ -413,10 +422,20 @@ export class OrderService {
     };
 
     // Special item-level filter for Hot Bakes Chef
-    if (role === 'CHEF' && filters?.user && (filters.user.phone === '9054090380' || filters.user.name?.toLowerCase().includes('santosh') || filters.user.name?.toLowerCase().includes('hot bake'))) {
+    if (isHotBakesChef) {
       result.data = result.data.map((o: any) => ({
         ...o,
-        items: o.items.filter((i: any) => i.categoryId === 'cmuts899k0000ygu3pigymkyy' || i.name.toLowerCase().includes('puff') || i.name.toLowerCase().includes('bake'))
+        items: o.items.filter((i: any) => {
+          const itemName = (i.name || i.productName || '').toLowerCase();
+          return (
+            i.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
+            i.categorySlug === 'hot-bakes' ||
+            itemName.includes('puff') ||
+            itemName.includes('bake') ||
+            itemName.includes('hot bake') ||
+            itemName.includes('patties')
+          );
+        })
       })).filter((o: any) => o.items.length > 0);
     }
 
@@ -514,11 +533,26 @@ export class OrderService {
     const orderNumber = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`
     
     const expectedDeliveryDate = new Date(data.expectedDeliveryDate)
+    const targetBranchInput = data.branchId || branchId || 'khanderao'
+    const branchCandidates = getBranchFilterValues(targetBranchInput)
+    const matchedBranch = branchCandidates.length > 0
+      ? await prisma.branch.findFirst({
+          where: {
+            OR: [
+              { id: { in: branchCandidates } },
+              { code: { in: branchCandidates } },
+            ]
+          },
+          select: { id: true }
+        })
+      : null
+    const resolvedBranchId = matchedBranch?.id || targetBranchInput
+
     const o = await db.order.create({
       data: {
         orderNumber,
         customerId: data.customerId,
-        branchId: toBranchId(data.branchId),
+        branchId: resolvedBranchId,
         deliveryType: data.deliveryType as any,
         targetDate: expectedDeliveryDate,
         customerNotes: data.notes,

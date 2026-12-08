@@ -1,16 +1,19 @@
 import { prisma } from '@/lib/prisma';
+import { getBranchFilterValues } from '@/lib/branches';
 import { FinancialMetricsDTO, ReportingFilters } from './types';
 
 export class FinancialReportService {
   static async getMetrics(filters: ReportingFilters): Promise<FinancialMetricsDTO> {
     const { startDate, endDate, branchId } = filters;
 
+    const branchFilter = branchId ? { in: getBranchFilterValues(branchId) } : undefined;
+
     // Base where clause for Ledger Entries
     const ledgerWhere: any = {
       createdAt: { gte: startDate, lte: endDate },
       status: 'SUCCESS'
     };
-    if (branchId) ledgerWhere.branchId = branchId;
+    if (branchFilter) ledgerWhere.branchId = branchFilter;
 
     // Fetch ledger entries for the period
     const ledgers = await prisma.ledgerEntry.findMany({
@@ -81,7 +84,7 @@ export class FinancialReportService {
       createdAt: { gte: startDate, lte: endDate },
       status: { not: 'CANCELLED' } // Cancelled orders don't count towards billed outstanding unless cancellation implies some debt.
     };
-    if (branchId) orderWhere.branchId = branchId;
+    if (branchFilter) orderWhere.branchId = branchFilter;
 
     const orders = await prisma.order.findMany({
       where: orderWhere,

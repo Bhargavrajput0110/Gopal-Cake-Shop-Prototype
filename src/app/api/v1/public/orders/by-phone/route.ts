@@ -9,7 +9,8 @@ import { prisma } from '@/lib/prisma'
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
-  const phone = req.nextUrl.searchParams.get('phone')?.replace(/\D/g, '').replace(/^91/, '')
+  const digits = (req.nextUrl.searchParams.get('phone') || '').replace(/\D/g, '')
+  const phone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
 
   if (!phone || phone.length !== 10) {
     return NextResponse.json({ error: 'Please provide a valid 10-digit phone number.' }, { status: 400 })

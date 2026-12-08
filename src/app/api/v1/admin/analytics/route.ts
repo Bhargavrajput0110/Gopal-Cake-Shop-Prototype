@@ -6,15 +6,23 @@ import { toBranchId, BRANCHES } from '@/lib/branches';
 import { FinancialService } from '@/services/FinancialService';
 
 export const GET = withApiHandler(async (ctx) => {
-  const { appRole, req } = ctx;
+  const { appRole, req, branchId: userBranchId } = ctx;
 
   // Require ADMIN or MANAGER authorization
   if (appRole !== 'ADMIN' && appRole !== 'MANAGER') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const rawBranchParam = req.nextUrl.searchParams.get('branchId');
+  let rawBranchParam = req.nextUrl.searchParams.get('branchId');
   const dateParam = req.nextUrl.searchParams.get('date');
+
+  // Non-ADMIN (MANAGER) is strictly locked to their assigned branch; ignore ?branchId= overrides
+  if (appRole !== 'ADMIN') {
+    if (!userBranchId) {
+      return NextResponse.json({ error: 'Forbidden: No branch assigned' }, { status: 403 });
+    }
+    rawBranchParam = userBranchId;
+  }
 
   // Unified branch filter resolution across all aliases & CUIDs
   let branchCondition: any = null;
@@ -50,6 +58,9 @@ export const GET = withApiHandler(async (ctx) => {
   let targetDate: Date | null = null;
   if (dateParam && dateParam.trim() !== '') {
     targetDate = new Date(dateParam);
+    if (isNaN(targetDate.getTime())) {
+      return NextResponse.json({ success: false, error: 'Invalid date parameter' }, { status: 400 });
+    }
     const todayStart = startOfDay(targetDate);
     const todayEnd = endOfDay(targetDate);
     dateCondition = {

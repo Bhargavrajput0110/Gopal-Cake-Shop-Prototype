@@ -16,6 +16,9 @@ const updateCouponSchema = z.object({
 })
 
 export const PATCH = withApiHandler(async (ctx) => {
+  if (!ctx.appRole || !['ADMIN', 'MANAGER'].includes(ctx.appRole)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
   const body = await ctx.req.json()
   const data = updateCouponSchema.parse(body)
   const id = ctx.params.id
@@ -44,6 +47,9 @@ export const PATCH = withApiHandler(async (ctx) => {
 })
 
 export const DELETE = withApiHandler(async (ctx) => {
+  if (!ctx.appRole || !['ADMIN', 'MANAGER'].includes(ctx.appRole)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+  }
   await prisma.coupon.delete({
     where: { id: ctx.params.id }
   })

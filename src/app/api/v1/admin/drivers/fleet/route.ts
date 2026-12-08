@@ -3,7 +3,7 @@ import { withApiHandler } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
 import { startOfDay, endOfDay } from 'date-fns';
 import { OrderStatus } from '@prisma/client';
-import { BRANCHES } from '@/lib/branches';
+import { BRANCHES, getBranchFilterValues } from '@/lib/branches';
 
 export const GET = withApiHandler(async (ctx) => {
   const { appRole, user, req } = ctx;
@@ -17,12 +17,15 @@ export const GET = withApiHandler(async (ctx) => {
   // Resolve branch ID from name since frontend sends name filter
   let targetBranchId: string | undefined = undefined;
   if (appRole === 'MANAGER') {
-    targetBranchId = user.branchId || undefined;
+    if (!ctx.branchId && !ctx.rawBranchId) {
+      return NextResponse.json({ error: 'Forbidden: No branch assigned' }, { status: 403 });
+    }
+    targetBranchId = ctx.rawBranchId || ctx.branchId || undefined;
   } else if (requestedBranchName !== 'All') {
-    targetBranchId = BRANCHES.find(b => b.displayName === requestedBranchName)?.id;
+    targetBranchId = BRANCHES.find(b => b.displayName === requestedBranchName)?.id || requestedBranchName;
   }
 
-  const branchFilter = targetBranchId ? { branchId: targetBranchId } : {};
+  const branchFilter = targetBranchId ? { branchId: { in: getBranchFilterValues(targetBranchId) } } : {};
 
   const todayStart = startOfDay(new Date());
   const todayEnd = endOfDay(new Date());

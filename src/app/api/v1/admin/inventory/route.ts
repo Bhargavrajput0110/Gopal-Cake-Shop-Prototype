@@ -38,20 +38,38 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const requestedBranchId = searchParams.get('branchId');
-    const category = searchParams.get('category') as InventoryCategory | null;
+    const rawCategory = searchParams.get('category');
     const search = searchParams.get('search');
     const dateFilter = searchParams.get('dateFilter') || 'ALL'; // TODAY, YESTERDAY, LAST_7_DAYS, ALL, or CUSTOM
     const dateStr = searchParams.get('date');
 
+    if (rawCategory && !Object.values(InventoryCategory).includes(rawCategory as InventoryCategory)) {
+      return NextResponse.json({ success: false, error: "Invalid category parameter" }, { status: 400 });
+    }
+    const category = rawCategory as InventoryCategory | null;
+
+    if (dateStr) {
+      const parsedDate = new Date(dateStr);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ success: false, error: "Invalid date parameter" }, { status: 400 });
+      }
+    }
+
     // Branch Scoping:
-    // If user is SALESPERSON, strictly enforce their assigned branch!
+    // Strictly enforce assigned branch for SALESPERSON and MANAGER
     let effectiveBranchId = requestedBranchId;
-    if (role === 'SALESPERSON') {
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
       const userBranchId = (session.user as any)?.branchId;
       if (!userBranchId) {
         return NextResponse.json({ 
           success: false, 
-          error: "Forbidden: No branch is assigned to your salesperson account." 
+          error: "Forbidden: No branch is assigned to your account." 
+        }, { status: 403 });
+      }
+      if (requestedBranchId && requestedBranchId !== 'ALL' && requestedBranchId !== userBranchId) {
+        return NextResponse.json({
+          success: false,
+          error: "Forbidden: You cannot access inventory outside your assigned branch."
         }, { status: 403 });
       }
       effectiveBranchId = userBranchId;
@@ -59,14 +77,33 @@ export async function GET(req: NextRequest) {
 
     const now = new Date();
 
-    // 0. Proactively auto-mark expired items
-    await prisma.inventoryUnit.updateMany({
-      where: {
-        status: InventoryUnitStatus.IN_STOCK,
-        bestBeforeDate: { lt: now }
-      },
-      data: {
-        status: InventoryUnitStatus.EXPIRED
+    // 0. Proactively auto-mark expired items and keep parent batch closingQty synchronized
+    await prisma.$transaction(async (tx) => {
+      const expiringUnits = await tx.inventoryUnit.findMany({
+        where: {
+          status: InventoryUnitStatus.IN_STOCK,
+          bestBeforeDate: { lt: now }
+        },
+        select: { id: true, batchId: true }
+      });
+      if (expiringUnits.length === 0) return;
+
+      const ids = expiringUnits.map((u) => u.id);
+      const flipped = await tx.inventoryUnit.updateMany({
+        where: { id: { in: ids }, status: InventoryUnitStatus.IN_STOCK },
+        data: { status: InventoryUnitStatus.EXPIRED }
+      });
+      if (flipped.count > 0) {
+        const byBatch = new Map<string, number>();
+        for (const u of expiringUnits) {
+          byBatch.set(u.batchId, (byBatch.get(u.batchId) || 0) + 1);
+        }
+        for (const [bId, cnt] of byBatch.entries()) {
+          await tx.inventoryBatch.updateMany({
+            where: { id: bId, closingQty: { gte: cnt } },
+            data: { closingQty: { decrement: cnt } }
+          });
+        }
       }
     });
 
@@ -324,8 +361,8 @@ export async function GET(req: NextRequest) {
       closingStock: totalInStock
     };
 
-    // If Salesperson, only return their assigned branch in the list
-    const branches = (role === 'SALESPERSON' && effectiveBranchId)
+    // If Salesperson or Manager, only return their assigned branch in the list
+    const branches = ((role === 'SALESPERSON' || role === 'MANAGER') && effectiveBranchId)
       ? await prisma.branch.findMany({
           where: { id: effectiveBranchId, isActive: true },
           select: { id: true, name: true, code: true }
@@ -391,7 +428,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: Inventory access denied." }, { status: 403 });
     }
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid JSON request body" }, { status: 400 });
+    }
     let { 
       branchId, 
       category, 
@@ -419,11 +461,14 @@ export async function POST(req: NextRequest) {
       }, { status: 403 });
     }
 
-    // Enforce branch for SALESPERSON
-    if (role === 'SALESPERSON') {
+    // Enforce branch for SALESPERSON and MANAGER
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
       const userBranchId = (session.user as any)?.branchId;
       if (!userBranchId) {
-        return NextResponse.json({ success: false, error: "No branch assigned to your salesperson account." }, { status: 403 });
+        return NextResponse.json({ success: false, error: "Forbidden: No branch assigned to your account." }, { status: 403 });
+      }
+      if (branchId && branchId !== 'ALL' && branchId !== userBranchId) {
+        return NextResponse.json({ success: false, error: "Forbidden: You cannot inward stock for another branch." }, { status: 403 });
       }
       branchId = userBranchId;
     }
@@ -435,19 +480,39 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    if (!Object.values(InventoryCategory).includes(category as InventoryCategory)) {
+      return NextResponse.json({
+        success: false,
+        error: `Invalid category "${category}"`
+      }, { status: 400 });
+    }
+
     // Determine Best Before Date
     let computedBestBefore: Date | null = null;
     if (bestBeforeDate) {
       computedBestBefore = new Date(bestBeforeDate);
-    } else if (shelfLifeDays) {
-      computedBestBefore = new Date();
-      computedBestBefore.setDate(computedBestBefore.getDate() + Number(shelfLifeDays));
-      computedBestBefore.setHours(23, 59, 59, 999);
+      if (Number.isNaN(computedBestBefore.getTime())) {
+        return NextResponse.json({ success: false, error: "Invalid bestBeforeDate format" }, { status: 400 });
+      }
+    } else if (shelfLifeDays !== undefined && shelfLifeDays !== null && shelfLifeDays !== '') {
+      const days = Number(shelfLifeDays);
+      if (!Number.isFinite(days) || days < 0) {
+        return NextResponse.json({ success: false, error: "shelfLifeDays must be a non-negative number" }, { status: 400 });
+      }
+      if (days > 0) {
+        computedBestBefore = new Date();
+        computedBestBefore.setDate(computedBestBefore.getDate() + days);
+        computedBestBefore.setHours(23, 59, 59, 999);
+      }
     }
 
     // 1. Hot Bakes (Puffs) - Quantity based counter stock (No barcodes)
     if (!isBarcodeTracked) {
-      const qty = Math.min(500, Math.max(1, Number(openingQty) || 1));
+      const parsedOpeningQty = openingQty !== undefined ? Number(openingQty) : 1;
+      if (!Number.isFinite(parsedOpeningQty) || !Number.isInteger(parsedOpeningQty) || parsedOpeningQty <= 0) {
+        return NextResponse.json({ success: false, error: "openingQty must be a positive integer" }, { status: 400 });
+      }
+      const qty = Math.min(500, parsedOpeningQty);
       const batch = await prisma.inventoryBatch.create({
         data: {
           branchId,
@@ -475,6 +540,27 @@ export async function POST(req: NextRequest) {
         success: false,
         error: "At least one item required for barcode generation"
       }, { status: 400 });
+    }
+
+    for (const it of items) {
+      if (it.quantity !== undefined) {
+        const q = Number(it.quantity);
+        if (!Number.isFinite(q) || !Number.isInteger(q) || q <= 0) {
+          return NextResponse.json({ success: false, error: "Item quantity must be a positive integer" }, { status: 400 });
+        }
+      }
+      if (it.sellingPrice !== undefined) {
+        const p = Number(it.sellingPrice);
+        if (!Number.isFinite(p) || p < 0) {
+          return NextResponse.json({ success: false, error: "Item sellingPrice cannot be negative" }, { status: 400 });
+        }
+      }
+      if (it.bestBeforeDate) {
+        const d = new Date(it.bestBeforeDate);
+        if (Number.isNaN(d.getTime())) {
+          return NextResponse.json({ success: false, error: "Invalid item bestBeforeDate format" }, { status: 400 });
+        }
+      }
     }
 
     const totalQty = items.reduce((sum: number, it: any) => sum + Math.min(100, Math.max(1, Number(it.quantity) || 1)), 0);
@@ -588,8 +674,32 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: Inventory access denied." }, { status: 403 });
     }
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: "Invalid JSON request body" }, { status: 400 });
+    }
     const { batchId, unitId, title, closingQty, sellingPrice, soldPrice, itemTitle, flavor, variantWeight, bestBeforeDate, status, notes, damageReason } = body;
+
+    if (status !== undefined && !Object.values(InventoryUnitStatus).includes(status as InventoryUnitStatus)) {
+      return NextResponse.json({ success: false, error: `Invalid inventory unit status "${status}"` }, { status: 400 });
+    }
+    if (sellingPrice !== undefined && (!Number.isFinite(Number(sellingPrice)) || Number(sellingPrice) < 0)) {
+      return NextResponse.json({ success: false, error: "sellingPrice cannot be negative" }, { status: 400 });
+    }
+    if (soldPrice !== undefined && soldPrice !== null && (!Number.isFinite(Number(soldPrice)) || Number(soldPrice) < 0)) {
+      return NextResponse.json({ success: false, error: "soldPrice cannot be negative" }, { status: 400 });
+    }
+    if (closingQty !== undefined && (!Number.isFinite(Number(closingQty)) || Number(closingQty) < 0)) {
+      return NextResponse.json({ success: false, error: "closingQty cannot be negative" }, { status: 400 });
+    }
+    if (bestBeforeDate !== undefined && bestBeforeDate) {
+      const parsedDate = new Date(bestBeforeDate);
+      if (Number.isNaN(parsedDate.getTime())) {
+        return NextResponse.json({ success: false, error: "Invalid bestBeforeDate format" }, { status: 400 });
+      }
+    }
 
     const canReportDamage = role === 'ADMIN' || 
       role === 'MANAGER' || 
@@ -606,18 +716,27 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: You do not have permission to modify inventory item details." }, { status: 403 });
     }
 
-    // Enforce branch ownership for SALESPERSON
-    if (role === 'SALESPERSON') {
-      const userBranchId = (session.user as any)?.branchId;
+    // Enforce branch ownership for SALESPERSON and MANAGER
+    const userBranchId = (session.user as any)?.branchId;
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
+      if (!userBranchId) {
+        return NextResponse.json({ success: false, error: "Forbidden: No branch is assigned to your account." }, { status: 403 });
+      }
       if (unitId) {
         const existingUnit = await prisma.inventoryUnit.findUnique({ where: { id: unitId } });
-        if (!existingUnit || existingUnit.branchId !== userBranchId) {
+        if (!existingUnit) {
+          return NextResponse.json({ success: false, error: "Unit not found" }, { status: 404 });
+        }
+        if (existingUnit.branchId !== userBranchId) {
           return NextResponse.json({ success: false, error: "Forbidden: You cannot modify stock outside your assigned branch." }, { status: 403 });
         }
       }
       if (batchId) {
         const existingBatch = await prisma.inventoryBatch.findUnique({ where: { id: batchId } });
-        if (!existingBatch || existingBatch.branchId !== userBranchId) {
+        if (!existingBatch) {
+          return NextResponse.json({ success: false, error: "Batch not found" }, { status: 404 });
+        }
+        if (existingBatch.branchId !== userBranchId) {
           return NextResponse.json({ success: false, error: "Forbidden: You cannot modify batches outside your assigned branch." }, { status: 403 });
         }
       }
@@ -630,17 +749,20 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json({ success: false, error: "Unit not found" }, { status: 404 });
       }
 
-      // Security: Already sold items cannot have price, status, or details modified
-      if (existing.status === 'SOLD' && (status !== undefined || sellingPrice !== undefined)) {
-        return NextResponse.json({ success: false, error: "Forbidden: Sold items cannot be marked as damaged or have prices modified." }, { status: 400 });
+      // Security: Already sold items cannot be modified at all
+      if (existing.status === InventoryUnitStatus.SOLD) {
+        return NextResponse.json(
+          { success: false, error: "Conflict: Sold inventory units cannot be modified or marked as damaged." },
+          { status: 409 }
+        );
       }
 
       const dataToUpdate: any = {};
       if (itemTitle !== undefined) dataToUpdate.itemTitle = itemTitle;
       if (flavor !== undefined) dataToUpdate.flavor = flavor;
       if (variantWeight !== undefined) dataToUpdate.variantWeight = variantWeight;
-      if (sellingPrice !== undefined) dataToUpdate.sellingPrice = Math.max(0, Number(sellingPrice));
-      if (soldPrice !== undefined) dataToUpdate.soldPrice = soldPrice !== null ? Math.max(0, Number(soldPrice)) : null;
+      if (sellingPrice !== undefined) dataToUpdate.sellingPrice = Number(sellingPrice);
+      if (soldPrice !== undefined) dataToUpdate.soldPrice = soldPrice !== null ? Number(soldPrice) : null;
       if (status !== undefined) {
         dataToUpdate.status = status;
         if (status === 'DAMAGED' || status === 'EXPIRED') {
@@ -652,21 +774,62 @@ export async function PUT(req: NextRequest) {
         dataToUpdate.bestBeforeDate = bestBeforeDate ? new Date(bestBeforeDate) : null;
       }
 
+      // Atomic transition guard ONLY when transitioning an IN_STOCK unit to DAMAGED or EXPIRED
+      // (allows normal edits & EXPIRED -> DAMAGED transitions on already DAMAGED/EXPIRED units without 409 or double-decrement)
+      if (
+        existing.status === InventoryUnitStatus.IN_STOCK &&
+        (status === InventoryUnitStatus.DAMAGED || status === InventoryUnitStatus.EXPIRED)
+      ) {
+        try {
+          const updated = await prisma.$transaction(async (tx) => {
+            const unitRes = await tx.inventoryUnit.updateMany({
+              where: { id: unitId, status: InventoryUnitStatus.IN_STOCK },
+              data: dataToUpdate
+            });
+            if (unitRes.count === 0) {
+              return null;
+            }
+
+            const batchRes = await tx.inventoryBatch.updateMany({
+              where: { id: existing.batchId, closingQty: { gte: 1 } },
+              data: {
+                damagedQty: { increment: 1 },
+                closingQty: { decrement: 1 }
+              }
+            });
+            if (batchRes.count === 0) {
+              const err: any = new Error('Batch closing quantity is insufficient to deduct damaged unit.');
+              err.status = 409;
+              throw err;
+            }
+
+            return tx.inventoryUnit.findUnique({ where: { id: unitId } });
+          });
+
+          if (!updated) {
+            return NextResponse.json(
+              { success: false, error: "Conflict: Unit is no longer IN_STOCK and cannot be marked as damaged/expired." },
+              { status: 409 }
+            );
+          }
+
+          return NextResponse.json({
+            success: true,
+            message: "Inventory unit updated successfully",
+            unit: updated
+          });
+        } catch (txErr: any) {
+          if (txErr.status === 409) {
+            return NextResponse.json({ success: false, error: txErr.message }, { status: 409 });
+          }
+          throw txErr;
+        }
+      }
+
       const updated = await prisma.inventoryUnit.update({
         where: { id: unitId },
         data: dataToUpdate
       });
-
-      // Synchronize parent batch count when status changes from IN_STOCK to DAMAGED or EXPIRED
-      if (existing.status === 'IN_STOCK' && (status === 'DAMAGED' || status === 'EXPIRED')) {
-        await prisma.inventoryBatch.update({
-          where: { id: existing.batchId },
-          data: {
-            damagedQty: { increment: 1 },
-            closingQty: { decrement: 1 }
-          }
-        }).catch(() => null);
-      }
 
       return NextResponse.json({
         success: true,
@@ -677,6 +840,11 @@ export async function PUT(req: NextRequest) {
 
     // Modify parent batch
     if (batchId) {
+      const existingBatch = await prisma.inventoryBatch.findUnique({ where: { id: batchId } });
+      if (!existingBatch) {
+        return NextResponse.json({ success: false, error: "Batch not found" }, { status: 404 });
+      }
+
       const dataToUpdate: any = {};
       if (title !== undefined) dataToUpdate.title = title;
       if (closingQty !== undefined) dataToUpdate.closingQty = Number(closingQty);
@@ -744,48 +912,95 @@ export async function DELETE(req: NextRequest) {
     const batchId = searchParams.get('batchId');
     const unitId = searchParams.get('unitId');
 
-    // Enforce branch ownership for SALESPERSON
-    if (role === 'SALESPERSON') {
+    // Enforce branch ownership for SALESPERSON and MANAGER
+    if (role === 'SALESPERSON' || role === 'MANAGER') {
       const userBranchId = (session.user as any)?.branchId;
+      if (!userBranchId) {
+        return NextResponse.json({ success: false, error: "Forbidden: No branch assigned to your account." }, { status: 403 });
+      }
       if (unitId) {
         const unit = await prisma.inventoryUnit.findUnique({ where: { id: unitId } });
-        if (!unit || unit.branchId !== userBranchId) {
+        if (!unit) {
+          return NextResponse.json({ success: false, error: "Unit not found" }, { status: 404 });
+        }
+        if (unit.branchId !== userBranchId) {
           return NextResponse.json({ success: false, error: "Forbidden: Cannot delete items outside your assigned branch." }, { status: 403 });
         }
       }
       if (batchId) {
         const batch = await prisma.inventoryBatch.findUnique({ where: { id: batchId } });
-        if (!batch || batch.branchId !== userBranchId) {
+        if (!batch) {
+          return NextResponse.json({ success: false, error: "Batch not found" }, { status: 404 });
+        }
+        if (batch.branchId !== userBranchId) {
           return NextResponse.json({ success: false, error: "Forbidden: Cannot delete batches outside your assigned branch." }, { status: 403 });
         }
       }
     }
 
     if (unitId) {
-      const unit = await prisma.inventoryUnit.findUnique({ where: { id: unitId } });
-      if (!unit) {
-        return NextResponse.json({ success: false, error: "Unit not found" }, { status: 404 });
+      const delOutcome = await prisma.$transaction(async (tx) => {
+        const unit = await tx.inventoryUnit.findUnique({ where: { id: unitId } });
+        if (!unit) return { status: 404 as const, error: "Unit not found" };
+        if (unit.status === InventoryUnitStatus.SOLD) {
+          return { status: 409 as const, error: "Conflict: Sold inventory units cannot be deleted." };
+        }
+
+        // First attempt to atomically delete if IN_STOCK (so we decrement closingQty ONLY if it was genuinely IN_STOCK)
+        const delInStock = await tx.inventoryUnit.deleteMany({
+          where: { id: unitId, status: InventoryUnitStatus.IN_STOCK }
+        });
+        if (delInStock.count === 1) {
+          await tx.inventoryBatch.updateMany({
+            where: { id: unit.batchId, closingQty: { gte: 1 } },
+            data: { closingQty: { decrement: 1 } }
+          });
+          return { status: 200 as const };
+        }
+
+        // Otherwise delete non-IN_STOCK, non-SOLD unit (e.g., DAMAGED or EXPIRED) without decrementing closingQty
+        const delOther = await tx.inventoryUnit.deleteMany({
+          where: { id: unitId, status: { notIn: [InventoryUnitStatus.SOLD, InventoryUnitStatus.IN_STOCK] } }
+        });
+        if (delOther.count === 1) {
+          return { status: 200 as const };
+        }
+
+        return { status: 409 as const, error: "Conflict: Sold inventory units cannot be deleted." };
+      });
+
+      if (delOutcome.status !== 200) {
+        return NextResponse.json({ success: false, error: delOutcome.error }, { status: delOutcome.status });
       }
-
-      await prisma.inventoryUnit.delete({ where: { id: unitId } });
-      
-      // Decrement closing qty on parent batch
-      await prisma.inventoryBatch.update({
-        where: { id: unit.batchId },
-        data: { closingQty: { decrement: 1 } }
-      }).catch(() => null);
-
       return NextResponse.json({ success: true, message: "Unit deleted successfully" });
     }
 
     if (batchId) {
-      await prisma.inventoryBatch.delete({ where: { id: batchId } });
+      const batchOutcome = await prisma.$transaction(async (tx) => {
+        const batch = await tx.inventoryBatch.findUnique({ where: { id: batchId } });
+        if (!batch) return { status: 404 as const, error: "Batch not found" };
+
+        const soldCount = await tx.inventoryUnit.count({
+          where: { batchId, status: InventoryUnitStatus.SOLD }
+        });
+        if (soldCount > 0) {
+          return { status: 409 as const, error: "Conflict: Cannot delete a batch that contains sold inventory units." };
+        }
+
+        await tx.inventoryBatch.delete({ where: { id: batchId } });
+        return { status: 200 as const };
+      });
+
+      if (batchOutcome.status !== 200) {
+        return NextResponse.json({ success: false, error: batchOutcome.error }, { status: batchOutcome.status });
+      }
       return NextResponse.json({ success: true, message: "Batch and all attached units deleted successfully" });
     }
 
     return NextResponse.json({ success: false, error: "batchId or unitId required" }, { status: 400 });
   } catch (error: any) {
     console.error("DELETE /api/v1/admin/inventory error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    const status = error?.status === 409 ? 409 : 500;
+    return NextResponse.json({ success: false, error: error.message }, { status });
   }
 }

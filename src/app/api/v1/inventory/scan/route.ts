@@ -43,7 +43,12 @@ export async function POST(req: NextRequest) {
     }
 
     // WASTAGE action requires explicit spoilage permission
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request body' }, { status: 400 });
+    }
     const { barcode, action = 'LOOKUP', orderId } = body;
 
     if (action === 'WASTAGE') {
@@ -67,7 +72,7 @@ export async function POST(req: NextRequest) {
 
     const trimmedBarcode = barcode.trim().toUpperCase();
 
-    // Branch isolation for SALESPERSON: they can only scan their own branch's items
+    // Branch isolation for non-ADMIN staff (SALESPERSON and MANAGER): can only scan their own branch's items
     const userBranchId = (session.user as any)?.branchId;
 
     const unit = await prisma.inventoryUnit.findUnique({
@@ -87,21 +92,42 @@ export async function POST(req: NextRequest) {
       }, { status: 404 });
     }
 
-    // Branch check: SALESPERSON can only interact with their assigned branch
-    if (role === 'SALESPERSON' && userBranchId && unit.branchId !== userBranchId) {
-      return NextResponse.json({
-        success: false,
-        error: 'Forbidden: This item belongs to a different branch.'
-      }, { status: 403 });
+    // Branch check: SALESPERSON and MANAGER (any non-ADMIN) must have an assigned branch matching the unit
+    if (role !== 'ADMIN') {
+      if (!userBranchId) {
+        return NextResponse.json({
+          success: false,
+          error: 'Forbidden: No branch is assigned to your account.'
+        }, { status: 403 });
+      }
+      if (unit.branchId !== userBranchId) {
+        return NextResponse.json({
+          success: false,
+          error: 'Forbidden: This item belongs to a different branch.'
+        }, { status: 403 });
+      }
     }
 
     const now = new Date();
     const isPastBestBefore = Boolean(unit.bestBeforeDate && new Date(unit.bestBeforeDate) < now);
-    if (unit.status === InventoryUnitStatus.EXPIRED || isPastBestBefore) {
-      if (unit.status !== InventoryUnitStatus.EXPIRED) {
-        await prisma.inventoryUnit.update({
-          where: { id: unit.id },
-          data: { status: InventoryUnitStatus.EXPIRED }
+    // Block LOOKUP / SELL on expired units, but allow WASTAGE so staff can formally log expired cakes as DAMAGED
+    if (
+      action !== 'WASTAGE' &&
+      (unit.status === InventoryUnitStatus.EXPIRED ||
+        (unit.status === InventoryUnitStatus.IN_STOCK && isPastBestBefore))
+    ) {
+      if (unit.status === InventoryUnitStatus.IN_STOCK) {
+        await prisma.$transaction(async (tx) => {
+          const flipped = await tx.inventoryUnit.updateMany({
+            where: { id: unit.id, status: InventoryUnitStatus.IN_STOCK },
+            data: { status: InventoryUnitStatus.EXPIRED }
+          });
+          if (flipped.count === 1) {
+            await tx.inventoryBatch.updateMany({
+              where: { id: unit.batchId, closingQty: { gte: 1 } },
+              data: { closingQty: { decrement: 1 } }
+            });
+          }
         });
       }
       return NextResponse.json({
@@ -142,31 +168,48 @@ export async function POST(req: NextRequest) {
 
     // If DEDUCT / SELL
     if (action === 'SELL') {
-      if (unit.status === InventoryUnitStatus.SOLD) {
+      if (unit.status !== InventoryUnitStatus.IN_STOCK) {
         return NextResponse.json({
           success: false,
-          error: `Double Scan Alert: This item was already sold in order #${unit.soldOrderId || 'N/A'}`
+          error:
+            unit.status === InventoryUnitStatus.SOLD
+              ? `Double Scan Alert: This item was already sold in order #${unit.soldOrderId || 'N/A'}`
+              : `Conflict: Item cannot be sold because its current status is ${unit.status}.`
         }, { status: 409 });
       }
 
-      const updated = await prisma.inventoryUnit.update({
-        where: { id: unit.id },
-        data: {
-          status: InventoryUnitStatus.SOLD,
-          soldAt: new Date(),
-          soldOrderId: orderId || undefined,
-          soldPrice: unit.sellingPrice
+      const updated = await prisma.$transaction(async (tx) => {
+        const res = await tx.inventoryUnit.updateMany({
+          where: { id: unit.id, status: InventoryUnitStatus.IN_STOCK },
+          data: {
+            status: InventoryUnitStatus.SOLD,
+            soldAt: new Date(),
+            soldOrderId: orderId || undefined,
+            soldPrice: unit.sellingPrice
+          }
+        });
+
+        if (res.count === 0) {
+          return null;
         }
+
+        await tx.inventoryBatch.update({
+          where: { id: unit.batchId },
+          data: {
+            soldQty: { increment: 1 },
+            closingQty: { decrement: 1 }
+          }
+        });
+
+        return tx.inventoryUnit.findUnique({ where: { id: unit.id } });
       });
 
-      // Update parent batch count
-      await prisma.inventoryBatch.update({
-        where: { id: unit.batchId },
-        data: {
-          soldQty: { increment: 1 },
-          closingQty: { decrement: 1 }
-        }
-      });
+      if (!updated) {
+        return NextResponse.json({
+          success: false,
+          error: `Double Scan Alert: Item "${unit.itemTitle}" (Barcode: ${unit.barcode}) was already sold or is no longer in stock.`
+        }, { status: 409 });
+      }
 
       return NextResponse.json({
         success: true,
@@ -175,25 +218,65 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // If MARK WASTAGE / DAMAGED
+    // If MARK WASTAGE / DAMAGED (allowed for IN_STOCK or EXPIRED units; strictly forbidden on SOLD/DAMAGED)
     if (action === 'WASTAGE') {
+      if (unit.status !== InventoryUnitStatus.IN_STOCK && unit.status !== InventoryUnitStatus.EXPIRED) {
+        return NextResponse.json({
+          success: false,
+          error: `Conflict: Item "${unit.itemTitle}" cannot be marked as wastage because its current status is ${unit.status}.`
+        }, { status: 409 });
+      }
+
       const { reason } = body;
-      const updated = await prisma.inventoryUnit.update({
-        where: { id: unit.id },
-        data: {
-          status: InventoryUnitStatus.DAMAGED,
-          damagedAt: new Date(),
-          damageReason: reason || 'Expired / Damaged'
+      const updated = await prisma.$transaction(async (tx) => {
+        // Attempt IN_STOCK -> DAMAGED first (decrements closingQty + increments damagedQty)
+        const resInStock = await tx.inventoryUnit.updateMany({
+          where: { id: unit.id, status: InventoryUnitStatus.IN_STOCK },
+          data: {
+            status: InventoryUnitStatus.DAMAGED,
+            damagedAt: new Date(),
+            damageReason: reason || 'Expired / Damaged'
+          }
+        });
+
+        if (resInStock.count === 1) {
+          await tx.inventoryBatch.updateMany({
+            where: { id: unit.batchId, closingQty: { gte: 1 } },
+            data: {
+              damagedQty: { increment: 1 },
+              closingQty: { decrement: 1 }
+            }
+          });
+          return tx.inventoryUnit.findUnique({ where: { id: unit.id } });
         }
+
+        // Otherwise allow EXPIRED -> DAMAGED (closingQty was already decremented when marked EXPIRED)
+        const resExpired = await tx.inventoryUnit.updateMany({
+          where: { id: unit.id, status: InventoryUnitStatus.EXPIRED },
+          data: {
+            status: InventoryUnitStatus.DAMAGED,
+            damagedAt: new Date(),
+            damageReason: reason || 'Expired / Damaged'
+          }
+        });
+
+        if (resExpired.count === 1) {
+          await tx.inventoryBatch.update({
+            where: { id: unit.batchId },
+            data: { damagedQty: { increment: 1 } }
+          });
+          return tx.inventoryUnit.findUnique({ where: { id: unit.id } });
+        }
+
+        return null;
       });
 
-      await prisma.inventoryBatch.update({
-        where: { id: unit.batchId },
-        data: {
-          damagedQty: { increment: 1 },
-          closingQty: { decrement: 1 }
-        }
-      });
+      if (!updated) {
+        return NextResponse.json({
+          success: false,
+          error: `Conflict: Item "${unit.itemTitle}" is no longer in stock and cannot be marked as wastage.`
+        }, { status: 409 });
+      }
 
       return NextResponse.json({
         success: true,

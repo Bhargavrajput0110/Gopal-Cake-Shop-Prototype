@@ -23,7 +23,10 @@ export const maxDuration = 30
  *         schema:
  *           type: integer
  */
-export const GET = withApiHandler(async ({ req, user, appRole, branchId, requestId }) => {
+export const GET = withApiHandler(async ({ req, user, appRole, branchId, rawBranchId, requestId }) => {
+  if (appRole && String(appRole).toUpperCase().startsWith('VENDOR_')) {
+    return NextResponse.json({ success: false, error: 'Forbidden', message: 'Forbidden', code: 'FORBIDDEN' }, { status: 403 })
+  }
   try {
     const searchParams = req.nextUrl.searchParams
     const page = parseInt(searchParams.get('page') || '1', 10)
@@ -40,10 +43,10 @@ export const GET = withApiHandler(async ({ req, user, appRole, branchId, request
     const driverId = searchParams.get('driverId') || undefined
     const liveOnly = searchParams.get('liveOnly') === 'true'
 
-    const { data, total } = await OrderService.listOrders(branchId, appRole, page, limit, { status, branch, driverId, search, startDate, endDate, sortField, sortOrder, dueSoon, hasIssues, user, liveOnly })
+    const { data, total } = await OrderService.listOrders(rawBranchId || branchId, appRole, page, limit, { status, branch, driverId, search, startDate, endDate, sortField, sortOrder, dueSoon, hasIssues, user, liveOnly })
     return paginatedResponse(data, page, limit, total, 'Orders fetched successfully', requestId)
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || String(err), stack: err.stack }, { status: 500 })
+    return NextResponse.json({ success: false, error: err.message || String(err) }, { status: 500 })
   }
 })
 
@@ -53,10 +56,22 @@ export const GET = withApiHandler(async ({ req, user, appRole, branchId, request
  *   post:
  *     summary: Create a draft order
  */
-export const POST = withApiHandler(async ({ req, appRole, branchId, requestId }) => {
+export const POST = withApiHandler(async ({ req, appRole, branchId, rawBranchId, requestId }) => {
+  const normalizedRole = appRole ? String(appRole).toUpperCase() : ''
+  if (!['ADMIN', 'MANAGER', 'SALESPERSON'].includes(normalizedRole)) {
+    return NextResponse.json({ success: false, error: 'Forbidden', message: 'Forbidden', code: 'FORBIDDEN' }, { status: 403 })
+  }
   const body = await req.json()
   const payload = CreateDraftOrderSchema.parse(body)
 
-  const order = await OrderService.createDraftOrder(payload, branchId, appRole)
+  if (normalizedRole !== 'ADMIN') {
+    const effectiveBranchId = rawBranchId || branchId
+    if (!effectiveBranchId) {
+      return NextResponse.json({ success: false, error: 'Forbidden: No branch assigned', message: 'Forbidden: No branch assigned', code: 'FORBIDDEN' }, { status: 403 })
+    }
+    payload.branchId = effectiveBranchId
+  }
+
+  const order = await OrderService.createDraftOrder(payload, rawBranchId || branchId, appRole)
   return createdResponse(order, 'Draft order created successfully', requestId)
 })

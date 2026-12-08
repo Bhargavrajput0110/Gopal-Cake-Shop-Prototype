@@ -43,6 +43,7 @@ interface RawStockTransferModalProps {
   catalogItems: RawInventoryItem[];
   branches: BranchOption[];
   defaultFromBranchId?: string;
+  lockedFromBranchId?: string;
 }
 
 function createEmptyTransferLine(): TransferLineDraft {
@@ -62,6 +63,7 @@ export default function RawStockTransferModal({
   catalogItems,
   branches,
   defaultFromBranchId = "CENTRAL",
+  lockedFromBranchId,
 }: RawStockTransferModalProps) {
   const [tab, setTab] = useState<"NEW" | "HISTORY">("NEW");
   const [fromBranchId, setFromBranchId] = useState<string>("CENTRAL");
@@ -77,23 +79,37 @@ export default function RawStockTransferModal({
   const [history, setHistory] = useState<TransferHistoryRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [fullCatalogItems, setFullCatalogItems] = useState<RawInventoryItem[] | null>(null);
+  const [allBranches, setAllBranches] = useState<BranchOption[]>(branches);
 
-  // Pick sensible initial from/to and load unfiltered multi-branch catalog whenever modal opens
+  const effectiveBranches = allBranches.length > 0 ? allBranches : branches;
+
+  // Pick sensible initial from/to and load unfiltered multi-branch catalog + destination branches whenever modal opens
   useEffect(() => {
     if (!open) return;
     setErrorMsg(null);
-    const initialFrom =
-      defaultFromBranchId === "ALL" || !defaultFromBranchId ? "CENTRAL" : defaultFromBranchId;
+    const initialFrom = lockedFromBranchId
+      ? lockedFromBranchId
+      : (defaultFromBranchId === "ALL" || !defaultFromBranchId ? "CENTRAL" : defaultFromBranchId);
     setFromBranchId(initialFrom);
 
     if (initialFrom === "CENTRAL") {
-      const preferredUma = branches.find((b) => b.name.toLowerCase().includes("uma"));
-      setToBranchId(preferredUma?.id || branches[0]?.id || "");
+      const preferredUma = effectiveBranches.find((b) => b.name.toLowerCase().includes("uma"));
+      setToBranchId(preferredUma?.id || effectiveBranches[0]?.id || "");
     } else {
-      setToBranchId("CENTRAL");
+      const otherBranch = effectiveBranches.find((b) => b.id !== initialFrom);
+      setToBranchId(otherBranch?.id || "CENTRAL");
     }
 
     let active = true;
+    fetch("/api/v1/branches")
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && d?.success && Array.isArray(d.data) && d.data.length > 0) {
+          setAllBranches(d.data);
+        }
+      })
+      .catch(() => {});
+
     fetch("/api/v1/admin/inventory/raw")
       .then((r) => r.json())
       .then((d) => {
@@ -105,7 +121,7 @@ export default function RawStockTransferModal({
     return () => {
       active = false;
     };
-  }, [open, defaultFromBranchId, branches]);
+  }, [open, defaultFromBranchId, lockedFromBranchId, branches]);
 
   const loadHistory = async () => {
     try {
@@ -131,13 +147,13 @@ export default function RawStockTransferModal({
   const locationOptions = useMemo(
     () => [
       { id: "CENTRAL", label: "Central Warehouse (Warasiya)", emoji: "🏭" },
-      ...branches.map((b) => ({
+      ...effectiveBranches.map((b) => ({
         id: b.id,
         label: `${b.name} (${b.code})`,
         emoji: "📍",
       })),
     ],
-    [branches]
+    [effectiveBranches]
   );
 
   const effectiveCatalog = fullCatalogItems ?? catalogItems;
@@ -327,18 +343,23 @@ export default function RawStockTransferModal({
                   </label>
                   <select
                     value={fromBranchId}
+                    disabled={Boolean(lockedFromBranchId)}
                     onChange={(e) => {
+                      if (lockedFromBranchId) return;
                       const nextFrom = e.target.value;
                       setFromBranchId(nextFrom);
                       if (nextFrom === toBranchId) {
-                        setToBranchId(nextFrom === "CENTRAL" ? branches[0]?.id || "" : "CENTRAL");
+                        setToBranchId(nextFrom === "CENTRAL" ? effectiveBranches[0]?.id || "" : "CENTRAL");
                       }
                       setLines([createEmptyTransferLine()]);
                       setPickerQueries({});
                     }}
-                    className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-950 border border-[#E8D5C4] dark:border-zinc-700 font-bold text-foreground text-xs"
+                    className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-zinc-950 border border-[#E8D5C4] dark:border-zinc-700 font-bold text-foreground text-xs disabled:opacity-70 disabled:cursor-not-allowed"
                   >
-                    {locationOptions.map((loc) => (
+                    {(lockedFromBranchId
+                      ? locationOptions.filter((loc) => loc.id === lockedFromBranchId)
+                      : locationOptions
+                    ).map((loc) => (
                       <option key={loc.id} value={loc.id}>
                         {loc.emoji} {loc.label}
                       </option>
@@ -346,15 +367,21 @@ export default function RawStockTransferModal({
                   </select>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleSwapLocations}
-                  title="Swap From and To locations"
-                  className="self-center sm:mb-0.5 px-3 py-2 rounded-xl bg-white dark:bg-zinc-800 border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] text-foreground font-bold flex items-center justify-center gap-1"
-                >
-                  <ArrowSwapHorizontal color="currentColor" size={16} />
-                  <span className="sm:hidden">Swap</span>
-                </button>
+                {!lockedFromBranchId ? (
+                  <button
+                    type="button"
+                    onClick={handleSwapLocations}
+                    title="Swap From and To locations"
+                    className="self-center sm:mb-0.5 px-3 py-2 rounded-xl bg-white dark:bg-zinc-800 border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] text-foreground font-bold flex items-center justify-center gap-1"
+                  >
+                    <ArrowSwapHorizontal color="currentColor" size={16} />
+                    <span className="sm:hidden">Swap</span>
+                  </button>
+                ) : (
+                  <div className="self-center sm:mb-0.5 px-3 py-2 text-muted-foreground flex items-center justify-center">
+                    <ArrowSwapHorizontal color="currentColor" size={16} className="opacity-40" />
+                  </div>
+                )}
 
                 <div>
                   <label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground block mb-1">

@@ -1,8 +1,7 @@
 import { withApiHandler } from '@/lib/withApiHandler'
-import { SettingsService } from '@/services/SettingsService'
+import { SettingsService, ALLOWED_SETTING_KEYS } from '@/services/SettingsService'
 import { UpdateSettingSchema } from '@/dtos/SettingsSchemas'
 import { successResponse, errorResponse } from '@/lib/apiUtils'
-import { revalidateTag } from 'next/cache'
 
 /**
  * @swagger
@@ -51,11 +50,20 @@ export const PUT = withApiHandler(async ({ req, user, appRole, requestId }) => {
     return errorResponse('Forbidden', 'FORBIDDEN', 403, [], requestId)
   }
 
-  const body = await req.json()
+  let body: any
+  try {
+    body = await req.json()
+  } catch {
+    return errorResponse('Invalid JSON body', 'VALIDATION_ERROR', 400, [], requestId)
+  }
   const data = UpdateSettingSchema.parse(body)
 
   if (!data.key) {
     return errorResponse('Key is required', 'VALIDATION_ERROR', 400, [], requestId)
+  }
+
+  if (!ALLOWED_SETTING_KEYS.has(data.key)) {
+    return errorResponse(`Invalid or unknown setting key: ${data.key}`, 'VALIDATION_ERROR', 400, [], requestId)
   }
 
   const updatedSetting = await SettingsService.updateSettingByKey(data.key, data, user.id)
@@ -77,11 +85,20 @@ export const POST = withApiHandler(async ({ req, user, appRole, requestId }) => 
     return errorResponse('Forbidden', 'FORBIDDEN', 403, [], requestId)
   }
 
-  const body = await req.json()
+  let body: any
+  try {
+    body = await req.json()
+  } catch {
+    return errorResponse('Invalid JSON body', 'VALIDATION_ERROR', 400, [], requestId)
+  }
   const data = UpdateSettingSchema.parse(body) // Reuse schema or use CreateSettingSchema if diff
 
   if (!data.key || !data.value) {
     return errorResponse('Key and value are required', 'VALIDATION_ERROR', 400, [], requestId)
+  }
+
+  if (!ALLOWED_SETTING_KEYS.has(data.key)) {
+    return errorResponse(`Invalid or unknown setting key: ${data.key}`, 'VALIDATION_ERROR', 400, [], requestId)
   }
 
   const newSetting = await SettingsService.createSetting(data as any)

@@ -60,7 +60,8 @@ export default function MyOrdersPage() {
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = phone.replace(/\D/g, "").replace(/^91/, "");
+    const digits = phone.replace(/\D/g, "");
+    const cleaned = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
     if (cleaned.length !== 10) {
       setError("Please enter a valid 10-digit phone number.");
       return;

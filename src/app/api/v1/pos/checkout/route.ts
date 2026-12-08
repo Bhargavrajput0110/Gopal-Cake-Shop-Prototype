@@ -14,8 +14,20 @@ const handler = async (ctx: HandlerContext) => {
     return errorResponse('Unauthorized', 'UNAUTHORIZED', 401, [], requestId)
   }
 
-  const body = await req.json()
+  let body: any
+  try {
+    body = await req.json()
+  } catch {
+    return errorResponse('Invalid JSON payload', 'VALIDATION_ERROR', 400, [], requestId)
+  }
   const data = PosCheckoutSchema.parse(body)
+
+  if (data.targetDate) {
+    const parsedTarget = new Date(data.targetDate)
+    if (isNaN(parsedTarget.getTime())) {
+      return errorResponse('Invalid targetDate format', 'VALIDATION_ERROR', 400, [], requestId)
+    }
+  }
 
   let customerName = (data.customerName || '').trim()
   if (customerName.length < 2) customerName = 'Walk-in Customer'
@@ -67,9 +79,19 @@ const handler = async (ctx: HandlerContext) => {
     }
   }
 
+  const rawAssignedBranch = ctx.rawBranchId || ctx.branchId;
+  if (appRole !== 'ADMIN' && !rawAssignedBranch) {
+    return errorResponse('Forbidden: No branch is assigned to your account.', 'FORBIDDEN', 403, [], requestId);
+  }
+
+  const effectiveBranchId =
+    appRole !== 'ADMIN'
+      ? rawAssignedBranch!
+      : (data.branchId || rawAssignedBranch || 'default-branch');
+
   const payload: CheckoutPayload = {
     customerId,
-    branchId: data.branchId || 'default-branch',
+    branchId: effectiveBranchId,
     items: data.items,
     customerNotes: data.notes || data.items?.find((i: any) => i.notes)?.notes,
     deliveryType: data.deliveryType as DeliveryType,
@@ -109,7 +131,31 @@ const handler = async (ctx: HandlerContext) => {
     canAssignPriority: true,
   }
 
-  const order = await StorefrontEngine.processCheckout(context, payload)
+  let order;
+  try {
+    order = await StorefrontEngine.processCheckout(context, payload);
+  } catch (err: any) {
+    const msg = String(err?.message || 'POS checkout failed');
+    if (msg.startsWith('Forbidden:')) {
+      return errorResponse(msg, 'FORBIDDEN', 403, [], requestId);
+    }
+    if (
+      msg.includes('Double Scan Alert') ||
+      msg.includes('already sold') ||
+      msg.includes('Insufficient ') ||
+      msg.includes('Duplicate barcode')
+    ) {
+      return errorResponse(msg, 'CONFLICT', 409, [], requestId);
+    }
+    if (
+      /cannot sell expired|cannot sell damaged|invalid|inactive|not available|coupon|minimum order value|delivery distance|cannot be ordered|at least one item|promo codes/i.test(
+        msg
+      )
+    ) {
+      return errorResponse(msg, 'VALIDATION_ERROR', 400, [], requestId);
+    }
+    throw err;
+  }
 
   // Fire notifications DIRECTLY & SYNCHRONOUSLY — no Outbox, no cron dependency.
   // This guarantees: (1) Salesperson gets IN_APP alert, (2) Customer gets WhatsApp.

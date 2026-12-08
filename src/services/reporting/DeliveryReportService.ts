@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { getBranchFilterValues, toBranchId } from '@/lib/branches';
 import { DeliveryMetricsDTO, ReportingFilters } from './types';
 
 export class DeliveryReportService {
@@ -10,15 +11,7 @@ export class DeliveryReportService {
       deliveryType: 'DELIVERY', // only care about actual deliveries
       driverId: { not: null }
     };
-    if (branchId) where.branchId = branchId;
-
-    const orders = await prisma.order.findMany({
-      where,
-      include: {
-        driver: { select: { name: true } },
-        timeline: true
-      }
-    });
+    if (branchId) where.branchId = { in: getBranchFilterValues(branchId) };
 
     const driverWorkloadMap: Record<string, number> = {};
     let totalDeliveryTimeMins = 0;
@@ -27,9 +20,8 @@ export class DeliveryReportService {
     let onTimeDeliveries = 0;
     let lateDeliveries = 0;
     let failedDeliveries = 0;
-    let crossBranchDeliveries = 0; // Requires checking if driver.branchId !== order.branchId (needs more joined data usually, but we will mock or approximate if driver branch isn't fetched. Let's fetch driver branch).
+    let crossBranchDeliveries = 0;
 
-    // Let's refetch with driver branch
     const fullOrders = await prisma.order.findMany({
       where,
       include: {
@@ -41,7 +33,7 @@ export class DeliveryReportService {
     fullOrders.forEach(o => {
       if (o.driver) {
         driverWorkloadMap[o.driver.name] = (driverWorkloadMap[o.driver.name] || 0) + 1;
-        if (o.driver.branchId && o.driver.branchId !== o.branchId) {
+        if (o.driver.branchId && toBranchId(o.driver.branchId) !== toBranchId(o.branchId)) {
           crossBranchDeliveries++;
         }
       }

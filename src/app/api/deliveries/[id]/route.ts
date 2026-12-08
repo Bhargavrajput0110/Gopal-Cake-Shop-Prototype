@@ -33,6 +33,12 @@ export const GET = withApiHandler(async (ctx) => {
     return NextResponse.json({ error: 'Not a delivery order' }, { status: 400 });
   }
 
+  if (appRole === 'MANAGER') {
+    if (!branchId || toBranchId(order.branchId) !== toBranchId(branchId)) {
+      return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 });
+    }
+  }
+
   // Enforce access control for DELIVERY role
   if (appRole === 'DELIVERY') {
     // Delivery staff can access if explicitly assigned

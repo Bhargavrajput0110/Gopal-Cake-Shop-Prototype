@@ -3,6 +3,7 @@ import { prisma as db } from '@/lib/prisma'
 import { withApiHandler } from '@/lib/withApiHandler'
 import { TimelineService } from '@/services/TimelineService'
 import { NotificationDispatcher } from '@/services/notifications/NotificationDispatcher'
+import { toBranchId } from '@/lib/branches'
 
 export const POST = withApiHandler(async (ctx) => {
   const { appRole, user } = ctx
@@ -32,6 +33,20 @@ export const POST = withApiHandler(async (ctx) => {
 
   const order = await db.order.findUnique({ where: { id: orderId } })
   if (!order) return NextResponse.json({ error: 'Order not found' }, { status: 404 })
+
+  if (appRole !== 'ADMIN') {
+    if (!ctx.branchId || toBranchId(order.branchId) !== toBranchId(ctx.branchId)) {
+      return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 })
+    }
+  }
+
+  const terminalStatuses = ['CANCELLED', 'COMPLETED', 'DELIVERED', 'REFUNDED']
+  if (terminalStatuses.includes(order.status)) {
+    return NextResponse.json(
+      { error: `Cannot assign driver to an order in terminal status ${order.status}` },
+      { status: 409 }
+    )
+  }
 
   const updatedOrder = await db.$transaction(async (tx) => {
     const isPickup = order.deliveryType === 'PICKUP'

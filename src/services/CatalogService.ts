@@ -15,6 +15,30 @@ const hasWholePhrase = (haystack: string, needle: string) => {
   return paddedHaystack.includes(` ${needle} `)
 }
 
+export function hasUnsafeHtmlTags(value: string): boolean {
+  return /<[^>]*>|<\/?[a-z]/i.test(value)
+}
+
+export function isSafeCategoryImageUrl(url: string | null | undefined): boolean {
+  if (url === null || url === undefined) return true
+  const trimmed = url.trim()
+  if (trimmed === '') return true
+  const lower = trimmed.toLowerCase()
+  if (/^(javascript|data|vbscript):/i.test(lower)) return false
+  if (lower.startsWith('https://') || lower.startsWith('http://')) {
+    try {
+      const parsed = new URL(trimmed)
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+    } catch {
+      return false
+    }
+  }
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return !/[\r\n]/.test(trimmed)
+  }
+  return false
+}
+
 export class CatalogService {
   /**
    * Fetch all categories with automatic fallback cover thumbnails from linked
@@ -125,7 +149,27 @@ export class CatalogService {
     displayOrder?: number
     isActive?: boolean
   }) {
-    return prisma.category.create({ data })
+    if (!data.name?.trim() || hasUnsafeHtmlTags(data.name)) {
+      const error = new Error('Category name is invalid or contains HTML/script tags')
+      ;(error as any).status = 400
+      ;(error as any).code = 'VALIDATION_ERROR'
+      throw error
+    }
+    if (!isSafeCategoryImageUrl(data.imageUrl)) {
+      const error = new Error('Invalid or unsafe image URL')
+      ;(error as any).status = 400
+      ;(error as any).code = 'VALIDATION_ERROR'
+      throw error
+    }
+    const created = await prisma.category.create({
+      data: {
+        ...data,
+        name: data.name.trim(),
+        imageUrl: data.imageUrl?.trim() || null,
+      },
+    })
+    ;(globalThis as typeof globalThis & { categoriesCache?: unknown }).categoriesCache = null
+    return created
   }
 
   static async updateCategory(
@@ -140,46 +184,84 @@ export class CatalogService {
       currentUpdatedAt?: Date
     }
   ) {
-    const isCuid = slugOrId.length >= 25 // basic check
-    const where = isCuid ? { id: slugOrId } : { slug: slugOrId }
-    
+    if (data.name !== undefined && (!data.name.trim() || hasUnsafeHtmlTags(data.name))) {
+      const error = new Error('Category name is invalid or contains HTML/script tags')
+      ;(error as any).status = 400
+      ;(error as any).code = 'VALIDATION_ERROR'
+      throw error
+    }
+    if (data.imageUrl !== undefined && !isSafeCategoryImageUrl(data.imageUrl)) {
+      const error = new Error('Invalid or unsafe image URL')
+      ;(error as any).status = 400
+      ;(error as any).code = 'VALIDATION_ERROR'
+      throw error
+    }
+
+    const existing = await prisma.category.findFirst({
+      where: {
+        OR: [{ id: slugOrId }, { slug: slugOrId }],
+      },
+    })
+
+    if (!existing) {
+      const error = new Error('Category not found')
+      ;(error as any).status = 404
+      ;(error as any).code = 'NOT_FOUND'
+      throw error
+    }
+
     if (data.currentUpdatedAt) {
-      const existing = await prisma.category.findUnique({ where })
-      if (!existing) throw new Error('NOT_FOUND')
       if (existing.updatedAt.getTime() !== new Date(data.currentUpdatedAt).getTime()) {
         const error = new Error('CONCURRENCY_CONFLICT')
         ;(error as any).code = 'CONCURRENCY_CONFLICT'
         throw error
       }
     }
-    
+
     // Remove currentUpdatedAt so it doesn't get passed to Prisma data
-    const { currentUpdatedAt, ...updateData } = data;
-    
-    return prisma.category.update({ 
-      where, 
-      data: updateData 
+    const { currentUpdatedAt, ...updateData } = data
+    if (updateData.name !== undefined) {
+      updateData.name = updateData.name.trim()
+    }
+    if (updateData.imageUrl !== undefined) {
+      updateData.imageUrl = updateData.imageUrl?.trim() || null
+    }
+
+    const updated = await prisma.category.update({
+      where: { id: existing.id },
+      data: updateData,
     })
+    ;(globalThis as typeof globalThis & { categoriesCache?: unknown }).categoriesCache = null
+    return updated
   }
 
   static async deleteCategory(slugOrId: string) {
-    const isCuid = slugOrId.length >= 25
-    const where = isCuid ? { id: slugOrId } : { slug: slugOrId }
-    
-    const category = await prisma.category.findUnique({ where, select: { id: true } })
-    if (!category) return;
-    
-    const productsCount = await prisma.product.count({
-      where: { categoryId: category.id }
-    });
-    
-    if (productsCount > 0) {
-      const error = new Error('CATEGORY_HAS_PRODUCTS');
-      (error as any).code = 'CATEGORY_HAS_PRODUCTS';
-      throw error;
+    const category = await prisma.category.findFirst({
+      where: {
+        OR: [{ id: slugOrId }, { slug: slugOrId }],
+      },
+      select: { id: true },
+    })
+    if (!category) {
+      const error = new Error('Category not found')
+      ;(error as any).status = 404
+      ;(error as any).code = 'NOT_FOUND'
+      throw error
     }
 
-    return prisma.category.delete({ where })
+    const productsCount = await prisma.product.count({
+      where: { categoryId: category.id },
+    })
+
+    if (productsCount > 0) {
+      const error = new Error('CATEGORY_HAS_PRODUCTS')
+      ;(error as any).code = 'CATEGORY_HAS_PRODUCTS'
+      throw error
+    }
+
+    const deleted = await prisma.category.delete({ where: { id: category.id } })
+    ;(globalThis as typeof globalThis & { categoriesCache?: unknown }).categoriesCache = null
+    return deleted
   }
 
   /**

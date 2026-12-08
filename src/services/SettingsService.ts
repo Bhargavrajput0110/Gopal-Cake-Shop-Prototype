@@ -1,6 +1,34 @@
 import { prisma } from '@/lib/prisma'
 import { SettingResponseDTO, CreateSettingDTO } from '@/dtos/SettingsSchemas'
 
+/**
+ * Shared whitelist of legitimate global configuration keys used by the Admin Settings UI,
+ * StorefrontEngine, Chef packing checklist, and system seed defaults.
+ */
+export const ALLOWED_SETTING_KEYS = new Set<string>([
+  // Admin Settings UI — Store Operations
+  'maintenance_mode',
+  'auto_assign_drivers',
+  'mango_fusion_active',
+  'strawberry_fusion_active',
+  // Admin Settings UI — Logistics & Delivery
+  'delivery_radius_km',
+  'flat_delivery_fee',
+  'free_delivery_threshold',
+  // Admin Settings UI — Business & Payments
+  'accept_cod',
+  'advance_payment_percentage',
+  // StorefrontEngine & Core System Settings
+  'GST_RATE',
+  'DELIVERY_CHARGE',
+  'STORE_ACCEPTING_ORDERS',
+  'customerImageRetentionDays',
+  'whatsappEnabled',
+  'couponEnabled',
+  'delayThresholdMinutes',
+  'packing_checklist',
+])
+
 export class SettingsService {
   static async listSettings(): Promise<SettingResponseDTO[]> {
     const settings = await prisma.settings.findMany({

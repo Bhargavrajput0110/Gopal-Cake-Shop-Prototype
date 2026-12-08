@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { withApiHandler } from '@/lib/withApiHandler'
 import { prisma } from '@/lib/prisma'
 import { OrderStatus } from '@prisma/client'
+import { toBranchId } from '@/lib/branches'
 
 const AssignDeliverySchema = z.object({
   deliveryPersonId: z.string().min(1, 'Delivery person ID is required'),
@@ -38,6 +39,12 @@ export const POST = withApiHandler(async ({ req, params, appRole, user, branchId
 
   if (order.deliveryType !== 'DELIVERY') {
     return NextResponse.json({ error: 'Order is not a DELIVERY order' }, { status: 400 });
+  }
+
+  if (appRole === 'MANAGER') {
+    if (!branchId || toBranchId(order.branchId) !== toBranchId(branchId)) {
+      return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 });
+    }
   }
 
   // 2. Verify fulfillment branch is UMA

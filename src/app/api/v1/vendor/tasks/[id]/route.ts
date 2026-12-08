@@ -3,6 +3,7 @@ import { withApiHandler, HandlerContext } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
 import { OrderItemStatus } from '@prisma/client';
 import { TimelineService } from '@/services/TimelineService';
+import { toBranchId } from '@/lib/branches';
 
 export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
   const { appRole, user, params } = ctx;
@@ -56,13 +57,99 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
   });
 
   if (item) {
-    if (!isStaff && item.assignedVendorId && item.assignedVendorId !== user.id) {
-      return NextResponse.json({ error: 'Forbidden: Task assigned to another vendor' }, { status: 403 });
+    if (isStaff && appRole !== 'ADMIN') {
+      if (!ctx.branchId || toBranchId(item.order.branchId) !== toBranchId(ctx.branchId)) {
+        return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 });
+      }
     }
+
+    if (!isStaff) {
+      if (!item.parentItemId && !item.assignedVendorId) {
+        return NextResponse.json({ error: 'Forbidden: Main cake items cannot be claimed by vendors' }, { status: 403 });
+      }
+      if (item.assignedVendorId && item.assignedVendorId !== user.id) {
+        return NextResponse.json({ error: 'Forbidden: Task assigned to another vendor' }, { status: 403 });
+      }
+      if (!item.assignedVendorId) {
+        const lowerName = (item.productName || '').toLowerCase();
+        const roleTag = appRole.replace('VENDOR_', '').toLowerCase();
+        const matchesRole =
+          (roleTag === 'florist' && (lowerName.includes('flor') || lowerName.includes('flower') || lowerName.includes('rose') || lowerName.includes('bouquet'))) ||
+          (roleTag === 'photo' && lowerName.includes('photo')) ||
+          (roleTag === 'acrylic' && (lowerName.includes('acrylic') || lowerName.includes('topper')));
+        if (!matchesRole) {
+          return NextResponse.json({ error: 'Forbidden: Item does not match vendor specialty' }, { status: 403 });
+        }
+      }
+    }
+
+    const allowedItemSources: Record<string, OrderItemStatus[]> = {
+      ACCEPTED: ['PENDING', 'WAITING_FOR_CHEF'],
+      MAKING: ['CHEF_ACCEPTED'],
+      READY_FOR_PICKUP: ['CHEF_ACCEPTED', 'MAKING', 'DECORATING', 'QC_PENDING', 'QC_PASSED'],
+    };
+    const allowedFrom = allowedItemSources[action] || [];
+    if (!allowedFrom.includes(item.status)) {
+      return NextResponse.json(
+        { error: `Invalid state transition: cannot perform ${action} from status ${item.status}` },
+        { status: 409 }
+      );
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
-      const u = await tx.orderItem.update({
-        where: { id: params.id },
-        data: { status: orderItemStatus }
+      const updateResult = await tx.orderItem.updateMany({
+        where: {
+          id: params.id,
+          status: item.status,
+          ...(isStaff ? {} : { OR: [{ assignedVendorId: null }, { assignedVendorId: user.id }] })
+        },
+        data: {
+          status: orderItemStatus,
+          ...(!isStaff && !item.assignedVendorId ? { assignedVendorId: user.id } : {})
+        }
+      });
+
+      if (updateResult.count === 0) {
+        return null;
+      }
+
+      const u = await tx.orderItem.findUnique({ where: { id: params.id } });
+
+      // Keep matching VendorTask rows in sync with OrderItem updates so Chef "Mark Ready" is never deadlocked
+      const inferredVendorRole = appRole.startsWith('VENDOR_')
+        ? appRole
+        : ((item.productName || '').toLowerCase().includes('florist') || (item.productName || '').toLowerCase().includes('flower') || (item.productName || '').toLowerCase().includes('bouquet')
+            ? 'VENDOR_FLORIST'
+            : (item.productName || '').toLowerCase().includes('photo') || (item.productName || '').toLowerCase().includes('print')
+            ? 'VENDOR_PHOTO'
+            : (item.productName || '').toLowerCase().includes('acrylic') || (item.productName || '').toLowerCase().includes('topper')
+            ? 'VENDOR_ACRYLIC'
+            : null);
+      const shortVendorType = inferredVendorRole ? inferredVendorRole.replace('VENDOR_', '').toLowerCase() : null;
+      const vendorTypeVariants = inferredVendorRole
+        ? [inferredVendorRole, shortVendorType!, inferredVendorRole.replace('VENDOR_', '')]
+        : [];
+
+      const vendorTaskOr: any[] = [];
+      if (!isStaff) {
+        vendorTaskOr.push({ vendorId: user.id });
+      } else if (item.assignedVendorId) {
+        vendorTaskOr.push({ vendorId: item.assignedVendorId });
+      }
+      if (vendorTypeVariants.length > 0) {
+        vendorTaskOr.push({ vendorType: { in: vendorTypeVariants } });
+      }
+
+      const vendorTaskWhere: any = {
+        orderId: item.orderId,
+        ...(vendorTaskOr.length > 0 ? { OR: vendorTaskOr } : {}),
+      };
+      await tx.vendorTask.updateMany({
+        where: vendorTaskWhere,
+        data: {
+          status: nextStatus,
+          ...(!isStaff ? { vendorId: user.id } : {}),
+        },
       });
 
       await TimelineService.create({
@@ -71,13 +158,20 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
         action: timelineAction,
         note: timelineNote,
         actorId: user.id,
-        role: user.role,
+        role: appRole || user.role,
         status: item.order.status,
         nextState: item.order.status
       }, tx as any);
 
       return u;
     });
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: 'Conflict: Task was already claimed or updated by another user' },
+        { status: 409 }
+      );
+    }
 
     // When vendor marks READY_FOR_PICKUP, notify all delivery staff to come and pick up
     if (action === 'READY_FOR_PICKUP') {
@@ -128,30 +222,74 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
   });
 
   if (vendorTask) {
+    if (isStaff && appRole !== 'ADMIN') {
+      if (!ctx.branchId || toBranchId(vendorTask.order.branchId) !== toBranchId(ctx.branchId)) {
+        return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 });
+      }
+    }
     if (!isStaff && vendorTask.vendorId && vendorTask.vendorId !== user.id) {
       return NextResponse.json({ error: 'Forbidden: Task assigned to another vendor' }, { status: 403 });
     }
+    if (!isStaff && !vendorTask.vendorId && vendorTask.vendorType) {
+      const normVt = vendorTask.vendorType.trim().toUpperCase();
+      const expectedRole = normVt.startsWith('VENDOR_') ? normVt : `VENDOR_${normVt}`;
+      if (expectedRole !== appRole) {
+        return NextResponse.json({ error: 'Forbidden: Task belongs to a different vendor type' }, { status: 403 });
+      }
+    }
+
+    const currentTaskStatus = (vendorTask.status || '').toUpperCase();
+    const allowedVendorTaskSources: Record<string, string[]> = {
+      ACCEPTED: ['PENDING', 'ASSIGNED'],
+      MAKING: ['ACCEPTED'],
+      READY_FOR_PICKUP: ['ACCEPTED', 'IN_PRODUCTION', 'IN_PROGRESS', 'MAKING'],
+    };
+    const allowedFrom = allowedVendorTaskSources[action] || [];
+    if (!allowedFrom.includes(currentTaskStatus)) {
+      return NextResponse.json(
+        { error: `Invalid state transition: cannot perform ${action} from status ${vendorTask.status}` },
+        { status: 409 }
+      );
+    }
+
     const updatedTask = await prisma.$transaction(async (tx) => {
-      const vt = await tx.vendorTask.update({
-        where: { id: params.id },
+      const updateResult = await tx.vendorTask.updateMany({
+        where: {
+          id: params.id,
+          status: vendorTask.status,
+          ...(isStaff ? {} : { OR: [{ vendorId: null }, { vendorId: user.id }] })
+        },
         data: {
           status: nextStatus,
           vendorId: vendorTask.vendorId || user.id
         }
       });
 
+      if (updateResult.count === 0) {
+        return null;
+      }
+
+      const vt = await tx.vendorTask.findUnique({ where: { id: params.id } });
+
       await TimelineService.create({
         orderId: vendorTask.orderId,
         action: timelineAction,
         note: timelineNote,
         actorId: user.id,
-        role: user.role,
+        role: appRole || user.role,
         status: vendorTask.order.status,
         nextState: vendorTask.order.status
       }, tx as any);
 
       return vt;
     });
+
+    if (!updatedTask) {
+      return NextResponse.json(
+        { error: 'Conflict: Task was already claimed or updated by another user' },
+        { status: 409 }
+      );
+    }
 
     // Same: notify drivers when VendorTask is marked ready
     if (action === 'READY_FOR_PICKUP') {

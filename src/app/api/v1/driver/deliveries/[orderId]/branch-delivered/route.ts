@@ -58,6 +58,13 @@ export const PATCH = withApiHandler(async (ctx) => {
     return NextResponse.json({ error: 'Order not found for this transfer' }, { status: 404 })
   }
 
+  if (appRole === 'DELIVERY' && transfer.transportedBy && transfer.transportedBy !== user.id) {
+    return NextResponse.json(
+      { error: 'Forbidden: This transfer is assigned to another driver.' },
+      { status: 403 }
+    )
+  }
+
   if (transfer.order.deliveryType !== 'PICKUP') {
     return NextResponse.json(
       { error: 'This action is only valid for Store Pickup branch transfers.' },
@@ -74,16 +81,33 @@ export const PATCH = withApiHandler(async (ctx) => {
     })
   }
 
+  if (transfer.status !== 'IN_TRANSIT') {
+    return NextResponse.json(
+      { error: `Cannot mark transfer delivered from status ${transfer.status}. Transfer must be IN_TRANSIT first.` },
+      { status: 409 }
+    )
+  }
+
   const orderId = transfer.order.id
   const destinationBranchId = transfer.toBranchId // Destination branch (e.g. Uma) where customer picks up
 
   // Execute atomically
   const timelineEntry = await prisma.$transaction(async (tx) => {
-    // 1. Mark BranchTransfer as RECEIVED
-    await tx.branchTransfer.update({
-      where: { id: transferId },
+    // 1. Atomically mark BranchTransfer as RECEIVED only from IN_TRANSIT
+    const updated = await tx.branchTransfer.updateMany({
+      where: {
+        id: transferId,
+        status: 'IN_TRANSIT',
+        ...(appRole === 'DELIVERY'
+          ? { OR: [{ transportedBy: null }, { transportedBy: user.id }] }
+          : {})
+      },
       data: { status: 'RECEIVED', receivedAt: new Date() }
     })
+
+    if (updated.count === 0) {
+      return null
+    }
 
     // 2. Move order to destination branch (Uma)
     //    Order stays in READY_FOR_PICKUP status — Uma salesperson will see it
@@ -123,6 +147,13 @@ export const PATCH = withApiHandler(async (ctx) => {
 
     return timeline
   })
+
+  if (!timelineEntry) {
+    return NextResponse.json(
+      { error: 'Conflict: Transfer is no longer IN_TRANSIT or was updated concurrently.' },
+      { status: 409 }
+    )
+  }
 
   // Fire outbox processor in background
   try {

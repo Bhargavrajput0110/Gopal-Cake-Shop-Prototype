@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma as db } from '@/lib/prisma'
 import { withApiHandler } from '@/lib/withApiHandler'
 import { FinancialService } from '@/services/FinancialService'
-import { toBranchShortName, toBranchId, BRANCHES } from '@/lib/branches'
+import { toBranchShortName, toBranchId, BRANCHES, getBranchFilterValues } from '@/lib/branches'
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -29,17 +29,22 @@ export const GET = withApiHandler(async (ctx) => {
   let branchFilter: any = {};
   if (appRole === 'DELIVERY' || appRole === 'SALESPERSON') {
     const scope = (user as any).deliveryScope || null;
-    if (scope === 'GLOBAL' || scope === 'ALL_BRANCHES') {
+    const driverBranch = ctx.rawBranchId || ctx.branchId || (user as any).branchId || null;
+    if (scope === 'GLOBAL' || scope === 'ALL_BRANCHES' || (!scope && !driverBranch)) {
       branchFilter = {};
+    } else if (scope === 'UMA_PLUS_ASSIGNED') {
+      branchFilter = { branchId: { in: getBranchFilterValues('uma') } };
     } else if (scope === 'UMA_WARASHIYA_PLUS_ASSIGNED') {
-      branchFilter = { branchId: { in: ['uma', 'cmswuiiu000021su3kv1mr41f'] } };
+      branchFilter = { branchId: { in: Array.from(new Set([...getBranchFilterValues('uma'), ...getBranchFilterValues('varasiya')])) } };
     } else if (scope === 'WARASHIYA_PLUS_ASSIGNED' || scope === 'WARASHIYA') {
-      branchFilter = { branchId: 'cmswuiiu000021su3kv1mr41f' };
+      branchFilter = { branchId: { in: getBranchFilterValues('varasiya') } };
     } else if (scope && scope.includes(',')) {
-      const branchList = scope.split(',').map((s: string) => s.trim()).filter(Boolean);
+      const branchList = Array.from(new Set(scope.split(',').flatMap((s: string) => getBranchFilterValues(s.trim())).filter(Boolean)));
       branchFilter = { branchId: { in: branchList } };
-    } else if (user.branchId) {
-      branchFilter = { branchId: user.branchId };
+    } else if (scope && scope !== 'BRANCH_ONLY') {
+      branchFilter = { branchId: { in: getBranchFilterValues(scope) } };
+    } else if (driverBranch) {
+      branchFilter = { branchId: { in: getBranchFilterValues(driverBranch) } };
     } else {
       branchFilter = { branchId: 'no-access' }; // fallback
     }
@@ -51,7 +56,7 @@ export const GET = withApiHandler(async (ctx) => {
         deliveryType: 'DELIVERY',
         targetDate: { gte: targetDateStart, lte: targetDateEnd },
         OR: [
-          { status: { in: ['NEW', 'WAITING_FOR_CHEF', 'CHEF_ACCEPTED', 'MAKING', 'DECORATING', 'READY_FOR_PICKUP', 'PENDING_ASSIGNMENT'] }, driverId: null, ...branchFilter },
+          { status: { in: ['READY_FOR_PICKUP', 'PENDING_ASSIGNMENT', 'FAILED_DELIVERY'] }, driverId: null, ...branchFilter },
           { driverId: driverId ? driverId : { not: null } },
           { items: { some: { status: { in: ['READY_FOR_PICKUP', 'DELIVERED'] }, assignedVendorId: { not: null } } }, driverId: null, ...branchFilter }
         ]

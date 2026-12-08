@@ -18,12 +18,32 @@ export const GET = withApiHandler(async (ctx) => {
   }
 
   const upToDateParam = req.nextUrl.searchParams.get('upToDate');
-  const branchId = req.nextUrl.searchParams.get('branchId') || undefined;
+  const requestedBranchId = req.nextUrl.searchParams.get('branchId') || undefined;
   const fromDateParam = req.nextUrl.searchParams.get('fromDate');
   const format = req.nextUrl.searchParams.get('format') || 'json';
 
-  const upToDate = upToDateParam ? endOfDay(new Date(upToDateParam)) : endOfDay(new Date());
-  const fromDate = fromDateParam ? startOfDay(new Date(fromDateParam)) : undefined;
+  let branchId: string | undefined = requestedBranchId;
+  if (appRole !== 'ADMIN') {
+    if (!ctx.branchId) {
+      return NextResponse.json({ error: 'Forbidden: No branch assigned' }, { status: 403 });
+    }
+    branchId = ctx.rawBranchId || ctx.branchId;
+  }
+
+  const rawUpTo = upToDateParam ? new Date(upToDateParam) : new Date();
+  if (isNaN(rawUpTo.getTime())) {
+    return NextResponse.json({ error: 'Invalid upToDate parameter' }, { status: 400 });
+  }
+  const upToDate = endOfDay(rawUpTo);
+
+  let fromDate: Date | undefined = undefined;
+  if (fromDateParam) {
+    const rawFrom = new Date(fromDateParam);
+    if (isNaN(rawFrom.getTime())) {
+      return NextResponse.json({ error: 'Invalid fromDate parameter' }, { status: 400 });
+    }
+    fromDate = startOfDay(rawFrom);
+  }
 
   let branchFilter: any = {};
   if (branchId && branchId.toLowerCase() !== 'all') {

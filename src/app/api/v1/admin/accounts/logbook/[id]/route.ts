@@ -64,7 +64,7 @@ export const DELETE = withApiHandler(async (ctx) => {
 
 export const PATCH = withApiHandler(async (ctx) => {
   const { appRole, params, req } = ctx;
-  if (appRole && appRole !== 'ADMIN' && appRole !== 'MANAGER' && appRole !== 'SALESPERSON') {
+  if (!appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(appRole)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
 

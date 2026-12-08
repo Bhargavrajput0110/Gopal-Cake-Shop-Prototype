@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { getBranchFilterValues } from '@/lib/branches';
 
 // Production statuses = actively being worked on in the kitchen
 const PRODUCTION_STATUSES = ['MAKING', 'DECORATING'] as const;
@@ -9,7 +10,7 @@ const TERMINAL_STATUSES = ['DELIVERED', 'COMPLETED', 'CANCELLED'];
 import { startOfDay, endOfDay, subDays } from 'date-fns';
 
 export interface DashboardKPIFilters {
-  branchId: string | null; // null = all branches (Admin only)
+  branchId: string | string[] | null; // null = all branches (Admin only)
   date?: Date;              // defaults to today
 }
 
@@ -69,7 +70,12 @@ export class DashboardKPIService {
     const yesterdayStart = subDays(todayStart, 1);
     const yesterdayEnd = subDays(todayEnd, 1);
 
-    const branchFilter = filters.branchId ? { branchId: filters.branchId } : {};
+    const branchValues = filters.branchId
+      ? (Array.isArray(filters.branchId) ? filters.branchId : getBranchFilterValues(filters.branchId))
+      : null;
+    const branchFilter = branchValues && branchValues.length > 0
+      ? { branchId: { in: branchValues } }
+      : {};
 
     // ── 1. Ledger KPIs (today) ────────────────────────────────────────────────
     // Today's Sales Calculation
@@ -231,7 +237,7 @@ export class DashboardKPIService {
     const [productionTimelines, deliveryTimelines] = await Promise.all([
       prisma.timeline.findMany({
         where: {
-          ...(filters.branchId ? { branchId: filters.branchId } : {}),
+          ...branchFilter,
           action: 'production_started',
           createdAt: { gte: sevenDaysAgo },
         },
@@ -239,7 +245,7 @@ export class DashboardKPIService {
       }),
       prisma.timeline.findMany({
         where: {
-          ...(filters.branchId ? { branchId: filters.branchId } : {}),
+          ...branchFilter,
           action: { in: ['order_ready', 'order_delivered'] },
           createdAt: { gte: sevenDaysAgo },
         },

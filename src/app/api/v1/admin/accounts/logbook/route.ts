@@ -12,7 +12,7 @@ import {
 
 export const GET = withApiHandler(async (ctx) => {
   const { appRole, req } = ctx;
-  if (appRole && appRole !== 'ADMIN' && appRole !== 'MANAGER' && appRole !== 'SALESPERSON') {
+  if (!appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(appRole)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
 
@@ -21,18 +21,29 @@ export const GET = withApiHandler(async (ctx) => {
   const dateStr = url.searchParams.get('date'); // 'YYYY-MM-DD'
   const monthStr = url.searchParams.get('month'); // 'YYYY-MM'
   const retailerId = url.searchParams.get('retailerId');
-  const typeFilter = url.searchParams.get('type') as RetailerTransactionType | null;
+  const typeParam = url.searchParams.get('type')?.trim();
+  const validTypes = Object.values(RetailerTransactionType) as string[];
+  if (typeParam && !validTypes.includes(typeParam)) {
+    return NextResponse.json({ error: 'Invalid transaction type filter' }, { status: 400 });
+  }
+  const typeFilter = (typeParam || null) as RetailerTransactionType | null;
   const partyType = url.searchParams.get('partyType')?.trim(); // 'VENDOR' | 'RETAILER' | 'all'
 
   let startDate: Date;
   let endDate: Date;
 
   if (view === 'monthly' && monthStr) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthStr)) {
+      return NextResponse.json({ error: 'Invalid month format. Expected YYYY-MM.' }, { status: 400 });
+    }
     const [year, month] = monthStr.split('-').map(Number);
     startDate = startOfMonth(new Date(year, month - 1, 1));
     endDate = endOfMonth(new Date(year, month - 1, 1));
   } else if (dateStr) {
     const parsed = parseISO(dateStr);
+    if (Number.isNaN(parsed.getTime())) {
+      return NextResponse.json({ error: 'Invalid date format. Expected YYYY-MM-DD.' }, { status: 400 });
+    }
     startDate = startOfDay(parsed);
     endDate = endOfDay(parsed);
   } else {
@@ -245,11 +256,20 @@ export const GET = withApiHandler(async (ctx) => {
 
 export const POST = withApiHandler(async (ctx) => {
   const { appRole, user, req } = ctx;
-  if (appRole && appRole !== 'ADMIN' && appRole !== 'MANAGER' && appRole !== 'SALESPERSON') {
+  if (!appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(appRole)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   }
 
-  const body = await req.json();
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid request payload' }, { status: 400 });
+  }
+
   const {
     retailerId,
     newRetailerName,
@@ -271,6 +291,33 @@ export const POST = withApiHandler(async (ctx) => {
 
   if (!type || !['BILLING', 'PAYMENT', 'RETURN', 'ADJUSTMENT'].includes(type)) {
     return NextResponse.json({ error: 'Valid transaction type (BILLING, PAYMENT, RETURN, ADJUSTMENT) is required' }, { status: 400 });
+  }
+
+  let parsedDate: Date | undefined = undefined;
+  if (date !== undefined && date !== null && date !== '') {
+    const d = new Date(date);
+    if (Number.isNaN(d.getTime())) {
+      return NextResponse.json({ error: 'Invalid date value' }, { status: 400 });
+    }
+    parsedDate = d;
+  }
+
+  if (paymentMethod !== undefined && paymentMethod !== null && paymentMethod !== '') {
+    const validMethods = Object.values(PaymentMethod) as string[];
+    if (typeof paymentMethod !== 'string' || !validMethods.includes(paymentMethod)) {
+      return NextResponse.json({ error: 'Invalid payment method' }, { status: 400 });
+    }
+  }
+
+  if (!retailerId && (!newRetailerName || typeof newRetailerName !== 'string' || !newRetailerName.trim())) {
+    return NextResponse.json({ error: 'Supplier / Account must be selected or specified' }, { status: 400 });
+  }
+
+  if (amount !== undefined && amount !== null && amount !== '') {
+    const parsedAmt = Number(amount);
+    if (!Number.isFinite(parsedAmt) || parsedAmt < 0) {
+      return NextResponse.json({ error: 'Amount must be a valid non-negative number' }, { status: 400 });
+    }
   }
 
   const normalizedItems = type === 'BILLING' && addToInventory
@@ -301,31 +348,46 @@ export const POST = withApiHandler(async (ctx) => {
   }
 
   // Handle atomic transaction (Vendor Ledger + Inventory Stock Update + Optional Immediate Payment)
-  const result = await prisma.$transaction(
-    (tx) =>
-      recordLedgerEntryWithInventoryTx(tx, {
-        retailerId,
-        newRetailerName,
-        newRetailerShop,
-        newRetailerPhone,
-        partyType,
-        category,
-        date,
-        type,
-        amount: numericAmount,
-        paymentMethod,
-        referenceNo,
-        description,
-        targetBranchId,
-        normalizedItems,
-        markPaidImmediately,
-        createdById: user?.id || null,
-      }),
-    { timeout: 30000 }
-  );
+  try {
+    const result = await prisma.$transaction(
+      (tx) =>
+        recordLedgerEntryWithInventoryTx(tx, {
+          retailerId,
+          newRetailerName,
+          newRetailerShop,
+          newRetailerPhone,
+          partyType,
+          category,
+          date: parsedDate,
+          type,
+          amount: numericAmount,
+          paymentMethod,
+          referenceNo,
+          description,
+          targetBranchId,
+          normalizedItems,
+          markPaidImmediately,
+          createdById: user?.id || null,
+        }),
+      { timeout: 30000 }
+    );
 
-  return NextResponse.json({
-    success: true,
-    data: result,
-  });
+    return NextResponse.json({
+      success: true,
+      data: result,
+    });
+  } catch (err: any) {
+    const msg = err?.message || 'Failed to record logbook entry';
+    if (msg.includes('not found')) {
+      return NextResponse.json({ error: msg }, { status: 404 });
+    }
+    if (
+      msg.includes('must be selected') ||
+      msg.includes('does not exist') ||
+      msg.includes('only allowed on Supplier')
+    ) {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
+    throw err;
+  }
 });

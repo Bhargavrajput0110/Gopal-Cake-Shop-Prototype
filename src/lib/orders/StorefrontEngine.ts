@@ -109,6 +109,18 @@ export class StorefrontEngine {
       throw new Error('Order must contain at least one item.')
     }
 
+    // 0. Fast-Path Idempotency Check BEFORE coupon usageLimit / branch / stock validation
+    // so retrying a timed-out request with the same idempotencyKey replays cleanly even for 1-use coupons.
+    if (payload.idempotencyKey) {
+      const existingOrder = await prisma.order.findUnique({
+        where: { idempotencyKey: payload.idempotencyKey },
+        include: { items: true, customer: true, branch: true, payments: true }
+      })
+      if (existingOrder) {
+        return existingOrder
+      }
+    }
+
     // 1. Resolve Fulfillment Branch
     // BUSINESS RULE:
     // - Website Online Delivery orders are fulfilled from Central Outlet (Uma Branch).
@@ -124,31 +136,41 @@ export class StorefrontEngine {
       }
     } else {
       // First try to find by exact ID (if frontend sent a real CUID)
-      branch = await prisma.branch.findUnique({ where: { id: payload.branchId } })
+      branch = payload.branchId ? await prisma.branch.findUnique({ where: { id: payload.branchId } }) : null
       
-      if (!branch) {
-        // Find by mapping the canonical ID back to the real DB ID or Code
+      if (!branch && payload.branchId) {
+        // Find by mapping the canonical ID back to the real DB ID or Code (covers CUIDs & legacy codes KHD/VAR/ELL)
         const canonicalId = toBranchId(payload.branchId);
+        const branchCodeCandidates: Record<string, string[]> = {
+          khanderao: ['khanderao', 'cmswuiita00011su3977ajl1z', 'KHD', 'KHM', 'B_KHM'],
+          varasiya: ['varasiya', 'warasiya', 'cmswuiiu000021su3kv1mr41f', 'WAR', 'VAR'],
+          elora: ['elora', 'ellora', 'cmswuiiun00031su3vfrn9eq5', 'ELR', 'ELL'],
+          uma: ['uma', 'UMA'],
+        };
+        const candidates = Array.from(new Set([
+          payload.branchId,
+          canonicalId,
+          getBranchNumericCode(canonicalId),
+          ...(branchCodeCandidates[canonicalId] || []),
+        ]));
         branch = await prisma.branch.findFirst({
           where: { 
             OR: [
-              { id: canonicalId },
-              { code: { equals: canonicalId, mode: 'insensitive' } },
-              { code: { equals: getBranchNumericCode(canonicalId), mode: 'insensitive' } },
-              { id: (canonicalId === 'varasiya' ? 'cmswuiiu000021su3kv1mr41f' : canonicalId === 'elora' ? 'cmswuiiun00031su3vfrn9eq5' : canonicalId === 'khanderao' ? 'khanderao' : 'uma') }
+              { id: { in: candidates } },
+              ...candidates.map(c => ({ code: { equals: c, mode: 'insensitive' as const } })),
             ] 
           }
         })
       }
       
-      if (!branch || !branch.isActive) {
-        // Fallback to central Uma branch if active branch cannot be resolved
+      if ((!branch || !branch.isActive) && context.source === OrderSource.WEBSITE) {
+        // Fallback to central Uma branch only for public website when branch param is omitted/stale
         branch = await prisma.branch.findFirst({
           where: { isActive: true, OR: [{ code: 'UMA' }, { name: { contains: 'Uma', mode: 'insensitive' } }] }
         })
       }
 
-      if (!branch) {
+      if (!branch || !branch.isActive) {
         throw new Error('Selected branch is invalid or inactive.')
       }
     }
@@ -177,7 +199,64 @@ export class StorefrontEngine {
     let totalTax = 0
     const allChildItemsToCreate: any[] = []
 
+    // Look up active brownie tray piecePrice for this branch so POS cannot spoof brownie prices via frontendPrice
+    const hasBrowniePieceItem = payload.items.some(i => i.productId === 'brownie-piece');
+    let activeBrowniePiecePrice: number | null = null;
+    if (hasBrowniePieceItem && typeof (prisma as any).brownieTray?.findMany === 'function') {
+      const now = new Date();
+      const candidateTrays = await prisma.brownieTray.findMany({
+        where: {
+          branchId: branch.id,
+          status: 'CUT_INTO_PIECES',
+        },
+        orderBy: { createdAt: 'asc' },
+        select: { piecePrice: true, totalPieces: true, soldPieces: true, bestBeforeDate: true },
+      });
+      const usableTray =
+        candidateTrays.find(
+          (t) => t.soldPieces < t.totalPieces && (!t.bestBeforeDate || new Date(t.bestBeforeDate) >= now)
+        ) || candidateTrays[0];
+      if (usableTray && Number(usableTray.piecePrice) > 0) {
+        activeBrowniePiecePrice = Number(usableTray.piecePrice);
+      }
+    }
+
+    // Pre-fetch barcode InventoryUnits so POS barcode sales automatically resolve authoritative DB sellingPrice
+    const barcodeUnitMap = new Map<string, { itemTitle: string; sellingPrice: any; status: string; bestBeforeDate: Date | null }>();
+    const extractItemBarcode = (it: any): string | null => {
+      if (it.barcode) return String(it.barcode).trim().toUpperCase();
+      if (it.barcodeText) return String(it.barcodeText).trim().toUpperCase();
+      if (typeof it.productId === 'string' && it.productId.startsWith('barcode-')) {
+        return it.productId.slice('barcode-'.length).trim().toUpperCase();
+      }
+      if (typeof it.notes === 'string') {
+        const m = it.notes.match(/(?:\[BARCODE:|Barcode:\s*)([A-Z0-9-]+)/i);
+        if (m) return m[1].trim().toUpperCase();
+      }
+      return null;
+    };
+    const requestedBarcodes = Array.from(new Set(payload.items.map(extractItemBarcode).filter((b): b is string => Boolean(b))));
+    if (requestedBarcodes.length > 0 && typeof (prisma as any).inventoryUnit?.findMany === 'function') {
+      const units = await prisma.inventoryUnit.findMany({
+        where: { barcode: { in: requestedBarcodes } },
+        select: { barcode: true, itemTitle: true, sellingPrice: true, status: true, bestBeforeDate: true },
+      });
+      for (const u of units) {
+        barcodeUnitMap.set(u.barcode.trim().toUpperCase(), u);
+      }
+    }
+
     const orderItemsData = payload.items.map(item => {
+      if (!Number.isFinite(item.quantity) || item.quantity < 1) {
+        throw new Error(`Invalid quantity for item ${item.productId}: quantity must be at least 1.`);
+      }
+      if (item.overridePrice !== undefined && (!Number.isFinite(item.overridePrice) || item.overridePrice < 0)) {
+        throw new Error(`Invalid override price for item ${item.productId}: price cannot be negative.`);
+      }
+      if (item.frontendPrice !== undefined && (!Number.isFinite(item.frontendPrice) || item.frontendPrice < 0)) {
+        throw new Error(`Invalid price for item ${item.productId}: price cannot be negative.`);
+      }
+
       let product = products.find(p => p.id === item.productId)
       const design = designs.find(d => d.id === item.productId)
       
@@ -217,9 +296,41 @@ export class StorefrontEngine {
            ? 'B2B Wholesale Item'
            : 'Custom Cake';
 
-         const resolvedBasePrice = context.source === OrderSource.WEBSITE
-           ? (design?.basePrice || 0)
-           : (item.overridePrice || item.frontendPrice || design?.basePrice || 0);
+         const hasPermittedOverride = Boolean(
+           context.canOverridePrice &&
+           item.overridePrice !== undefined &&
+           context.source !== OrderSource.WEBSITE
+         );
+
+         let resolvedBasePrice: number | any;
+         if (context.source === OrderSource.WEBSITE) {
+           resolvedBasePrice = design?.basePrice || 0;
+         } else if (item.productId === 'brownie-piece') {
+           if (hasPermittedOverride) {
+             resolvedBasePrice = Math.max(0, Number(item.overridePrice));
+           } else {
+             if (item.frontendPrice !== undefined && item.frontendPrice <= 0) {
+               throw new Error('Invalid price for item brownie-piece: price must be greater than 0.');
+             }
+             // Enforce authoritative tray piecePrice when overridePrice is not explicitly provided
+             resolvedBasePrice = activeBrowniePiecePrice ?? 80;
+           }
+         } else if (hasPermittedOverride) {
+           resolvedBasePrice = Math.max(0, Number(item.overridePrice));
+         } else {
+           const itemBc = extractItemBarcode(item);
+           const matchedUnit = itemBc ? barcodeUnitMap.get(itemBc) : undefined;
+           if (item.frontendPrice !== undefined && item.frontendPrice <= 0) {
+             throw new Error(`Invalid price for item ${item.productId}: price must be greater than 0.`);
+           }
+           resolvedBasePrice =
+             (matchedUnit && Number(matchedUnit.sellingPrice) > 0 ? Number(matchedUnit.sellingPrice) : undefined) ??
+             item.frontendPrice ??
+             (design?.basePrice ? Number(design.basePrice) : 0);
+           if (payload.type !== 'QUOTE' && Number(resolvedBasePrice) <= 0) {
+             throw new Error(`Invalid price for item ${item.productId}: price must be greater than 0.`);
+           }
+         }
 
          product = {
             id: item.productId,
@@ -258,9 +369,12 @@ export class StorefrontEngine {
       });
 
       // On public WEBSITE, only true non-weight items may use piece pricing; never allow weight=0 to downgrade a weight-priced cake.
+      // For POS barcode inventory units, sellingPrice is already the final weight+flavor price, so treat as fixed-price piece item.
+      const itemBcForPricing = extractItemBarcode(item);
+      const isMatchedBarcodeUnit = Boolean(itemBcForPricing && barcodeUnitMap.has(itemBcForPricing));
       const isPieceItem = context.source === OrderSource.WEBSITE
         ? metaPieceCheck
-        : (item.weight === 0 || metaPieceCheck);
+        : (item.weight === 0 || item.productId === 'brownie-piece' || isMatchedBarcodeUnit || metaPieceCheck);
 
       if (!isPieceItem && context.source === OrderSource.WEBSITE && payload.type !== 'QUOTE') {
         if (!Number.isFinite(item.weight) || !ALLOWED_CAKE_WEIGHTS.has(item.weight)) {
@@ -314,6 +428,9 @@ export class StorefrontEngine {
 
       // Apply override if permitted (strictly for internal staff POS/Admin, NEVER for public WEBSITE)
       if (context.canOverridePrice && item.overridePrice !== undefined && context.source !== OrderSource.WEBSITE) {
+        if (payload.type !== 'QUOTE' && item.overridePrice <= 0) {
+          throw new Error(`Invalid override price for item ${product?.name || item.productId}: price must be greater than 0.`);
+        }
         unitPrice = Math.max(0, item.overridePrice);
       }
 
@@ -473,7 +590,16 @@ export class StorefrontEngine {
     if (context.canOverrideDiscount && payload.overrideDiscount !== undefined) {
       discount = payload.overrideDiscount
     } else if (payload.couponCode) {
-      const coupon = await prisma.coupon.findUnique({ where: { code: payload.couponCode } })
+      if (context.source === OrderSource.WEBSITE) {
+        const couponEnabledVal = await SettingsService.getSettingValueByKey('couponEnabled', 'true');
+        if (couponEnabledVal === 'false') {
+          throw new Error('Promo codes are currently disabled.');
+        }
+      }
+      const normalizedCouponCode = payload.couponCode.trim().toUpperCase();
+      const coupon = await prisma.coupon.findFirst({
+        where: { code: { equals: normalizedCouponCode, mode: 'insensitive' } }
+      })
       if (!coupon || !coupon.isActive) {
         throw new Error('Invalid or inactive coupon code.')
       }
@@ -497,15 +623,15 @@ export class StorefrontEngine {
         throw new Error(`Minimum order value for this coupon is ₹${coupon.minOrderValue}`)
       }
 
-      // Apply discount
+      // Apply discount (capped at subtotal and rounded to 2 decimals)
       if (coupon.discountType === 'PERCENTAGE') {
         let calcDiscount = (subtotal * Number(coupon.discountValue)) / 100
         if (coupon.maxDiscount && calcDiscount > Number(coupon.maxDiscount)) {
           calcDiscount = Number(coupon.maxDiscount)
         }
-        discount = calcDiscount
+        discount = Math.round(Math.max(0, Math.min(calcDiscount, subtotal)) * 100) / 100
       } else {
-        discount = Number(coupon.discountValue)
+        discount = Math.round(Math.max(0, Math.min(Number(coupon.discountValue), subtotal)) * 100) / 100
       }
       couponId = coupon.id
     }
@@ -514,9 +640,12 @@ export class StorefrontEngine {
     discount = Math.max(0, Math.min(discount, subtotal + deliveryCharge))
     const totalAmount = Math.max(0, subtotal + deliveryCharge - discount)
 
-    // 6. Idempotency Check
+    // 6. Idempotency Fast-Path Check (re-checked under advisory lock inside transaction below)
     if (payload.idempotencyKey) {
-      const existingOrder = await prisma.order.findUnique({ where: { idempotencyKey: payload.idempotencyKey } })
+      const existingOrder = await prisma.order.findUnique({
+        where: { idempotencyKey: payload.idempotencyKey },
+        include: { items: true, customer: true, branch: true, payments: true }
+      })
       if (existingOrder) {
         return existingOrder
       }
@@ -530,23 +659,43 @@ export class StorefrontEngine {
     }
 
     // 7. Transactional Order Creation
+    let isIdempotentReplay = false;
     const order = await prisma.$transaction(async (tx) => {
-      // Atomically claim limited coupon usage inside transaction to stop TOCTOU reuse races
+      // Serialize concurrent requests sharing the same idempotencyKey via schema-independent advisory xact lock
+      if (payload.idempotencyKey) {
+        if (typeof (tx as any).$executeRaw === 'function') {
+          await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`idem:${payload.idempotencyKey}`}))`;
+        }
+        const existingInTx = await tx.order.findUnique({
+          where: { idempotencyKey: payload.idempotencyKey },
+          include: { items: true, customer: true, branch: true, payments: true }
+        });
+        if (existingInTx) {
+          isIdempotentReplay = true;
+          return existingInTx;
+        }
+      }
+
+      // Atomically claim limited coupon usage inside transaction using advisory lock + Prisma (schema-safe)
       if (couponId) {
         if (typeof (tx as any).$executeRaw === 'function') {
-          const updatedCount = await (tx as any).$executeRaw`
-            UPDATE "Coupon"
-            SET "usedCount" = "usedCount" + 1
-            WHERE id = ${couponId}
-              AND "isActive" = true
-              AND ("usageLimit" IS NULL OR "usedCount" < "usageLimit")
-          `;
-          if (Number(updatedCount) === 0) {
+          await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`coupon:${couponId}`}))`;
+        }
+        if (typeof (tx as any).coupon?.findUnique === 'function') {
+          const freshCoupon = await tx.coupon.findUnique({ where: { id: couponId } });
+          if (
+            !freshCoupon ||
+            !freshCoupon.isActive ||
+            (freshCoupon.usageLimit !== null &&
+              freshCoupon.usageLimit !== undefined &&
+              freshCoupon.usedCount >= freshCoupon.usageLimit)
+          ) {
             throw new Error('This coupon has reached its maximum usage limit or is inactive.');
           }
-        } else if (typeof (tx as any).coupon?.updateMany === 'function') {
-          await (tx as any).coupon.updateMany({
-            where: { id: couponId, isActive: true },
+        }
+        if (typeof (tx as any).coupon?.update === 'function') {
+          await tx.coupon.update({
+            where: { id: couponId },
             data: { usedCount: { increment: 1 } },
           });
         }
@@ -707,12 +856,6 @@ export class StorefrontEngine {
               throw new Error('Forbidden: This item belongs to a different branch.');
             }
 
-            const now = new Date();
-            const isExpired = unit.status === 'EXPIRED' || Boolean(unit.bestBeforeDate && new Date(unit.bestBeforeDate) < now);
-            if (isExpired) {
-              throw new Error(`Cannot sell expired item "${unit.itemTitle}" (Barcode: ${unit.barcode}). Best before date was ${unit.bestBeforeDate ? new Date(unit.bestBeforeDate).toLocaleDateString() : 'past'}.`);
-            }
-
             if (unit.status === 'SOLD') {
               throw new Error(`Double Scan Alert: Item "${unit.itemTitle}" (Barcode: ${unit.barcode}) was already sold in order #${unit.soldOrderId || 'prior checkout'}.`);
             }
@@ -721,17 +864,38 @@ export class StorefrontEngine {
               throw new Error(`Cannot sell damaged item "${unit.itemTitle}" (Barcode: ${unit.barcode}). Reason: ${unit.damageReason || 'Marked Damaged'}.`);
             }
 
-            if (unit.status === 'IN_STOCK') {
-              await tx.inventoryUnit.update({
-                where: { id: unit.id },
-                data: {
-                  status: 'SOLD',
-                  soldAt: new Date(),
-                  soldOrderId: newOrder.id,
-                  soldPrice: item.overridePrice || (item as any).frontendPrice || Number(unit.sellingPrice)
-                }
-              });
+            const now = new Date();
+            const isExpired = unit.status === 'EXPIRED' || Boolean(unit.bestBeforeDate && new Date(unit.bestBeforeDate) < now);
+            if (isExpired) {
+              throw new Error(`Cannot sell expired item "${unit.itemTitle}" (Barcode: ${unit.barcode}). Best before date was ${unit.bestBeforeDate ? new Date(unit.bestBeforeDate).toLocaleDateString() : 'past'}.`);
+            }
 
+            if (unit.status !== 'IN_STOCK') {
+              throw new Error(`Double Scan Alert: Item "${unit.itemTitle}" (Barcode: ${unit.barcode}) is not in stock (status: ${unit.status}).`);
+            }
+
+            const resolvedSoldPrice =
+              context.canOverridePrice && item.overridePrice !== undefined
+                ? Math.max(0, Number(item.overridePrice))
+                : Number(unit.sellingPrice) > 0
+                ? Number(unit.sellingPrice)
+                : Math.max(0, Number((item as any).frontendPrice || 0));
+
+            const unitUpdate = await tx.inventoryUnit.updateMany({
+              where: { id: unit.id, status: 'IN_STOCK' },
+              data: {
+                status: 'SOLD',
+                soldAt: new Date(),
+                soldOrderId: newOrder.id,
+                soldPrice: resolvedSoldPrice
+              }
+            });
+
+            if (unitUpdate.count === 0) {
+              throw new Error(`Double Scan Alert: Item "${unit.itemTitle}" (Barcode: ${unit.barcode}) was already sold.`);
+            }
+
+            if (unitUpdate.count === 1) {
               await tx.inventoryBatch.update({
                 where: { id: unit.batchId },
                 data: {
@@ -751,6 +915,10 @@ export class StorefrontEngine {
           (item.notes && item.notes.toLowerCase().includes('brownie'));
 
         if (isBrownie && !barcodeText) {
+          if (typeof (tx as any).$executeRaw === 'function') {
+            await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`brownie:${newOrder.branchId}`}))`;
+          }
+
           const activeTrays = await tx.brownieTray.findMany({
             where: {
               branchId: newOrder.branchId,
@@ -774,14 +942,21 @@ export class StorefrontEngine {
             const newSold = activeTray.soldPieces + take;
             const isCompleted = newSold >= activeTray.totalPieces;
 
-            await tx.brownieTray.update({
-              where: { id: activeTray.id },
+            const trayUpdate = await tx.brownieTray.updateMany({
+              where: {
+                id: activeTray.id,
+                soldPieces: activeTray.soldPieces,
+              },
               data: {
                 soldPieces: newSold,
                 status: isCompleted ? 'COMPLETED' : 'CUT_INTO_PIECES',
                 completedAt: isCompleted ? new Date() : null
               }
             });
+
+            if (trayUpdate.count === 0) {
+              throw new Error(`CONCURRENCY_ERROR: Brownie tray #${activeTray.trayCode} stock changed concurrently. Please retry.`);
+            }
 
             neededPieces -= take;
             console.log(`[StorefrontEngine] Deducted ${take} brownie piece(s) from Tray #${activeTray.trayCode}. Remaining: ${Math.max(0, activeTray.totalPieces - newSold)}`);
@@ -809,6 +984,10 @@ export class StorefrontEngine {
         );
 
         if (shouldDeductHotBake) {
+          if (typeof (tx as any).$executeRaw === 'function') {
+            await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`hotbake:${newOrder.branchId}`}))`;
+          }
+
           const activeBatches = await tx.inventoryBatch.findMany({
             where: {
               branchId: newOrder.branchId,
@@ -836,13 +1015,24 @@ export class StorefrontEngine {
             }
 
             const take = Math.min(needed, activeBatch.closingQty);
-            await tx.inventoryBatch.update({
-              where: { id: activeBatch.id },
+            if (take <= 0) continue;
+
+            const batchUpdate = await tx.inventoryBatch.updateMany({
+              where: {
+                id: activeBatch.id,
+                isClosed: false,
+                closingQty: { gte: take },
+              },
               data: {
                 soldQty: { increment: take },
                 closingQty: { decrement: take }
               }
             });
+
+            if (batchUpdate.count === 0) {
+              throw new Error(`CONCURRENCY_ERROR: Insufficient hot bakes stock at branch ${newOrder.branchId}.`);
+            }
+
             needed -= take;
             console.log(`[StorefrontEngine] Deducted ${take} Hot Bake item(s) from Batch #${activeBatch.id}`);
             if (needed === 0) break;
@@ -854,13 +1044,7 @@ export class StorefrontEngine {
         }
       }
 
-      // Update Coupon Usage
-      if (couponId) {
-        await tx.coupon.update({
-          where: { id: couponId },
-          data: { usedCount: { increment: 1 } }
-        })
-      }
+      // Coupon usage was already atomically incremented at the start of this transaction under advisory lock
 
       // Record Timeline Event
       const isQuote = payload.type === 'QUOTE';
@@ -930,7 +1114,7 @@ export class StorefrontEngine {
 
     const io = (global as any).io;
     console.log('[DEBUG] StorefrontEngine io defined?', !!io);
-    if (io && payload.type !== 'QUOTE') {
+    if (io && !isIdempotentReplay && payload.type !== 'QUOTE') {
       io.to(`branch_${order.branchId}`).emit('order_created');
       io.to('admin_global').emit('order_created');
 

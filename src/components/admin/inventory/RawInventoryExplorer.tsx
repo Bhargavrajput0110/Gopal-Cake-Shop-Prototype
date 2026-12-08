@@ -926,6 +926,9 @@ export default function RawInventoryExplorer({
                       const justSaved = Boolean(savedIds[item.id]);
                       const isLowActive = stockNum > 0 && stockNum <= minAlertNum;
                       const catMeta = getCategoryMeta(item.category);
+                      const isCentralReadOnly = isSales && !item.branch;
+                      const canModifyRow = canModifyStock && !isCentralReadOnly;
+                      const canEditRow = canEditDelete && !isCentralReadOnly;
 
                       return (
                         <tr
@@ -964,7 +967,7 @@ export default function RawInventoryExplorer({
                           </td>
 
                           <td className="py-2.5 px-3 whitespace-nowrap">
-                            {canModifyStock ? (
+                            {canModifyRow ? (
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
@@ -1048,13 +1051,17 @@ export default function RawInventoryExplorer({
 
                           {canEditDelete && (
                             <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => onOpenEditModal(item)}
-                                className="px-2.5 py-1 rounded-lg bg-[#FAF5EE] dark:bg-zinc-800 hover:bg-[var(--brand-deep-rose)] hover:text-white border border-[#E8D5C4] dark:border-zinc-700 font-bold text-[11px] transition-colors"
-                              >
-                                Edit
-                              </button>
+                              {canEditRow ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenEditModal(item)}
+                                  className="px-2.5 py-1 rounded-lg bg-[#FAF5EE] dark:bg-zinc-800 hover:bg-[var(--brand-deep-rose)] hover:text-white border border-[#E8D5C4] dark:border-zinc-700 font-bold text-[11px] transition-colors"
+                                >
+                                  Edit
+                                </button>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-muted-foreground">Central (Read-only)</span>
+                              )}
                             </td>
                           )}
                         </tr>
@@ -1077,6 +1084,9 @@ export default function RawInventoryExplorer({
                 const isEditingHere = editingStockId === item.id;
                 const isSaving = Boolean(savingIds[item.id]);
                 const justSaved = Boolean(savedIds[item.id]);
+                const isCentralReadOnly = isSales && !item.branch;
+                const canModifyCard = canModifyStock && !isCentralReadOnly;
+                const canEditCard = canEditDelete && !isCentralReadOnly;
 
                 return (
                   <div
@@ -1149,7 +1159,7 @@ export default function RawInventoryExplorer({
                         </p>
                       </div>
 
-                      {canEditDelete && (
+                      {canEditCard && (
                         <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
@@ -1229,7 +1239,7 @@ export default function RawInventoryExplorer({
                       ) : (
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
-                            {canModifyStock && (
+                            {canModifyCard && (
                               <button
                                 type="button"
                                 disabled={isSaving || stockNum <= 0}
@@ -1243,16 +1253,16 @@ export default function RawInventoryExplorer({
 
                             <button
                               type="button"
-                              disabled={!canModifyStock}
+                              disabled={!canModifyCard}
                               onClick={() => {
-                                if (!canModifyStock) return;
+                                if (!canModifyCard) return;
                                 setEditingStockId(item.id);
                                 setInlineCardDraft(String(stockNum));
                               }}
                               className={`px-3 py-1 rounded-xl bg-white dark:bg-zinc-900 border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] transition-all flex items-baseline gap-1 ${
-                                canModifyStock ? "cursor-pointer" : "cursor-default"
+                                canModifyCard ? "cursor-pointer" : "cursor-default"
                               }`}
-                              title={canModifyStock ? "Click to type exact stock number" : undefined}
+                              title={canModifyCard ? "Click to type exact stock number" : "Central Warehouse stock is read-only"}
                             >
                               <span
                                 className={`font-black text-lg ${
@@ -1268,7 +1278,7 @@ export default function RawInventoryExplorer({
                               <span className="text-xs font-bold text-muted-foreground">{item.unit}</span>
                             </button>
 
-                            {canModifyStock && (
+                            {canModifyCard && (
                               <button
                                 type="button"
                                 disabled={isSaving}
@@ -1281,7 +1291,7 @@ export default function RawInventoryExplorer({
                             )}
                           </div>
 
-                          {canEditDelete && (
+                          {canEditCard && (
                             <button
                               type="button"
                               onClick={() => onOpenEditModal(item)}
@@ -1296,7 +1306,7 @@ export default function RawInventoryExplorer({
                     </div>
 
                     {/* Quick Bulk Step Buttons */}
-                    {canModifyStock && (
+                    {canModifyCard && (
                       <div className="flex items-center justify-between gap-1.5 flex-wrap pt-1">
                         <div className="flex items-center gap-1 flex-wrap">
                           <button
