@@ -51,7 +51,20 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
+    const swHeaders = [
+      {
+        key: 'Cache-Control',
+        value: 'no-store, no-cache, must-revalidate, max-age=0',
+      },
+      {
+        key: 'Service-Worker-Allowed',
+        value: '/',
+      },
+    ];
     return [
+      { source: '/sw.js', headers: swHeaders },
+      { source: '/sw-custom.js', headers: swHeaders },
+      { source: '/push-sw.js', headers: swHeaders },
       {
         source: '/:all*(svg|jpg|jpeg|png|webp|avif|ico|mp4|webm)',
         headers: [

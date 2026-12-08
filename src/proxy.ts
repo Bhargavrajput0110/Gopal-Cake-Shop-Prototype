@@ -317,6 +317,10 @@ export default auth(function proxy(req: NextRequest) {
   if (isProtected || isPaymentFlowPage) {
     response.headers.set('X-Frame-Options', 'SAMEORIGIN');
   }
+  // Prevent stale mobile PWA / bfcache snapshots on staff portals when switching apps
+  if (isProtected && !pathname.startsWith('/api/')) {
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  }
 
   const csp = isProtected
     ? `
