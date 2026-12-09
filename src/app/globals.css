@@ -61,6 +61,8 @@
    CUSTOMER WEBSITE THEME — Artisan Luxury Bakery
    ───────────────────────────────────────────────────────────────────────────── */
 :root {
+  --font-dm-sans: "DM Sans", system-ui, sans-serif;
+  --font-playfair: "Playfair Display", Georgia, serif;
   /* Core Palette — Warm Luxury (Split Complementary v2) */
   --background: #FDF8F2;          /* Premium Cream */
   --foreground: #1C0F0A;          /* Deep Espresso */

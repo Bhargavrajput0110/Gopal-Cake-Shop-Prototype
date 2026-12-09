@@ -1,5 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, DM_Sans } from "next/font/google";
+import "@fontsource/playfair-display/latin-400.css";
+import "@fontsource/playfair-display/latin-400-italic.css";
+import "@fontsource/playfair-display/latin-600.css";
+import "@fontsource/playfair-display/latin-600-italic.css";
+import "@fontsource/playfair-display/latin-700.css";
+import "@fontsource/playfair-display/latin-700-italic.css";
+import "@fontsource/dm-sans/latin-300.css";
+import "@fontsource/dm-sans/latin-400.css";
+import "@fontsource/dm-sans/latin-500.css";
+import "@fontsource/dm-sans/latin-600.css";
+import "@fontsource/dm-sans/latin-700.css";
 import "./globals.css";
 import { SmoothScroller } from "@/components/layout/SmoothScroller";
 import { HeaderFooterWrapper } from "@/components/layout/HeaderFooterWrapper";
@@ -14,23 +24,7 @@ import { ReactQueryProvider } from "@/components/providers/ReactQueryProvider";
 import Script from "next/script";
 
 
-// Fonts — self-hosted via next/font (no external requests, auto-optimized)
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-playfair",
-  display: "swap",
-  preload: true,
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-dm-sans",
-  display: "swap",
-  preload: true,
-});
+// Fonts are self-hosted via @fontsource/playfair-display & @fontsource/dm-sans imports above
 
 export const metadata: Metadata = {
   title: {
@@ -135,7 +129,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`antialiased font-sans ${playfair.variable} ${dmSans.variable}`}
+      className="antialiased font-sans"
     >
       <head />
       <body suppressHydrationWarning className="flex flex-col w-full overflow-x-hidden bg-background text-foreground relative selection:bg-[#B67A7E] selection:text-white min-h-screen font-sans">
