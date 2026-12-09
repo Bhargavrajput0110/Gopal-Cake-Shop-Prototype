@@ -202,7 +202,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   const surcharge = (isCake && selectedFlavour) ? getFlavourSurcharge(selectedFlavour, weightKg) : 0;
   
   let finalPrice = currentPrice + surcharge;
-  if (isCustom && overridePrice && !isNaN(Number(overridePrice))) {
+  if ((isCustom || (isPOSMode && isPhotoCake)) && overridePrice && !isNaN(Number(overridePrice))) {
     finalPrice = Number(overridePrice);
   }
 
@@ -469,6 +469,45 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
             />
             <p className="text-right text-[11px] text-muted-foreground">{notes.length}/300</p>
           </div>
+
+          {/* POS Custom Price Input for Photo Cakes */}
+          {isPOSMode && isPhotoCake && !isCustom && (
+            <div className="space-y-4 pt-2 border-t border-border/40">
+              <div className="space-y-2 bg-amber-500/10 p-4 rounded-2xl border border-amber-500/30">
+                <label className="font-ui text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center justify-between">
+                  <span>💰 Photo Cake Price (₹)</span>
+                  <span className="text-[10px] font-bold text-amber-700 uppercase tracking-widest">(Optional POS Override)</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={overridePrice}
+                  onChange={(e) => setOverridePrice(e.target.value)}
+                  placeholder={`Default ₹${currentPrice + surcharge} — enter agreed price...`}
+                  className="w-full rounded-xl border-2 border-amber-500/40 bg-background px-4 py-3 h-12 text-lg font-black text-foreground focus:outline-none focus:border-amber-600 transition-colors"
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className="font-ui text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                  <GalleryAdd color="currentColor" className="w-4 h-4 text-primary" />
+                  Cake Design Reference Images
+                  <span className="text-muted-foreground normal-case text-[10px]">(Optional - Max 3)</span>
+                </label>
+                <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
+                  <CloudinaryUploader
+                    maxFiles={3}
+                    folder="custom_references"
+                    existingImages={referenceImages}
+                    onUploadSuccess={(urls) => setReferenceImages(urls)}
+                  />
+                  {referenceImages.length > 0 && (
+                    <p className="text-xs text-emerald-600 font-bold mt-2">{referenceImages.length} image(s) uploaded</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Custom Cake Fields */}
           {isCustom && (

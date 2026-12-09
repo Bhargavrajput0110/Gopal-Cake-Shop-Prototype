@@ -48,6 +48,8 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
           notes: i.notes,
           boxCount: i.boxCount,
           referenceImages: i.referenceImages,
+          printImage: i.printImage,
+          requiredVendors: i.requiredVendors,
           frontendPrice: i.price,
           overridePrice: i.price
         })),

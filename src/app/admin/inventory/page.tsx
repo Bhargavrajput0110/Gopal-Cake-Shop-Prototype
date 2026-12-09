@@ -1443,6 +1443,18 @@ export default function InventoryPage() {
 
           {/* Harmonized Single-Row Toolbar */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canRaw && !isSales && (
+              <button
+                type="button"
+                onClick={() => setShowTransferModal(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-card hover:bg-[#FAF5EE] text-foreground font-bold text-xs border border-[#E8D5C4] dark:border-zinc-700 hover:border-[var(--brand-deep-rose)] transition-all active:scale-95"
+                title="Send stock from Central Warehouse (Warasiya) or between branches"
+              >
+                <span>🚚</span>
+                <span>Send Stock</span>
+              </button>
+            )}
+
             {canReportDamage && (
               <button
                 onClick={() => setShowWastageModal(true)}

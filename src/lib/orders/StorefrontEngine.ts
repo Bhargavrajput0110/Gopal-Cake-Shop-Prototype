@@ -282,8 +282,8 @@ export class StorefrontEngine {
            throw new Error(`Product ${item.productId} cannot be ordered directly online without a verified price quote.`);
          }
 
-         let autoRequiredVendors = (item as any).requiredVendors || []
-         if (design?.isPhotoCake && !autoRequiredVendors.includes('VENDOR_PHOTO')) {
+         let autoRequiredVendors = Array.isArray((item as any).requiredVendors) ? [...(item as any).requiredVendors] : []
+         if ((design?.isPhotoCake || item.printImage || item.productId === 'custom-photo-cake') && !autoRequiredVendors.includes('VENDOR_PHOTO')) {
             autoRequiredVendors.push('VENDOR_PHOTO')
          }
          
@@ -295,6 +295,8 @@ export class StorefrontEngine {
            ? ((item as any).name || 'Counter Fresh Cake')
            : item.productId.startsWith('b2b-')
            ? 'B2B Wholesale Item'
+           : item.productId === 'custom-photo-cake'
+           ? ((item as any).name || 'Photo Cake')
            : 'Custom Cake';
 
          const hasPermittedOverride = Boolean(
