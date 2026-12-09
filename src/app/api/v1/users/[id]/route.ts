@@ -54,6 +54,12 @@ export const PATCH = withApiHandler(async (ctx) => {
       : {}),
   }
 
+  // Reset 4-digit private login PIN (strictly Admin / MANAGE_USERS)
+  if (typeof normalizedBody.pin === 'string') {
+    const result = await UserService.resetPin(id, normalizedBody.pin, ctx.user.id)
+    return NextResponse.json(result)
+  }
+
   // Determine which schema matches the payload
   if (normalizedBody.role !== undefined) {
     if ('customPermissions' in body) {

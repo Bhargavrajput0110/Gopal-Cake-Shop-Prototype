@@ -46,6 +46,35 @@ export default function AdminUsers() {
     branchId: "",
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [newPin, setNewPin] = useState("");
+  const [isResettingPin, setIsResettingPin] = useState(false);
+
+  const handleResetPin = async () => {
+    if (!editingUser) return;
+    if (!/^\d{4}$/.test(newPin.trim())) {
+      alert("Please enter exactly 4 numeric digits for the new PIN.");
+      return;
+    }
+    setIsResettingPin(true);
+    try {
+      const res = await fetch(`/api/v1/users/${editingUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: newPin.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) {
+        alert(data.error || "Failed to update PIN.");
+        return;
+      }
+      setNewPin("");
+      alert(`✓ New private 4-digit PIN saved for ${editingUser.name}!`);
+    } catch (err: any) {
+      alert(err?.message || "Network error updating PIN.");
+    } finally {
+      setIsResettingPin(false);
+    }
+  };
 
   // Status Action State
   const [statusAction, setStatusAction] = useState<{ id: string, action: 'SUSPEND' | 'ACTIVATE' | 'DEACTIVATE' | null }>({ id: '', action: null });
@@ -232,6 +261,35 @@ export default function AdminUsers() {
             isEditing={!!editingUser}
             availableBranches={branches}
           />
+          {editingUser && (
+            <div className="mt-6 pt-5 border-t border-border space-y-3">
+              <div>
+                <h4 className="text-sm font-bold text-foreground">Reset Private 4-Digit Login PIN</h4>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Set a private 4-digit PIN for {editingUser.name}. Admin &amp; Manager accounts can only log in with their private PIN (phone last-4 shortcut is disabled).
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  placeholder="Enter 4-digit PIN"
+                  className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-sm font-mono tracking-widest"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isResettingPin || newPin.length !== 4}
+                  onClick={handleResetPin}
+                >
+                  {isResettingPin ? "Saving..." : "Set New PIN"}
+                </Button>
+              </div>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
 

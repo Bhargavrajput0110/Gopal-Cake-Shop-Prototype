@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import bcrypt from 'bcryptjs'
 // Removed unused supabase import
 import { InviteUserDTO, UpdateUserRoleDTO, UpdateUserStatusDTO, UserResponseDTO } from '@/dtos/UserSchemas'
 import { Role, AccountStatus } from '@prisma/client'
@@ -288,5 +289,38 @@ export class UserService {
       createdAt: user.createdAt.toISOString(),
       lastLoginAt: (user.lastLoginAt || user.lastActivityAt)?.toISOString() || null,
     }
+  }
+
+  static async resetPin(userId: string, newPin: string, actorId: string): Promise<{ success: boolean; userId: string }> {
+    const cleanPin = String(newPin || '').trim()
+    if (!/^\d{4}$/.test(cleanPin)) {
+      throw this.httpError('PIN must be exactly 4 digits (0-9).', 400, 'BAD_REQUEST')
+    }
+
+    const targetUser = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true } })
+    if (!targetUser) {
+      throw this.httpError('User not found', 404, 'NOT_FOUND')
+    }
+
+    const passwordHash = await bcrypt.hash(cleanPin, 10)
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      })
+      await tx.auditLog.create({
+        data: {
+          action: 'RESET_USER_PIN',
+          tableName: 'USER',
+          recordId: userId,
+          actorId: actorId.startsWith('usr_dummy') || actorId.startsWith('usr_mock') ? null : actorId,
+          oldValue: { pinChanged: true },
+          newValue: { pinChanged: true, targetName: targetUser.name },
+        },
+      })
+    })
+
+    return { success: true, userId }
   }
 }

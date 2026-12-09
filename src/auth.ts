@@ -89,8 +89,9 @@ export const {
 
         let isValid = await bcrypt.compare(credentials.pin as string, user.passwordHash);
         
-        // Fallback: Allow login if PIN matches the last 4 digits of the user's phone number
-        if (!isValid && user.phone) {
+        // SECURITY: Privileged roles (ADMIN / MANAGER) MUST authenticate strictly with their private bcrypt PIN — never phone last-4 fallback.
+        const isPrivilegedRole = user.role === 'ADMIN' || user.role === 'MANAGER';
+        if (!isValid && !isPrivilegedRole && user.phone) {
           const digitsOnly = user.phone.replace(/\D/g, '');
           if (digitsOnly.length >= 4) {
             const last4 = digitsOnly.slice(-4);
