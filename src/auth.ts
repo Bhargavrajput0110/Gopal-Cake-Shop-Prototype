@@ -87,19 +87,8 @@ export const {
         // Block SUSPENDED, DEACTIVATED, and LOCKED accounts from signing in
         if (!user || !user.passwordHash || (user.status !== 'ACTIVE' && user.status !== 'INVITED')) return null;
 
-        let isValid = await bcrypt.compare(credentials.pin as string, user.passwordHash);
-        
-        // SECURITY: Privileged roles (ADMIN / MANAGER) MUST authenticate strictly with their private bcrypt PIN — never phone last-4 fallback.
-        const isPrivilegedRole = user.role === 'ADMIN' || user.role === 'MANAGER';
-        if (!isValid && !isPrivilegedRole && user.phone) {
-          const digitsOnly = user.phone.replace(/\D/g, '');
-          if (digitsOnly.length >= 4) {
-            const last4 = digitsOnly.slice(-4);
-            if (last4 === credentials.pin) {
-              isValid = true;
-            }
-          }
-        }
+        // SECURITY: Strictly verify every account against its private bcrypt passwordHash (no phone last-4 fallback).
+        const isValid = await bcrypt.compare(credentials.pin as string, user.passwordHash);
         
         if (isValid) {
           // Record successful login timestamp in DB asynchronously (non-blocking for instant login response)
