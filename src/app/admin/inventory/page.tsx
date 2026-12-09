@@ -679,6 +679,7 @@ export default function InventoryPage() {
           isBarcodeTracked: false,
           openingQty: hotBakeQty,
           closingQty: hotBakeQty,
+          sellingPrice: Number(hotBakePrice) || 0,
           bestBeforeDate: hotBakeBestBefore,
           items: []
         })
@@ -858,8 +859,8 @@ export default function InventoryPage() {
     }
   };
 
-  // Quick Adjust Raw Stock (+ / -) with instant optimistic UI update
-  const handleQuickAdjustRaw = async (id: string, adjustmentQty: number, operation: "ADD" | "SUBTRACT") => {
+  // Quick Adjust Raw Stock (+ / -) with true server confirmation (returns boolean so UI never shows false "✓ Saved")
+  const handleQuickAdjustRaw = async (id: string, adjustmentQty: number, operation: "ADD" | "SUBTRACT"): Promise<boolean> => {
     try {
       const res = await fetch("/api/v1/admin/inventory/raw", {
         method: "POST",
@@ -872,7 +873,11 @@ export default function InventoryPage() {
         })
       });
       const data = await safeResJson(res);
-      if (data.success && data.ingredient) {
+      if (!res.ok || !data.success) {
+        alert(data?.error || "Could not update stock level");
+        return false;
+      }
+      if (data.ingredient) {
         setRawIngredients((prev) =>
           prev.map((item) =>
             item.id === id
@@ -880,11 +885,13 @@ export default function InventoryPage() {
               : item
           )
         );
-      } else if (data.success) {
+      } else {
         fetchInventory();
       }
+      return true;
     } catch (e) {
       console.error(e);
+      return false;
     }
   };
 
@@ -1133,7 +1140,7 @@ export default function InventoryPage() {
           branchId: targetBranch,
           dispositions: dispositionsArray,
           cashReconciliation: {
-            systemCash: stats.totalSoldToday * 450,
+            systemCash: Number((stats as any).todayCashSales ?? revenueStats?.totalRevenue ?? 0),
             physicalCash: Number(eodPhysicalCash) || 0,
           },
           closingNotes: eodClosingNotes

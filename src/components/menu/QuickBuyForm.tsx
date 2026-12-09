@@ -11,7 +11,7 @@ import { NotificationToast } from '@/components/ui/NotificationToast';
 import CloudinaryUploader from "@/components/ui/CloudinaryUploader";
 import { GalleryAdd, ArrowLeft } from "iconsax-react";
 
-export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake = false, editingCartItem, isPOSMode = false, isModal = true }: { product: any, onClose?: () => void, isCustom?: boolean, isPhotoCake?: boolean, editingCartItem?: any, isPOSMode?: boolean, isModal?: boolean }) {
+export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake = false, editingCartItem, initialWeight, initialFlavour, isPOSMode = false, isModal = true }: { product: any, onClose?: () => void, isCustom?: boolean, isPhotoCake?: boolean, editingCartItem?: any, initialWeight?: string, initialFlavour?: string, isPOSMode?: boolean, isModal?: boolean }) {
   const { addItem, updateItemConfig, setIsCartOpen } = useCart();
   const flavours = getActiveFlavours();
   
@@ -128,14 +128,14 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   };
 
   const [availableWeights, setAvailableWeights] = useState<any[]>(initialAvailableWeights);
-  const [selectedWeight, setSelectedWeight] = useState(() => getInitialState('selectedWeight', initialDefaultWeight));
-  const [selectedFlavour, setSelectedFlavour] = useState(() => getInitialState('selectedFlavour', ''));
+  const [selectedWeight, setSelectedWeight] = useState(() => getInitialState('selectedWeight', initialWeight || initialDefaultWeight));
+  const [selectedFlavour, setSelectedFlavour] = useState(() => getInitialState('selectedFlavour', initialFlavour || ''));
   const [messageOnCake, setMessageOnCake] = useState(() => getInitialState('messageOnCake', ''));
   const [notes, setNotes] = useState(() => getInitialState('notes', ''));
   const [toast, setToast] = useState<{ id: string; title: string; message: string; variant: 'info' | 'success' | 'warning' } | null>(null);
   const [referenceImages, setReferenceImages] = useState<string[]>(() => getInitialState('referenceImages', []));
-  const [printImage, setPrintImage] = useState<string>("");
-  const [isPhotoCakeOption, setIsPhotoCakeOption] = useState<boolean>(isPhotoCake || false);
+  const [printImage, setPrintImage] = useState<string>(() => getInitialState('printImage', ''));
+  const [isPhotoCakeOption, setIsPhotoCakeOption] = useState<boolean>(() => Boolean(isPhotoCake || editingCartItem?.isPhotoCake || getInitialState('isPhotoCakeOption', false)));
   const [tierConfig, setTierConfig] = useState<string>("");
   const [overridePrice, setOverridePrice] = useState<string>("");
 
@@ -148,11 +148,13 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
         selectedFlavour,
         messageOnCake,
         notes,
-        referenceImages
+        referenceImages,
+        printImage,
+        isPhotoCakeOption
       };
       sessionStorage.setItem('gcs_custom_cake_draft', JSON.stringify(stateToSave));
     }
-  }, [isCustom, selectedWeight, selectedFlavour, messageOnCake, notes, referenceImages]);
+  }, [isCustom, selectedWeight, selectedFlavour, messageOnCake, notes, referenceImages, printImage, isPhotoCakeOption]);
 
   const handleFlavourChange = (val: string) => {
     setSelectedFlavour(val);
@@ -224,6 +226,16 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
       return;
     }
 
+    if ((isPhotoCake || isPhotoCakeOption) && !printImage) {
+      setToast({
+        id: Date.now().toString(),
+        title: 'Photo Upload Required',
+        message: 'Please upload the photo for your edible sugar sheet print before adding to cart.',
+        variant: 'warning'
+      });
+      return;
+    }
+
     const itemPayload = {
       productId: product.id,
       name: product.name,
@@ -237,6 +249,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
       notes: notes.trim() || undefined,
       referenceImages: referenceImages.length > 0 ? referenceImages : undefined,
       printImage: printImage || undefined,
+      isPhotoCake: Boolean(isPhotoCake || isPhotoCakeOption),
       designId: product.designId,
       isCustom: isCustom, // Flag to indicate this requires a quote
       requiredVendors: product.requiredVendors,
@@ -487,7 +500,9 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                   <span className="text-primary font-bold text-xs uppercase tracking-wider">🍰 Custom Cake Design Request</span>
                 </div>
                 <p className="text-xs text-muted-foreground font-medium leading-relaxed">
-                  Select your desired weight & flavour, upload your reference design photo, and enter the price above or submit for chef approval.
+                  {isPOSMode
+                    ? "Select weight & flavour, upload reference photo, and enter the agreed price above or submit for chef approval."
+                    : "Select your desired weight & flavour, upload your reference design photo, and submit your request for our chefs to confirm pricing."}
                 </p>
               </div>
 
@@ -507,7 +522,9 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                 </label>
                 {isPhotoCakeOption && (
                   <div className="mt-2 pt-2 border-t border-purple-500/20">
-                    <p className="text-[11px] text-purple-900 font-bold mb-2">Upload Customer Photo for Sugar Sheet Printing (Photo Vendor Amit):</p>
+                    <p className="text-[11px] text-purple-900 font-bold mb-2">
+                      {isPOSMode ? "Upload Customer Photo for Sugar Sheet Printing:" : "Upload your photo for edible sugar sheet printing:"}
+                    </p>
                     <CloudinaryUploader
                       maxFiles={3}
                       folder="edible_prints"

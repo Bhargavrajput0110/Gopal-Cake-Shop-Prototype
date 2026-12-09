@@ -33,19 +33,35 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
   }, [resolvedParams.id]);
 
   useEffect(() => {
-    fetch(`/api/v1/public/orders/${resolvedParams.id}`)
-      .then(res => {
-        if (!res.ok) throw new Error('Order not found');
-        return res.json();
-      })
-      .then(data => {
-        setOrder(data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setError('We could not find this order. Please check your link.');
-        setLoading(false);
-      });
+    let active = true;
+    const fetchOrder = () => {
+      fetch(`/api/v1/public/orders/${resolvedParams.id}`, { cache: 'no-store' })
+        .then(res => {
+          if (!res.ok) throw new Error('Order not found');
+          return res.json();
+        })
+        .then(data => {
+          if (!active) return;
+          setOrder(data);
+          setLoading(false);
+        })
+        .catch(() => {
+          if (!active) return;
+          setError('We could not find this order. Please check your link.');
+          setLoading(false);
+        });
+    };
+
+    fetchOrder();
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchOrder();
+    }, 15000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [resolvedParams.id]);
 
   if (loading) {
@@ -73,18 +89,21 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
   }
 
   // Determine stage (0 to 4)
+  const isCancelled = (order.status || '').toLowerCase().includes('cancel');
   const getStageIndex = (status: string) => {
-    const s = status.toLowerCase();
-    if (s.includes('quote_draft') || s.includes('quote_sent')) return 0;
+    const s = (status || '').toLowerCase();
+    if (s.includes('quote_sent') || s.includes('awaiting payment')) return 2;
+    if (s.includes('quote_draft') || s.includes('quote pending')) return 1;
     if (s.includes('received') || s.includes('new')) return 0;
     if (s.includes('preparing') || s.includes('making') || s.includes('chef') || s.includes('baking')) return 1;
     if (s.includes('ready')) return 2;
+    if (s.includes('picked up')) return order.deliveryType === 'PICKUP' ? 4 : 3;
     if (s.includes('out') || s.includes('way') || s.includes('picked')) return 3;
     if (s.includes('delivered') || s.includes('completed')) return 4;
     return 0;
   };
 
-  const currentStage = getStageIndex(order.status);
+  const currentStage = isCancelled ? -1 : getStageIndex(order.status);
   const isDelivered = currentStage === 4;
 
   const isQuote = order.status?.includes('Quote');
@@ -346,7 +365,17 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
               </div>
             ))}
 
-            {order.status === 'Quote Pending' ? (
+            {isCancelled ? (
+              <div className="flex items-center gap-3 pt-4 border-t border-white/10">
+                <div className="w-8 h-8 rounded-full bg-rose-500/20 flex items-center justify-center shrink-0">
+                  <Warning2 color="currentColor" className="w-4 h-4 text-rose-400" variant="Bold" />
+                </div>
+                <div>
+                  <p className="font-ui text-[10px] uppercase tracking-[0.15em] font-black text-rose-400">Order Cancelled</p>
+                  <p className="font-editorial italic text-[10px] text-gray-500">This order was cancelled. Contact our store for refund or re-booking support.</p>
+                </div>
+              </div>
+            ) : order.status === 'Quote Pending' ? (
               <div className="flex items-center gap-3 pt-4 border-t border-white/10">
                 <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center shrink-0">
                   <Clock color="currentColor" className="w-4 h-4 text-amber-400" variant="Bold" />
@@ -357,14 +386,24 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
                 </div>
               </div>
             ) : order.status === 'Quote Sent (Awaiting Payment)' ? (
-              <div className="flex items-center gap-3 pt-4 border-t border-white/10">
-                <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0">
-                  <Warning2 color="currentColor" className="w-4 h-4 text-purple-400" variant="Bold" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-white/10">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0">
+                    <Warning2 color="currentColor" className="w-4 h-4 text-purple-400" variant="Bold" />
+                  </div>
+                  <div>
+                    <p className="font-ui text-[10px] uppercase tracking-[0.15em] font-black text-purple-400">Quote Ready — Action Required</p>
+                    <p className="font-editorial italic text-[10px] text-gray-500">Please pay {fmt(order.balanceDue)} to confirm your order.</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-ui text-[10px] uppercase tracking-[0.15em] font-black text-purple-400">Action Required</p>
-                  <p className="font-editorial italic text-[10px] text-gray-500">Please pay ₹{order.balanceDue} to confirm your order.</p>
-                </div>
+                {order.id && (
+                  <Link
+                    href={`/quote/${order.id}`}
+                    className="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-full font-ui text-[10px] uppercase tracking-widest font-black text-center shadow-lg transition-all shrink-0"
+                  >
+                    Pay Now →
+                  </Link>
+                )}
               </div>
             ) : (order.balanceDue ?? 0) > 0 ? (
               <div className="flex justify-between items-center pt-4 border-t border-white/10">

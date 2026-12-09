@@ -4,6 +4,7 @@ import { OrderStateMachine, TransitionAction, AppRole, OrderStatus, STATE_MACHIN
 import { TimelineService } from '@/services/TimelineService'
 import { OrderNotificationService } from '@/services/notifications/OrderNotificationService'
 import { NotificationService } from '@/services/notifications/NotificationService'
+import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain'
 
 export class OrderTransitionService {
   static async transitionState(params: {
@@ -473,9 +474,15 @@ export class OrderTransitionService {
           status: { in: ['PENDING', 'ACCEPTED', 'IN_TRANSIT'] }
         }
       });
-      // Suppress ONLY IF an active inter-branch transfer is currently in transit AND this is NOT an explicit store re-notification / store ready action
-      const isStoreStaffAction = normUserBranch && normUserBranch !== 'uma';
-      if (activeTransfer && !isPickupReNotification && !isStoreStaffAction) {
+      // Suppress customer WhatsApp ORDER_READY while an active inter-branch transfer is still open
+      // and the actor is at the originating transfer branch (e.g. Warasiya factory), unless this is an explicit store re-notification.
+      const isOriginTransferBranch = activeTransfer
+        ? toBranchId(activeTransfer.fromBranchId) === normUserBranch
+        : false;
+      const isDestinationStoreStaff = activeTransfer
+        ? toBranchId(activeTransfer.toBranchId) === normUserBranch && !isOriginTransferBranch
+        : false;
+      if (activeTransfer && !isPickupReNotification && !isDestinationStoreStaff) {
         shouldSendCustomerWhatsApp = false;
         console.log(`[OrderTransitionService] Suppressed customer WhatsApp ORDER_READY for order ${orderId} — activeTransfer: ${activeTransfer.id}`);
       }
@@ -493,5 +500,7 @@ export class OrderTransitionService {
         createdAt: new Date().toISOString(),
       }, eventId).catch(err => console.error(`[OrderTransitionService] WhatsApp notification failed for ${orderId}:`, err))
     }
+
+    scheduleOutboxDrain()
   }
 }

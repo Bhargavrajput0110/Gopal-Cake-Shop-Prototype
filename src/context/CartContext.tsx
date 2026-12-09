@@ -68,37 +68,55 @@ export function CartProvider({ children, storageKey = 'customer-cart' }: { child
   const [customerId, setCustomer] = useState<string | null>(null);
   const [discountCode, setDiscount] = useState<string | null>(null);
 
-  // Load from sessionStorage on mount
+  const usePersistentStorage = !storageKey.includes('pos');
+
+  // Load from localStorage (customer storefront) or sessionStorage (ephemeral POS terminal) on mount
   useEffect(() => {
-    const stored = sessionStorage.getItem(storageKey);
-    if (stored) {
-      try {
+    try {
+      const storage = usePersistentStorage ? localStorage : sessionStorage;
+      const stored = storage.getItem(storageKey) || (usePersistentStorage ? sessionStorage.getItem(storageKey) : null);
+      if (stored) {
         const parsed = JSON.parse(stored);
         setItems(parsed.items || []);
         setCustomer(parsed.customerId || null);
         setDiscount(parsed.discountCode || null);
-      } catch (e) {
-        console.error("Failed to parse cart", e);
       }
+    } catch (e) {
+      console.error("Failed to parse cart", e);
     }
     setIsLoaded(true);
-  }, [storageKey]);
+  }, [storageKey, usePersistentStorage]);
 
-  // Save to sessionStorage on change
+  // Save to persistent storage on change
   useEffect(() => {
     if (isLoaded) {
-      sessionStorage.setItem(storageKey, JSON.stringify({ items, customerId, discountCode }));
+      try {
+        const storage = usePersistentStorage ? localStorage : sessionStorage;
+        storage.setItem(storageKey, JSON.stringify({ items, customerId, discountCode }));
+      } catch (e) {
+        console.error("Failed to save cart", e);
+      }
     }
-  }, [items, customerId, discountCode, isLoaded, storageKey]);
+  }, [items, customerId, discountCode, isLoaded, storageKey, usePersistentStorage]);
 
   const addItem = (item: Omit<CartItem, 'cartItemId'> & { cartItemId?: string }) => {
     setItems(prev => {
-      // For POS and custom products, we always treat them as independent cart items to support custom config.
-      // We will match on productId and variant only if it's a simple exact match without custom config.
-      const hasCustomConfig = item.flavor || item.messageOnCake || item.designId || item.referenceImages?.length || item.printImage || item.notes;
+      // Treat omitted flavor or default "Classic" with no custom notes/images as a standard deduplicatable item
+      const isNonDefaultFlavor = Boolean(item.flavor && item.flavor !== 'Classic');
+      const hasCustomConfig = isNonDefaultFlavor || item.messageOnCake || item.designId || item.referenceImages?.length || item.printImage || item.notes;
       
       if (!hasCustomConfig) {
-        const existing = prev.find(i => i.productId === item.productId && i.variant === item.variant && !i.flavor && !i.messageOnCake && !i.designId && !i.notes);
+        const existing = prev.find(
+          i =>
+            i.productId === item.productId &&
+            i.variant === item.variant &&
+            (!i.flavor || i.flavor === 'Classic') &&
+            !i.messageOnCake &&
+            !i.designId &&
+            !i.notes &&
+            !i.referenceImages?.length &&
+            !i.printImage
+        );
         if (existing) {
           return prev.map(i => 
             i.cartItemId === existing.cartItemId

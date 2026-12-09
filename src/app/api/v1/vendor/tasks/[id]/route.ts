@@ -140,17 +140,29 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
         vendorTaskOr.push({ vendorType: { in: vendorTypeVariants } });
       }
 
-      const vendorTaskWhere: any = {
-        orderId: item.orderId,
-        ...(vendorTaskOr.length > 0 ? { OR: vendorTaskOr } : {}),
-      };
-      await tx.vendorTask.updateMany({
-        where: vendorTaskWhere,
-        data: {
-          status: nextStatus,
-          ...(!isStaff ? { vendorId: user.id } : {}),
-        },
-      });
+      if (vendorTaskOr.length > 0) {
+        await tx.vendorTask.updateMany({
+          where: {
+            orderId: item.orderId,
+            OR: vendorTaskOr,
+          },
+          data: {
+            status: nextStatus,
+            ...(!isStaff ? { vendorId: user.id } : {}),
+          },
+        });
+      }
+
+      // Persist uploaded finished deliverable proof photo into OrderItemMedia so chefs & drivers can view it
+      if (safeMediaUrl) {
+        await tx.orderItemMedia.create({
+          data: {
+            orderItemId: item.id,
+            type: 'PRODUCTION',
+            url: safeMediaUrl,
+          },
+        });
+      }
 
       await TimelineService.create({
         orderId: item.orderId,

@@ -29,6 +29,12 @@ const IngredientRequestSchema = z.object({
     .max(50)
     .refine((val) => !/[<>]/.test(val), 'HTML tags or angle brackets are not allowed')
     .optional(),
+  note: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((val) => !/[<>]/.test(val), 'HTML tags or angle brackets are not allowed')
+    .optional(),
 });
 
 const IngredientRequestUpdateSchema = z.object({
@@ -74,11 +80,15 @@ export const POST = withApiHandler(async ({ req, params, appRole, user }) => {
   const payload = IngredientRequestSchema.safeParse(body);
   if (!payload.success) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
 
+  const itemLabel = payload.data.note
+    ? `${payload.data.itemName} — ${payload.data.note}`
+    : payload.data.itemName;
+
   const request = await prisma.ingredientRequest.create({
     data: {
       orderId,
       itemCode: payload.data.itemCode,
-      itemName: payload.data.itemName,
+      itemName: itemLabel,
       qty: payload.data.qty,
       unit: payload.data.unit,
       requestedById: user.id,

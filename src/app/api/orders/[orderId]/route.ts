@@ -33,11 +33,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ orderId:
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
     }
 
-    if (isStaff && role !== 'ADMIN' && role !== 'DELIVERY') {
-      if (!userBranchId || toBranchId(order.branchId) !== toBranchId(userBranchId)) {
+    if (isStaff && role !== 'ADMIN') {
+      if (role === 'DELIVERY') {
+        const isAssignedDriver = Boolean(session?.user?.id && order.driverId === session.user.id);
+        const isSameBranch = Boolean(userBranchId && toBranchId(order.branchId) === toBranchId(userBranchId));
+        if (!isAssignedDriver && !isSameBranch) {
+          return NextResponse.json({ success: false, error: "Forbidden: Order is not assigned to you" }, { status: 403 });
+        }
+      } else if (!userBranchId || toBranchId(order.branchId) !== toBranchId(userBranchId)) {
         return NextResponse.json({ success: false, error: "Forbidden: Order belongs to another branch" }, { status: 403 });
       }
     }
+
+    // Only count verified SUCCESS payments toward advancePaid / pendingBalance
+    const successfulPaid = order.payments
+      .filter(p => p.status === 'SUCCESS')
+      .reduce((acc, p) => acc + Number(p.amount), 0);
 
     // Format the response to match what the frontend expects
     const formattedOrder = {
@@ -50,9 +61,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ orderId:
         ? (order.customer?.phone || "")
         : (order.customer?.phone ? `******${order.customer.phone.slice(-4)}` : ""),
       branch: order.branch?.name || "Main Branch",
+      delivery: order.deliveryAddress ? { address: order.deliveryAddress } : undefined,
       items: order.items.map(item => ({
         name: item.productName || item.designName || "Custom Item",
         qty: item.quantity,
+        price: Number(item.price || 0),
         weight: formatItemWeight(item) || "",
         flavour: isPieceOrNonWeightItem(item) ? "" : (item.flavor || "")
       })),
@@ -61,8 +74,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ orderId:
       tax: 0,
       deliveryCharge: Number(order.deliveryCharge),
       grandTotal: Number(order.totalAmount),
-      advancePaid: order.payments.reduce((acc, p) => acc + Number(p.amount), 0),
-      pendingBalance: Number(order.totalAmount) - order.payments.reduce((acc, p) => acc + Number(p.amount), 0),
+      advancePaid: successfulPaid,
+      pendingBalance: Math.max(0, Number(order.totalAmount) - successfulPaid),
       priorityLevel: order.isPriority ? "high" : "normal",
       isSurprise: false,
       timeTarget: order.targetDate.toISOString(),

@@ -20,6 +20,7 @@ export interface InvoiceData {
   grandTotal: number;
   createdAt?: string;
   branchName?: string;
+  status?: string;
 }
 
 export function generateInvoicePDF(data: InvoiceData): jsPDF {
@@ -81,7 +82,7 @@ export function generateInvoicePDF(data: InvoiceData): jsPDF {
 
   doc.text(`Order No:  ${data.orderId}`, 20, 57);
   doc.text(`Date:         ${data.createdAt ? new Date(data.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : new Date().toLocaleDateString('en-IN')}`, 20, 62);
-  doc.text(`Status:      CONFIRMED`, 20, 67);
+  doc.text(`Status:      ${(data.status || 'CONFIRMED').replace(/_/g, ' ')}`, 20, 67);
 
   doc.setFont('Helvetica', 'bold');
   doc.text(data.customerName, 120, 57);
@@ -136,8 +137,8 @@ export function generateInvoicePDF(data: InvoiceData): jsPDF {
     doc.text(item.flavor || '-', 85, y);
     doc.text(item.weight || '-', 115, y);
     doc.text(item.qty.toString(), 140, y);
-    doc.text(`₹${item.price.toFixed(2)}`, 155, y);
-    doc.text(`₹${itemTotal.toFixed(2)}`, 175, y);
+    doc.text(`Rs.${item.price.toFixed(2)}`, 153, y);
+    doc.text(`Rs.${itemTotal.toFixed(2)}`, 173, y);
   });
 
   // Divider
@@ -152,19 +153,19 @@ export function generateInvoicePDF(data: InvoiceData): jsPDF {
   doc.setTextColor(80, 80, 80);
 
   doc.text('Subtotal:', 130, y);
-  doc.text(`₹${data.subtotal.toFixed(2)}`, 175, y);
+  doc.text(`Rs.${data.subtotal.toFixed(2)}`, 173, y);
 
   if (data.deliveryCharge && data.deliveryCharge > 0) {
     y += 6;
     doc.text('Delivery Fee:', 130, y);
-    doc.text(`₹${data.deliveryCharge.toFixed(2)}`, 175, y);
+    doc.text(`Rs.${data.deliveryCharge.toFixed(2)}`, 173, y);
   }
 
   if (data.discount && data.discount > 0) {
     y += 6;
     doc.setTextColor(34, 139, 34); // Green
     doc.text('Discount:', 130, y);
-    doc.text(`- ₹${data.discount.toFixed(2)}`, 175, y);
+    doc.text(`- Rs.${data.discount.toFixed(2)}`, 173, y);
     doc.setTextColor(80, 80, 80);
   }
 
@@ -179,7 +180,7 @@ export function generateInvoicePDF(data: InvoiceData): jsPDF {
   doc.setFontSize(11);
   doc.setTextColor(62, 39, 35);
   doc.text('Grand Total:', 128, y + 1);
-  doc.text(`₹${data.grandTotal.toFixed(2)}`, 172, y + 1);
+  doc.text(`Rs.${data.grandTotal.toFixed(2)}`, 170, y + 1);
 
   // Footer & Terms
   doc.setFont('Helvetica', 'bold');

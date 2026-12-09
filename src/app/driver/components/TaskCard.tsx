@@ -34,7 +34,7 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
       window.open(item.googleMapsUrl, '_blank')
       return;
     }
-    const destination = (item.status === 'PICKED_UP' || item.status === 'ON_THE_WAY' || item.status === 'DELIVERING_TO_BRANCH') 
+    const destination = (item.status === 'PICKED_UP' || item.status === 'ON_THE_WAY' || item.status === 'OUT_FOR_DELIVERY' || item.status === 'DELIVERING_TO_BRANCH') 
       ? (item.dropoffLocation || item.formattedAddress)
       : (item.pickupLocation || item.formattedAddress)
       
@@ -101,6 +101,16 @@ export function TaskCard({ task: item, onAction }: TaskCardProps) {
           >
             <TickCircle color="currentColor" className="w-5 h-5" /> {isProcessing ? 'Updating...' : 'Delivered'}
           </Button>
+          {isCustomerDelivery && (
+            <Button
+              variant="outline"
+              disabled={isProcessing}
+              className="h-11 rounded-full w-full font-bold text-[10px] uppercase tracking-widest border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+              onClick={() => handleActionClick('FAILED_DELIVERY')}
+            >
+              Report Failed Delivery
+            </Button>
+          )}
         </div>
       )
     }

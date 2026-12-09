@@ -150,7 +150,7 @@ type OrderContextType = {
   addIngredientRequest: (orderId: string, itemName: string, qty?: number, unit?: string) => Promise<void>;
   updateIngredientRequestStatus: (orderId: string, requestId: string, status: "pending" | "fulfilled" | "cancelled" | "resolved", supplierName?: string) => Promise<void>;
   updateOrderFields: (orderId: string, fields: Partial<Order>) => Promise<void>;
-  transitionOrderAction: (id: string, action: string, note?: string) => Promise<void>;
+  transitionOrderAction: (id: string, action: string, note?: string) => Promise<boolean>;
   refetchOrders: () => Promise<void>;
   socket: Socket | null;
 };
@@ -168,7 +168,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
     try {
-      const res = await fetch(`/api/v1/orders?sortField=targetDate&sortOrder=asc&limit=150&liveOnly=true&_t=${Date.now()}`);
+      const res = await fetch(`/api/v1/orders?sortField=targetDate&sortOrder=asc&limit=250&liveOnly=true&_t=${Date.now()}`);
       if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) {
         return;
       }
@@ -285,16 +285,20 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       });
       const data = await response.json();
       
-      if (!data.success) {
-        alert(data.message || data.error?.message || "Failed to transition order.");
+      if (!response.ok || !data.success) {
+        alert(data.message || data.error?.message || data.error || "Failed to transition order.");
+        await refetchOrders();
+        return false;
       }
       
       // Always refetch to sync state
       await refetchOrders();
+      return true;
     } catch (e) {
       console.error(e);
       alert("Error transitioning order.");
       await refetchOrders();
+      return false;
     }
   };
 

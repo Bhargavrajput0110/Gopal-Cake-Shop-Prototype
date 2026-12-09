@@ -54,20 +54,25 @@ export default function OrderStatusPage() {
     
     const invoiceItems = order.items.map(item => {
       const isPiece = isPieceOrNonWeightItem(item);
+      const unitPrice = typeof (item as any).price === 'number' && (item as any).price > 0
+        ? (item as any).price
+        : (order.items.length === 1 ? order.subtotal / (item.qty || 1) : 0);
       return {
         name: item.name,
         qty: item.qty,
         weight: isPiece ? '' : (item.weight || ''),
         flavor: isPiece ? '' : (item.flavour || ''),
-        price: order.grandTotal / (item.qty || 1)
+        price: unitPrice
       };
     });
 
     const invoiceData = {
-      orderId: order.id,
+      orderId: (order as any).orderNumber || order.id,
       customerName: order.customerName,
       customerPhone: order.customerPhone,
       deliveryAddress: order.delivery?.address,
+      branchName: (order as any).branch || undefined,
+      status: order.status,
       items: invoiceItems,
       subtotal: order.subtotal,
       deliveryCharge: order.deliveryCharge,

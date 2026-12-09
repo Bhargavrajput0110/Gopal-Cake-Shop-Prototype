@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { 
-  Call, TickCircle, Warning2, Gift, Reserve, Notification, Clock, Lock1, Edit2, CloseSquare, 
-  Receipt21, Profile2User, Cake, Gallery, ClipboardText, DocumentText, User, Card, Shop, TruckFast, SearchNormal1 
+import {
+  Call, TickCircle, Warning2, Gift, Reserve, Notification, Clock, Lock1, Edit2, CloseSquare,
+  Receipt21, Profile2User, Cake, Gallery, ClipboardText, DocumentText, User, Card, Shop, TruckFast, SearchNormal1
 } from "iconsax-react";
 import { ChefHat } from "lucide-react";
 import { useOrders, Order, TimelineEvent } from "@/context/OrderContext";
@@ -26,6 +26,7 @@ import { WhatsAppToast } from "@/components/ui/WhatsAppToast";
 import { BackButton } from "@/components/ui/BackButton";
 import { useOrderTransitionAnimation, TransitionAnimation } from "@/hooks/useOrderTransitionAnimation";
 import { checkOrderVendorSla } from "@/lib/vendorSla";
+import { getISTDateKey, shiftISTDateKey } from "@/lib/formatTime";
 
 let audioCtx: AudioContext | null = null;
 
@@ -55,7 +56,7 @@ function playUnapprovedSiren() {
     // Gentle melodic double chime (C5 then E5)
     playChimeTone(523.25, ctx.currentTime);
     playChimeTone(659.25, ctx.currentTime + 0.15);
-  } catch {}
+  } catch { }
 }
 
 function playPriorityBeep() {
@@ -79,7 +80,7 @@ function playPriorityBeep() {
     playBeep(ctx.currentTime + 0.15);
     playBeep(ctx.currentTime + 0.3);
     playBeep(ctx.currentTime + 0.45);
-  } catch {}
+  } catch { }
 }
 
 function SalesDashboardContent() {
@@ -97,7 +98,7 @@ function SalesDashboardContent() {
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [dateFilter, setDateFilter] = useState(() => searchParams.get("date") || "today");
   const [customDate, setCustomDate] = useState(() => searchParams.get("customDate") || "");
-  
+
   // Edit & Toast State
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [vendorAssignOrder, setVendorAssignOrder] = useState<Order | null>(null);
@@ -174,7 +175,7 @@ function SalesDashboardContent() {
       } else {
         params.append("branch", "all");
       }
-      
+
       let statusParams = "";
       if (effectiveFilter === "Pending Verification") statusParams = "NEW,QUOTE_DRAFT,QUOTE_SENT";
       else if (effectiveFilter === "Waiting for Chef") statusParams = "WAITING_FOR_CHEF";
@@ -183,45 +184,37 @@ function SalesDashboardContent() {
       else if (effectiveFilter === "Delivery") statusParams = "PENDING_ASSIGNMENT,ASSIGNED_TO_DRIVER,PICKED_UP,ON_THE_WAY,DELIVERED";
       else if (effectiveFilter === "Due Soon") params.append("dueSoon", "true");
       else if (effectiveFilter === "Issues") params.append("hasIssues", "true");
-      
+
       if (statusParams) params.append("status", statusParams);
       if (effectiveSearch.trim()) params.append("search", effectiveSearch.trim());
       if (effectiveDriverId) params.append("driverId", effectiveDriverId);
-      
-      // Date logic - accurately computed in local timezone
-      const today = new Date();
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      const tomorrow = new Date(Date.now() + 86400000);
-      const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-      
-      // Quotes & pending verification must never be restricted by target date,
-      // as custom cake quotes submitted today for tomorrow or next week require immediate pricing!
-      const isPendingVerification = effectiveFilter === "Pending Verification";
-      if (!isPendingVerification) {
-        if (effectiveDateFilter === "today") {
-          params.append("startDate", todayStr);
-          params.append("endDate", todayStr);
-        } else if (effectiveDateFilter === "tomorrow") {
-          params.append("startDate", tomorrowStr);
-          params.append("endDate", tomorrowStr);
-        } else if (effectiveDateFilter === "custom" && effectiveCustomDate) {
-          params.append("startDate", effectiveCustomDate);
-          params.append("endDate", effectiveCustomDate);
-        } else if (effectiveDateFilter === "next3days") {
-          params.append("startDate", todayStr);
-          const next3 = new Date(Date.now() + 3 * 86400000);
-          params.append("endDate", `${next3.getFullYear()}-${String(next3.getMonth() + 1).padStart(2, '0')}-${String(next3.getDate()).padStart(2, '0')}`);
-        } else if (effectiveDateFilter === "next15days") {
-          params.append("startDate", todayStr);
-          const next15 = new Date(Date.now() + 15 * 86400000);
-          params.append("endDate", `${next15.getFullYear()}-${String(next15.getMonth() + 1).padStart(2, '0')}-${String(next15.getDate()).padStart(2, '0')}`);
-        }
+
+      // Date logic - accurately computed in Asia/Kolkata (IST) timezone
+      const todayStr = getISTDateKey();
+      const tomorrowStr = shiftISTDateKey(todayStr, 1);
+
+      // Keep Today's orders primary across all tabs (OrderService still surfaces QUOTE_DRAFT/QUOTE_SENT)
+      if (effectiveDateFilter === "today") {
+        params.append("startDate", todayStr);
+        params.append("endDate", todayStr);
+      } else if (effectiveDateFilter === "tomorrow") {
+        params.append("startDate", tomorrowStr);
+        params.append("endDate", tomorrowStr);
+      } else if (effectiveDateFilter === "custom" && effectiveCustomDate) {
+        params.append("startDate", effectiveCustomDate);
+        params.append("endDate", effectiveCustomDate);
+      } else if (effectiveDateFilter === "next3days") {
+        params.append("startDate", todayStr);
+        params.append("endDate", shiftISTDateKey(todayStr, 3));
+      } else if (effectiveDateFilter === "next15days") {
+        params.append("startDate", todayStr);
+        params.append("endDate", shiftISTDateKey(todayStr, 15));
       }
-      
+
       // Enforce due date and time ascending sort (earliest due orders first) across all views
       params.append("sortField", "targetDate");
       params.append("sortOrder", "asc");
-      
+
       const res = await fetchClient<any>(`/orders?${params.toString()}`, { signal });
       if (res.success) {
         setServerOrders(res.data || []);
@@ -261,19 +254,19 @@ function SalesDashboardContent() {
           else if (data.template === "order_ready") msg = "Order Ready for Pickup message sent!";
           else if (data.template === "driver_assigned") msg = "Driver assignment sent!";
           else if (data.template === "order_delivered") msg = "Delivery confirmation sent!";
-          
+
           setToastData({ show: true, msg, rec: data.recipient });
         }
       };
-      
+
       const handleOrderUpdate = () => {
         fetchOrders(undefined, true);
       };
-      
+
       socket.on('notification_sent', handleNotificationSent);
       socket.on('order_created', handleOrderUpdate);
       socket.on('order_updated', handleOrderUpdate);
-      
+
       return () => {
         socket.off('notification_sent', handleNotificationSent);
         socket.off('order_created', handleOrderUpdate);
@@ -298,7 +291,7 @@ function SalesDashboardContent() {
   }, [socket, page, filter, search, dateFilter, customDate, activeBranch]);
 
   const unapprovedCount = serverOrders.filter(o => o.status === "NEW").length;
-  const priorityAlertCount = serverOrders.filter(o => 
+  const priorityAlertCount = serverOrders.filter(o =>
     (o.status === "NEW" || o.status === "QUOTE_DRAFT") && o.priorityLevel !== "normal"
   ).length;
 
@@ -341,7 +334,7 @@ function SalesDashboardContent() {
       } else {
         playUnapprovedSiren();
       }
-      
+
       const interval = setInterval(() => {
         if (priorityAlertCount > 0) {
           playPriorityBeep();
@@ -349,7 +342,7 @@ function SalesDashboardContent() {
           playUnapprovedSiren();
         }
       }, 15000);
-      
+
       return () => clearInterval(interval);
     }
   }, [unapprovedCount, priorityAlertCount]);
@@ -358,7 +351,7 @@ function SalesDashboardContent() {
   // No client-side filtering needed anymore
 
   return (
-    <motion.div initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} className="space-y-6 min-h-[calc(100vh-8rem)] lg:h-[calc(100vh-8rem)] flex flex-col pb-12">
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6 min-h-[calc(100vh-8rem)] lg:h-[calc(100vh-8rem)] flex flex-col pb-12">
       <div className="flex items-center justify-between gap-3 shrink-0">
         <div>
           <div className="mb-2">
@@ -411,15 +404,15 @@ function SalesDashboardContent() {
       </div>
 
       {(() => {
-        const pendingQuotesCount = (contextOrders || []).filter(o => 
-          o.status === "QUOTE_DRAFT" && 
+        const pendingQuotesCount = (contextOrders || []).filter(o =>
+          o.status === "QUOTE_DRAFT" &&
           (effectiveBranch === "all" || toBranchId(o.branch) === effectiveBranch)
         ).length;
 
         if (pendingQuotesCount === 0 || filter === "Pending Verification") return null;
 
         return (
-          <div 
+          <div
             onClick={() => {
               setFilter("Pending Verification");
               setPage(1);
@@ -448,7 +441,7 @@ function SalesDashboardContent() {
         );
       })()}
 
-      <SalesFilterBar 
+      <SalesFilterBar
         status={filter}
         onStatusChange={(s) => { setFilter(s); setPage(1); }}
         date={dateFilter}
@@ -473,21 +466,21 @@ function SalesDashboardContent() {
         ) : (
           <>
             <AnimatePresence>
-              {serverOrders.map(order=>(
-                <OrderDetailsCard 
-                  key={order.id} 
-                  order={order} 
-                  onViewTimeline={()=>setTimelineOrder(order)} 
-                  onReceipt={()=>setReceiptOrder(order)}
-                  onEdit={()=>setEditOrder(order)}
-                  onAssignVendor={()=>setVendorAssignOrder(order)}
-                  onAssignDriver={()=>setAssignDriverOrder(order)}
-                  onWhatsApp={(msg)=>setToastData({show:true, msg, rec: order.customerPhone})}
+              {serverOrders.map(order => (
+                <OrderDetailsCard
+                  key={order.id}
+                  order={order}
+                  onViewTimeline={() => setTimelineOrder(order)}
+                  onReceipt={() => setReceiptOrder(order)}
+                  onEdit={() => setEditOrder(order)}
+                  onAssignVendor={() => setVendorAssignOrder(order)}
+                  onAssignDriver={() => setAssignDriverOrder(order)}
+                  onWhatsApp={(msg) => setToastData({ show: true, msg, rec: order.customerPhone })}
                   onMutated={() => fetchOrders()}
                 />
               ))}
             </AnimatePresence>
-            {serverOrders.length===0 && (
+            {serverOrders.length === 0 && (
               <div className="text-center py-16 px-4 space-y-3">
                 <TickCircle color="currentColor" className="w-12 h-12 mx-auto text-muted-foreground opacity-60" />
                 <p className="font-bold text-[#3E2723] text-base">
@@ -499,8 +492,8 @@ function SalesDashboardContent() {
                     : "No orders match the selected filters. Try switching dates or clearing filters."}
                 </p>
                 {dateFilter === "today" && (
-                  <Button 
-                    variant="outline" 
+                  <Button
+                    variant="outline"
                     size="sm"
                     className="border-[#C5A059] text-[#3E2723] hover:bg-[#C5A059]/10 font-bold mt-2 shadow-xs"
                     onClick={() => {
@@ -520,7 +513,7 @@ function SalesDashboardContent() {
             )}
 
             {assignDriverOrder && (
-              <ReassignDriverDialog 
+              <ReassignDriverDialog
                 orderId={assignDriverOrder.id}
                 isOpen={!!assignDriverOrder}
                 onClose={() => setAssignDriverOrder(null)}
@@ -529,13 +522,13 @@ function SalesDashboardContent() {
                 }}
               />
             )}
-            
+
             {/* Pagination Controls */}
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-4 pt-6 pb-4">
-                <Button 
-                  variant="outline" 
-                  disabled={page === 1} 
+                <Button
+                  variant="outline"
+                  disabled={page === 1}
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                 >
                   Previous
@@ -543,9 +536,9 @@ function SalesDashboardContent() {
                 <span className="text-sm font-bold text-muted-foreground">
                   Page {page} of {totalPages}
                 </span>
-                <Button 
-                  variant="outline" 
-                  disabled={page === totalPages} 
+                <Button
+                  variant="outline"
+                  disabled={page === totalPages}
                   onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 >
                   Next
@@ -559,7 +552,7 @@ function SalesDashboardContent() {
       {/* New Order Popup — real data from Supabase */}
       <AnimatePresence>
         {newOrderPopup && (
-          <motion.div key="new-order-popup" initial={{opacity:0,scale:0.8,y:-20}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0,scale:0.8,y:-20}}
+          <motion.div key="new-order-popup" initial={{ opacity: 0, scale: 0.8, y: -20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8, y: -20 }}
             className="fixed top-16 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-24 sm:top-auto sm:w-80 bg-white/95 backdrop-blur-xl border-2 border-[#C5A059] shadow-2xl rounded-2xl p-4 z-50">
             <div className="flex items-start gap-3">
               <div className="p-2 bg-[#C5A059]/20 text-[#3E2723] rounded-full animate-pulse"><Notification color="currentColor" className="w-6 h-6" /></div>
@@ -572,9 +565,9 @@ function SalesDashboardContent() {
                 </p>
                 <p className="text-xs font-bold text-emerald-600 mt-1">₹{newOrderPopup.grandTotal?.toFixed(0)}</p>
                 <div className="flex gap-2 mt-3">
-                  <button 
-                    onClick={() => { 
-                      setNewOrderPopup(null); 
+                  <button
+                    onClick={() => {
+                      setNewOrderPopup(null);
                       const params = new URLSearchParams(searchParams.toString());
                       params.set("status", "Pending Verification");
                       params.set("page", "1");
@@ -598,10 +591,10 @@ function SalesDashboardContent() {
       {/* Edit Order Modal */}
       <AnimatePresence>
         {editOrder && (
-          <OrderEditModal 
-            order={editOrder} 
-            onClose={() => setEditOrder(null)} 
-            onSuccess={() => setToastData({ show: true, msg: "Order updated successfully", rec: editOrder.customerPhone })} 
+          <OrderEditModal
+            order={editOrder}
+            onClose={() => setEditOrder(null)}
+            onSuccess={() => setToastData({ show: true, msg: "Order updated successfully", rec: editOrder.customerPhone })}
           />
         )}
       </AnimatePresence>
@@ -609,26 +602,26 @@ function SalesDashboardContent() {
       {/* Vendor Assign Modal */}
       <AnimatePresence>
         {vendorAssignOrder && (
-          <VendorAssignModal 
-            order={vendorAssignOrder} 
-            onClose={() => setVendorAssignOrder(null)} 
-            onWhatsApp={(msg) => setToastData({ show: true, msg, rec: vendorAssignOrder.customerPhone })} 
+          <VendorAssignModal
+            order={vendorAssignOrder}
+            onClose={() => setVendorAssignOrder(null)}
+            onWhatsApp={(msg) => setToastData({ show: true, msg, rec: vendorAssignOrder.customerPhone })}
           />
         )}
       </AnimatePresence>
 
       {/* WhatsApp Toast */}
-      <WhatsAppToast 
-        show={toastData.show} 
-        message={toastData.msg} 
-        recipient={toastData.rec} 
-        onClose={() => setToastData(prev => ({ ...prev, show: false }))} 
+      <WhatsAppToast
+        show={toastData.show}
+        message={toastData.msg}
+        recipient={toastData.rec}
+        onClose={() => setToastData(prev => ({ ...prev, show: false }))}
       />
 
       {/* Timeline Modal */}
       <AnimatePresence>
         {timelineOrder && (
-          <OrderTimelineModal 
+          <OrderTimelineModal
             orderId={timelineOrder.id}
             onClose={() => setTimelineOrder(null)}
           />
@@ -651,12 +644,12 @@ function SalesDashboardContent() {
       )}
 
       {/* Real-time internal staff messaging hub */}
-      <StaffChatWidget 
-        senderId={employeeId || session?.user?.id || "SALES-01"} 
-        senderName={session?.user?.name || "Staff"} 
-        senderRole={(session?.user as any)?.role?.toLowerCase() || "sales"} 
-        branch={activeBranch} 
-        channel="sales" 
+      <StaffChatWidget
+        senderId={employeeId || session?.user?.id || "SALES-01"}
+        senderName={session?.user?.name || "Staff"}
+        senderRole={(session?.user as any)?.role?.toLowerCase() || "sales"}
+        branch={activeBranch}
+        channel="sales"
       />
     </motion.div>
   );
@@ -684,12 +677,12 @@ const ANIMATION_STYLES = `
 
 function animationToClass(animation: TransitionAnimation): string {
   if (animation.type === "NONE") return "";
-  
+
   if (!animation.shouldAnimate) {
     // Reduced motion fallbacks (accessible static styling)
     switch (animation.type) {
       case "ERROR": return "ring-2 ring-destructive";
-      case "SUCCESS": 
+      case "SUCCESS":
       case "CELEBRATION": return "ring-2 ring-emerald-500";
       default: return "";
     }
@@ -733,12 +726,12 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   const [isNotifyingReady, setIsNotifyingReady] = useState(false);
   const [isImageZoomed, setIsImageZoomed] = useState(false);
   const [refImageModal, setRefImageModal] = useState<{ images: string[]; idx: number } | null>(null);
-  
+
   // Reusable intent-based animation layer
   const animation = useOrderTransitionAnimation(order.id, order.status);
   const animationClass = animationToClass(animation);
 
-  const isLocked = ["CHEF_ACCEPTED","MAKING","DECORATING","READY_FOR_PICKUP","PENDING_ASSIGNMENT","ASSIGNED_TO_DRIVER","PICKED_UP","ON_THE_WAY","DELIVERED","COMPLETED","CANCELLED"].includes(order.status as string);
+  const isLocked = ["CHEF_ACCEPTED", "MAKING", "DECORATING", "READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER", "PICKED_UP", "ON_THE_WAY", "DELIVERED", "COMPLETED", "CANCELLED"].includes(order.status as string);
   const canEdit = !isLocked;
 
   const handleNotifyReady = async () => {
@@ -779,16 +772,31 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   };
 
   const handleApprove = async () => {
-    await updateOrderStatus(order.id,"WAITING_FOR_CHEF");
+    await updateOrderStatus(order.id, "WAITING_FOR_CHEF");
     onMutated();
   };
 
   const handleCollectPayment = async () => {
+    let selectedMethod: 'CASH' | 'UPI' | 'CARD' = 'CASH';
+    if (typeof window !== 'undefined') {
+      const choice = window.prompt(
+        `Collect ₹${order.pendingBalance} for #${order.orderNumber || order.id}.\nType payment method: CASH, UPI, or CARD`,
+        'UPI'
+      );
+      if (choice === null) return; // Cancelled
+      const norm = choice.trim().toUpperCase();
+      if (norm === 'CASH' || norm === 'UPI' || norm === 'CARD') {
+        selectedMethod = norm;
+      } else {
+        alert("Please enter CASH, UPI, or CARD.");
+        return;
+      }
+    }
     try {
       const response = await fetch(`/api/v1/orders/${order.id}/payments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: order.pendingBalance, method: 'CASH' })
+        body: JSON.stringify({ amount: order.pendingBalance, method: selectedMethod })
       });
       const data = await response.json();
       if (!data.success) {
@@ -798,7 +806,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
 
       let handedOver = data.handedOver === true;
 
-      onWhatsApp(handedOver ? "Thank you! Your payment is received and your order is handed over. 🍰" : "Thank you! Your payment has been received and balance is settled. 🍰");
+      onWhatsApp(handedOver ? `Thank you! Your ${selectedMethod} payment is received and your order is handed over. 🍰` : `Thank you! Your ${selectedMethod} payment has been received and balance is settled. 🍰`);
       onMutated();
     } catch (e) {
       console.error(e);
@@ -815,20 +823,17 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
     setSubmittingQuote(true);
     try {
       const finalTotal = Math.max(0, priceNum - selectedDiscount);
-      // 1. Send quote to customer (sets server-authoritative pricing & WhatsApp payment link)
+      // Send quote to customer (stays in QUOTE_SENT until customer confirms/pays or staff clicks Approve to Kitchen)
       await updateOrderStatus(order.id, "QUOTE_SENT", false, "Salesperson", { discount: selectedDiscount, basePrice: priceNum });
-      
-      // 2. Auto-approve to kitchen as price is already reviewed and set
-      await updateOrderStatus(order.id, "WAITING_FOR_CHEF", false, "Salesperson", { discount: selectedDiscount, basePrice: priceNum });
-      
-      let msg = `Automated WhatsApp quote of ₹${finalTotal} sent to customer (${order.customerPhone}) & auto-approved to Kitchen! 🎂`;
-      if (selectedDiscount > 0) msg = `Automated WhatsApp quote of ₹${finalTotal} (included ₹${selectedDiscount} discount) sent & auto-approved to Kitchen! 🎂`;
-      
+
+      let msg = `Quote of ₹${finalTotal} sent to customer (${order.customerPhone})! Awaiting customer confirmation/payment before baking. 🎂`;
+      if (selectedDiscount > 0) msg = `Quote of ₹${finalTotal} (included ₹${selectedDiscount} discount) sent to customer! Awaiting confirmation/payment. 🎂`;
+
       onWhatsApp(msg);
       onMutated();
     } catch (e) {
       console.error(e);
-      alert("Failed to send automated quote and approve to kitchen");
+      alert("Failed to send quote to customer");
     } finally {
       setSubmittingQuote(false);
     }
@@ -844,7 +849,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
     try {
       const finalTotal = Math.max(0, priceNum - selectedDiscount);
       await updateOrderStatus(order.id, "WAITING_FOR_CHEF", false, "Salesperson", { discount: selectedDiscount, basePrice: priceNum });
-      
+
       onWhatsApp(`Order #${order.orderNumber} approved and sent to kitchen for ₹${finalTotal}! 🎂`);
       onMutated();
     } catch (e) {
@@ -856,18 +861,18 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   };
 
   const statusLabel = (s: string) => {
-    if(s==="NEW") return "Pending Verification";
-    if(s==="QUOTE_DRAFT") return "Quote Requested (Bargain)";
-    if(s==="QUOTE_SENT") return "Quote Sent (Awaiting Pay)";
-    if(s==="WAITING_FOR_CHEF") return "Waiting for Chef";
-    if(s==="CHEF_ACCEPTED") return "Chef Accepted";
-    if(s==="MAKING") return "Chef is Baking";
-    if(s==="DECORATING") return "Chef is Decorating";
-    if(s==="READY_FOR_PICKUP") return "Ready for Pickup";
-    if(s==="PENDING_ASSIGNMENT") return "In Delivery Pool";
-    if(s==="ON_THE_WAY") return "Out for Delivery";
-    if(s==="DELIVERED") return "DELIVERED";
-    return s.replace(/_/g," ");
+    if (s === "NEW") return "Pending Verification";
+    if (s === "QUOTE_DRAFT") return "Quote Requested (Bargain)";
+    if (s === "QUOTE_SENT") return "Quote Sent (Awaiting Pay)";
+    if (s === "WAITING_FOR_CHEF") return "Waiting for Chef";
+    if (s === "CHEF_ACCEPTED") return "Chef Accepted";
+    if (s === "MAKING") return "Chef is Baking";
+    if (s === "DECORATING") return "Chef is Decorating";
+    if (s === "READY_FOR_PICKUP") return "Ready for Pickup";
+    if (s === "PENDING_ASSIGNMENT") return "In Delivery Pool";
+    if (s === "ON_THE_WAY") return "Out for Delivery";
+    if (s === "DELIVERED") return "DELIVERED";
+    return s.replace(/_/g, " ");
   };
 
   // Computed helpers for eye-catchy structured representation matching AI mockup
@@ -882,14 +887,14 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   const primaryMessageOnCake = messagesOnCake.length > 0 ? messagesOnCake.join(" / ") : null;
 
   // Photo prints: check printImages or component
-  const photoPrintItems = order.items.filter((i: any) => 
-    (i.printImages && i.printImages.length > 0) || 
-    i.name?.toLowerCase().includes("photo") || 
+  const photoPrintItems = order.items.filter((i: any) =>
+    (i.printImages && i.printImages.length > 0) ||
+    i.name?.toLowerCase().includes("photo") ||
     i.productName?.toLowerCase().includes("photo")
   );
   const hasPhotoPrint = allPrintImages.length > 0 || photoPrintItems.length > 0;
-  const totalPrints = allPrintImages.length > 0 
-    ? allPrintImages.length 
+  const totalPrints = allPrintImages.length > 0
+    ? allPrintImages.length
     : photoPrintItems.reduce((acc: number, i: any) => acc + (i.qty || 1), 0) || 1;
   const photoComponentLabel = photoPrintItems[0]?.name || (photoPrintItems[0] as any)?.productName || "PHOTO Component";
 
@@ -918,13 +923,13 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   const dueDateTime = new Date(order.timeTarget);
   const isValidDueTime = !isNaN(dueDateTime.getTime());
   const formattedDueTime = isValidDueTime
-    ? dueDateTime.toLocaleString("en-IN", { 
-        day: "numeric", 
-        month: "short", 
-        hour: "2-digit", 
-        minute: "2-digit", 
-        hour12: true 
-      })
+    ? dueDateTime.toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    })
     : "Pending Schedule";
 
   const minutesUntilDue = isValidDueTime ? (dueDateTime.getTime() - Date.now()) / (1000 * 60) : 9999;
@@ -932,13 +937,12 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
 
   return (
     <>
-      <motion.div layout initial={{opacity:0,scale:0.95}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:0.95}}
-        className={`bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col group transition-all duration-300 relative border p-3 sm:p-4 space-y-2 ${
-          order.status === 'COMPLETED' ? 'border-emerald-200 bg-emerald-50/20 opacity-85' :
-          order.status === 'CANCELLED' ? 'border-rose-200 bg-rose-50/20 opacity-75' :
-          animationClass ? `border-[#C5A059]/40 ${animationClass}` :
-          'border-slate-200/90 hover:border-[#C5A059]/50 hover:shadow-md'
-        }`}>
+      <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
+        className={`bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col group transition-all duration-300 relative border p-3 sm:p-4 space-y-2 ${order.status === 'COMPLETED' ? 'border-emerald-200 bg-emerald-50/20 opacity-85' :
+            order.status === 'CANCELLED' ? 'border-rose-200 bg-rose-50/20 opacity-75' :
+              animationClass ? `border-[#C5A059]/40 ${animationClass}` :
+                'border-slate-200/90 hover:border-[#C5A059]/50 hover:shadow-md'
+          }`}>
 
         {/* 1. Header: Order Number + Badges (Matching AI Mockup) */}
         <div className="flex items-center justify-between flex-wrap gap-2 pb-1.5 border-b border-slate-100">
@@ -951,19 +955,18 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {/* Status Badge */}
-            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider flex items-center gap-1 shadow-2xs border ${
-              order.status === 'WAITING_FOR_CHEF' 
-                ? 'bg-[#FFF4E5] text-[#B45309] border-[#FCD34D]/80' 
+            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider flex items-center gap-1 shadow-2xs border ${order.status === 'WAITING_FOR_CHEF'
+                ? 'bg-[#FFF4E5] text-[#B45309] border-[#FCD34D]/80'
                 : order.status === 'MAKING' || order.status === 'DECORATING' || order.status === 'CHEF_ACCEPTED'
-                ? 'bg-amber-50 text-amber-800 border-amber-200'
-                : order.status === 'READY_FOR_PICKUP'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : order.status === 'COMPLETED' || order.status === 'DELIVERED'
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : order.status === 'CANCELLED'
-                ? 'bg-rose-50 text-rose-600 border-rose-200'
-                : 'bg-[#C5A059]/10 text-[#3E2723] border-[#C5A059]/30'
-            }`}>
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : order.status === 'READY_FOR_PICKUP'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : order.status === 'COMPLETED' || order.status === 'DELIVERED'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : order.status === 'CANCELLED'
+                        ? 'bg-rose-50 text-rose-600 border-rose-200'
+                        : 'bg-[#C5A059]/10 text-[#3E2723] border-[#C5A059]/30'
+              }`}>
               {['WAITING_FOR_CHEF', 'MAKING', 'DECORATING', 'CHEF_ACCEPTED'].includes(order.status as string) && (
                 <ChefHat className="w-3.5 h-3.5 text-[#B45309]" />
               )}
@@ -974,11 +977,10 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             </span>
 
             {/* Fulfillment type badge */}
-            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider flex items-center gap-1 shadow-2xs border ${
-              order.orderType === 'delivery'
+            <span className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider flex items-center gap-1 shadow-2xs border ${order.orderType === 'delivery'
                 ? 'bg-[#EEF2FF] text-[#4338CA] border-[#C7D2FE]'
                 : 'bg-[#EBF5FF] text-[#1D4ED8] border-[#BFDBFE]'
-            }`}>
+              }`}>
               {order.orderType === 'delivery' ? (
                 <TruckFast size={14} color="#4338CA" variant="Bold" />
               ) : (
@@ -1002,7 +1004,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                 <Gift size={12} color="#7C3AED" variant="Bold" /> Surprise
               </span>
             )}
-            {isLocked && !(["COMPLETED","CANCELLED"] as string[]).includes(order.status as string) && (
+            {isLocked && !(["COMPLETED", "CANCELLED"] as string[]).includes(order.status as string) && (
               <span className="bg-slate-100 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                 <Lock1 size={12} color="#64748B" variant="Bold" /> Locked
               </span>
@@ -1013,11 +1015,11 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
         {/* Inter-Branch Transfer Status Banner */}
         {(() => {
           const transfers = (order as any).transfers || [];
-          const activeTransfer = transfers.find((t: any) => 
+          const activeTransfer = transfers.find((t: any) =>
             ['PENDING', 'ACCEPTED', 'IN_TRANSIT'].includes(t.status)
           ) || transfers[0];
 
-          const isHotBake = order.items?.some((i: any) => 
+          const isHotBake = order.items?.some((i: any) =>
             i.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
             i.productName?.toLowerCase().includes('puff') ||
             i.name?.toLowerCase().includes('puff') ||
@@ -1033,13 +1035,12 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             const driverName = (order as any).driver?.name || 'Driver';
 
             return (
-              <div className={`p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 shadow-2xs ${
-                isReceived 
+              <div className={`p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 shadow-2xs ${isReceived
                   ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
                   : isInTransit
-                  ? 'bg-amber-50/80 border-amber-300 text-amber-950'
-                  : 'bg-blue-50/80 border-blue-300 text-blue-950'
-              }`}>
+                    ? 'bg-amber-50/80 border-amber-300 text-amber-950'
+                    : 'bg-blue-50/80 border-blue-300 text-blue-950'
+                }`}>
                 <div className="flex items-center gap-2">
                   <span className="text-base">🚚</span>
                   <div>
@@ -1052,11 +1053,11 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                       </span>
                     </div>
                     <p className="text-[11px] font-medium opacity-85 mt-0.5">
-                      {isReceived 
+                      {isReceived
                         ? `Received at ${toName} branch. Ready for counter handover to customer.`
                         : isInTransit
-                        ? `Picked up by ${driverName}. On the way to ${toName} branch.`
-                        : `Baked at ${fromName} Factory. Awaiting driver pickup to transfer to ${toName} branch.`}
+                          ? `Picked up by ${driverName}. On the way to ${toName} branch.`
+                          : `Baked at ${fromName} Factory. Awaiting driver pickup to transfer to ${toName} branch.`}
                     </p>
                   </div>
                 </div>
@@ -1156,18 +1157,18 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             return (
               <div key={idx} className="bg-white rounded-xl border border-slate-200/90 p-2.5 sm:p-3 flex items-center gap-3 shadow-2xs hover:border-slate-300 transition-all">
                 {/* Square Cake Photo Thumbnail with Zoom & Weight badge */}
-                <div 
+                <div
                   onClick={() => setIsImageZoomed(true)}
                   className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden relative shrink-0 border border-slate-200 cursor-pointer group/thumb bg-slate-900 shadow-2xs"
                   title="Tap to zoom cake image"
                 >
-                  <img 
-                    src={itemThumb} 
-                    alt={item.name || "Cake"} 
-                    className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300" 
+                  <img
+                    src={itemThumb}
+                    alt={item.name || "Cake"}
+                    className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-black/10 group-hover/thumb:bg-black/25 transition-colors" />
-                  
+
                   {/* Weight badge overlaid at bottom right corner */}
                   {item.weight && (
                     <span className="absolute bottom-1 right-1 bg-black/80 backdrop-blur-xs text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs">
@@ -1252,7 +1253,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
               <p className="text-xs sm:text-sm font-black text-slate-900 mt-0.5 leading-snug">
                 {totalPrints}x {photoComponentLabel}
               </p>
-              
+
               {/* Clickable Print Image Thumbnails */}
               {allPrintImages.length > 0 && (
                 <div className="flex gap-1.5 mt-1.5 flex-wrap items-center">
@@ -1342,8 +1343,8 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
               <p className="text-xs sm:text-sm font-black text-slate-900 truncate leading-tight mt-0.5">
                 {order.customerName}
               </p>
-              <a 
-                href={`tel:${order.customerPhone}`} 
+              <a
+                href={`tel:${order.customerPhone}`}
                 className="text-[11px] font-black text-blue-600 hover:underline flex items-center gap-0.5 mt-0.5 tracking-wide truncate"
               >
                 {order.customerPhone}
@@ -1442,20 +1443,18 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
               </span>
             )}
             {(order.assignedChefName || order.assignedChef || ['WAITING_FOR_CHEF', 'CHEF_ACCEPTED', 'MAKING', 'DECORATING', 'READY_FOR_PICKUP'].includes(order.status)) && (
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
-                (order.assignedChefName || order.assignedChef)
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${(order.assignedChefName || order.assignedChef)
                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                   : 'bg-amber-50/50 text-amber-600 border-dashed border-amber-300'
-              }`}>
+                }`}>
                 <ChefHat className="w-3 h-3" /> Chef: {order.assignedChefName || order.assignedChef || 'Waiting for Chef'}
               </span>
             )}
             {isDeliveryOrder && (
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
-                order.assignedDriverName
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${order.assignedDriverName
                   ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                   : 'bg-rose-50 text-rose-700 border-rose-200'
-              }`}>
+                }`}>
                 <TruckFast color="currentColor" size={11} variant="Bold" />
                 {order.assignedDriverName ? (
                   <>
@@ -1488,10 +1487,10 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                 </span>
               )}
             </div>
-            
+
             <div className="flex gap-2 items-center">
               <span className="text-sm font-black text-foreground">Price: ₹</span>
-              <input 
+              <input
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
@@ -1523,7 +1522,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                 onClick={handleSendQuote}
                 className="flex-1 bg-[#C5A059] text-white py-2.5 rounded-xl text-xs font-black hover:bg-[#b08c48] flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs active:scale-95 cursor-pointer"
               >
-                <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.888-.788-1.489-1.761-1.663-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51h-.57c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.888-.788-1.489-1.761-1.663-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51h-.57c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>
                 {`Send Quote & Approve to Kitchen (₹${Math.max(0, (parseInt(quotePrice, 10) || 0) - selectedDiscount)})`}
               </button>
               <button
@@ -1539,22 +1538,22 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
 
         {/* 9. Action Bar: 1-Tap Workflow Buttons + Desktop / Mobile Menu */}
         <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2 items-center">
-          {order.status==="NEW" && (
+          {order.status === "NEW" && (
             <button onClick={handleApprove} className="flex-1 min-w-[120px] bg-emerald-600 text-white px-3 py-3 rounded-xl text-sm font-black hover:bg-emerald-700 flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-transform">
               <TickCircle color="currentColor" className="w-5 h-5" /> Approve
             </button>
           )}
-          {order.pendingBalance > 0 && !(["NEW","QUOTE_DRAFT","QUOTE_SENT","COMPLETED","CANCELLED"] as string[]).includes(order.status as string) && (
-            <button onClick={handleCollectPayment} className="flex-1 min-w-[140px] bg-amber-500 text-white px-3 py-3 rounded-xl text-sm font-black hover:bg-amber-600 flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-transform">
+          {order.pendingBalance > 0 && !(["NEW", "QUOTE_DRAFT", "QUOTE_SENT", "COMPLETED", "CANCELLED"] as string[]).includes(order.status as string) && (
+            <button onClick={() => handleCollectPayment()} className="flex-1 min-w-[140px] bg-amber-500 text-white px-3 py-3 rounded-xl text-sm font-black hover:bg-amber-600 flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-transform">
               <Gift color="currentColor" className="w-5 h-5" /> Collect ₹{order.pendingBalance.toLocaleString("en-IN")}
             </button>
           )}
           {order.status === "READY_FOR_PICKUP" && (order.orderType === "pickup" || (order as any).deliveryType === "PICKUP") && (() => {
             const hasReceivedTransfer = (order as any).transfers?.some((t: any) => t.status === 'RECEIVED');
             return (
-              <button 
+              <button
                 disabled={isNotifyingReady}
-                onClick={handleNotifyReady} 
+                onClick={handleNotifyReady}
                 className={`flex-1 min-w-[150px] text-white px-3 py-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-transform disabled:opacity-50 ${hasReceivedTransfer ? 'bg-purple-600 hover:bg-purple-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
                 title={hasReceivedTransfer ? "Cake has arrived at this branch — notify customer via WhatsApp" : "Notify customer via WhatsApp that cake is ready for pickup at store"}
               >
@@ -1576,7 +1575,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
           {order.pendingBalance === 0 && order.status === "READY_FOR_PICKUP" && (order.orderType === "pickup" || (order as any).deliveryType === "PICKUP") && (() => {
             const transfers = (order as any).transfers || [];
             const activeTransfer = transfers.find((t: any) => ['PENDING', 'ACCEPTED', 'IN_TRANSIT'].includes(t.status));
-            const isHotBake = order.items?.some((i: any) => 
+            const isHotBake = order.items?.some((i: any) =>
               i.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
               i.productName?.toLowerCase().includes('puff') ||
               i.name?.toLowerCase().includes('puff') ||
@@ -1588,7 +1587,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
 
             if (isAwaitingTransfer) {
               return (
-                <button 
+                <button
                   disabled
                   className="flex-1 min-w-[130px] bg-amber-100 text-amber-800 border border-amber-300 px-3 py-3 rounded-xl text-xs font-black cursor-not-allowed flex items-center justify-center gap-1.5 shadow-sm opacity-90"
                   title="Item is at Warasiya Factory / In transit. Awaiting driver arrival at Uma."
@@ -1599,9 +1598,9 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             }
 
             return (
-              <button 
+              <button
                 disabled={isHandingOver}
-                onClick={handleHandover} 
+                onClick={handleHandover}
                 className="flex-1 min-w-[130px] bg-[#3E2723] text-white px-3 py-3 rounded-xl text-xs font-black hover:bg-[#2c1c19] flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-transform disabled:opacity-50"
               >
                 {isHandingOver ? (
@@ -1619,14 +1618,14 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
           })()}
 
           {/* Quick Call & WhatsApp Buttons on Mobile */}
-          <a 
+          <a
             href={`tel:${order.customerPhone}`}
             className="md:hidden p-3 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl font-black flex items-center justify-center active:scale-95 shadow-sm"
             title="Call Customer"
           >
             <Call size={20} color="#2563EB" variant="Bold" />
           </a>
-          <button 
+          <button
             onClick={() => {
               const cleanPhone = order.customerPhone.replace(/\D/g, "");
               const waUrl = `https://wa.me/91${cleanPhone}?text=Hi%20${encodeURIComponent(order.customerName.split(' ')[0])},%20regarding%20your%20Gopal%20Cakes%20order%20${encodeURIComponent(order.orderNumber || order.id)}:`;
@@ -1636,46 +1635,46 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             className="md:hidden p-3 bg-[#25D366]/10 text-[#128C7E] border border-[#25D366]/30 rounded-xl font-black flex items-center justify-center active:scale-95 shadow-sm"
             title="WhatsApp Customer"
           >
-            <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.888-.788-1.489-1.761-1.663-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51h-.57c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+            <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.888-.788-1.489-1.761-1.663-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51h-.57c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>
           </button>
-          
+
           {/* Desktop Secondary Buttons */}
           <div className="hidden md:flex gap-2 flex-1">
-             {canEdit && (
-               <button onClick={onAssignVendor} className="flex-1 bg-purple-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-purple-700 flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-95">
-                 <Reserve color="currentColor" className="w-3.5 h-3.5" /> Assign Vendor
-               </button>
-             )}
-             {canEdit && (
-               <button onClick={onEdit} className="flex-1 bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-blue-700 flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-95">
-                 <Edit2 color="currentColor" className="w-3.5 h-3.5" /> Edit Order
-               </button>
-             )}
-             <button onClick={onViewTimeline} className="px-3 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg text-xs font-bold hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-colors shadow-sm">
-               <Clock color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" /> Timeline
-             </button>
-             <button onClick={onReceipt} className="px-3 py-2 bg-white border border-[#C5A059]/40 text-[#3E2723] rounded-lg text-xs font-bold hover:bg-[#FDFBF7] flex items-center justify-center gap-1.5 transition-colors shadow-sm">
-               <Receipt21 color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" /> Bill
-             </button>
-             <a href={`tel:${order.customerPhone}`} className="px-3 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg text-xs font-bold hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-colors shadow-sm">
-               <Call color="currentColor" className="w-3.5 h-3.5 text-blue-600" /> Call
-             </a>
-             <button 
-               onClick={() => {
-                 const cleanPhone = order.customerPhone.replace(/\D/g, "");
-                 const waUrl = `https://wa.me/91${cleanPhone}?text=Hi%20${encodeURIComponent(order.customerName.split(' ')[0])},%20regarding%20your%20Gopal%20Cakes%20order%20${encodeURIComponent(order.orderNumber || order.id)}:`;
-                 window.open(waUrl, "_blank");
-                 onWhatsApp(`Opened WhatsApp for ${order.customerPhone}`);
-               }} 
-               className="px-3 py-2 bg-[#25D366] text-white rounded-lg text-xs font-bold hover:bg-[#128C7E] flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-             >
-               WhatsApp
-             </button>
+            {canEdit && (
+              <button onClick={onAssignVendor} className="flex-1 bg-purple-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-purple-700 flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-95">
+                <Reserve color="currentColor" className="w-3.5 h-3.5" /> Assign Vendor
+              </button>
+            )}
+            {canEdit && (
+              <button onClick={onEdit} className="flex-1 bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-blue-700 flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-95">
+                <Edit2 color="currentColor" className="w-3.5 h-3.5" /> Edit Order
+              </button>
+            )}
+            <button onClick={onViewTimeline} className="px-3 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg text-xs font-bold hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-colors shadow-sm">
+              <Clock color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" /> Timeline
+            </button>
+            <button onClick={onReceipt} className="px-3 py-2 bg-white border border-[#C5A059]/40 text-[#3E2723] rounded-lg text-xs font-bold hover:bg-[#FDFBF7] flex items-center justify-center gap-1.5 transition-colors shadow-sm">
+              <Receipt21 color="currentColor" className="w-3.5 h-3.5 text-[#C5A059]" /> Bill
+            </button>
+            <a href={`tel:${order.customerPhone}`} className="px-3 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg text-xs font-bold hover:bg-gray-50 flex items-center justify-center gap-1.5 transition-colors shadow-sm">
+              <Call color="currentColor" className="w-3.5 h-3.5 text-blue-600" /> Call
+            </a>
+            <button
+              onClick={() => {
+                const cleanPhone = order.customerPhone.replace(/\D/g, "");
+                const waUrl = `https://wa.me/91${cleanPhone}?text=Hi%20${encodeURIComponent(order.customerName.split(' ')[0])},%20regarding%20your%20Gopal%20Cakes%20order%20${encodeURIComponent(order.orderNumber || order.id)}:`;
+                window.open(waUrl, "_blank");
+                onWhatsApp(`Opened WhatsApp for ${order.customerPhone}`);
+              }}
+              className="px-3 py-2 bg-[#25D366] text-white rounded-lg text-xs font-bold hover:bg-[#128C7E] flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+            >
+              WhatsApp
+            </button>
           </div>
 
           {/* Mobile Menu for Edit / Timeline / Vendor */}
           <button onClick={() => setShowMoreActions(true)} className="md:hidden px-3.5 py-3 bg-gray-100 text-gray-800 rounded-xl font-bold flex items-center justify-center transition-colors active:scale-95 shadow-sm border border-gray-200">
-             <span className="text-xl leading-none -mt-1 font-serif">&#8942;</span>
+            <span className="text-xl leading-none -mt-1 font-serif">&#8942;</span>
           </button>
         </div>
 
@@ -1683,11 +1682,11 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
         <AnimatePresence>
           {showMoreActions && (
             <>
-              <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={()=>setShowMoreActions(false)} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[150] md:hidden" />
-              <motion.div initial={{y:"100%"}} animate={{y:0}} exit={{y:"100%"}} transition={{type:"spring", bounce:0, duration:0.4}} className="fixed bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 pb-safe pt-4 z-[160] md:hidden shadow-[0_-10px_40px_rgba(0,0,0,0.15)] flex flex-col gap-3">
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowMoreActions(false)} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[150] md:hidden" />
+              <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", bounce: 0, duration: 0.4 }} className="fixed bottom-0 left-0 right-0 bg-white rounded-t-[2rem] p-6 pb-safe pt-4 z-[160] md:hidden shadow-[0_-10px_40px_rgba(0,0,0,0.15)] flex flex-col gap-3">
                 <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-4" />
                 <h4 className="text-center font-black text-[#3E2723] font-serif text-xl mb-4">Order Actions: {order.orderNumber || order.id}</h4>
-                
+
                 {canEdit && (
                   <button onClick={() => { setShowMoreActions(false); onEdit(); }} className="w-full bg-blue-50 text-blue-700 py-4 rounded-2xl font-bold flex items-center gap-3 px-4 border border-blue-200 active:scale-95 transition-transform text-left">
                     <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center shrink-0"><Edit2 color="currentColor" className="w-5 h-5 text-blue-600" /></div>
@@ -1720,7 +1719,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                     <div className="text-[10px] font-medium opacity-80 uppercase tracking-widest">{order.customerPhone}</div>
                   </div>
                 </a>
-                
+
                 <button onClick={() => setShowMoreActions(false)} className="w-full mt-2 py-4 rounded-2xl font-black text-gray-600 bg-gray-100 active:scale-95 transition-transform">
                   Close Menu
                 </button>
@@ -1733,7 +1732,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
       {/* Fullscreen Cake Image Zoom Modal */}
       <AnimatePresence>
         {isImageZoomed && (
-          <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={() => setIsImageZoomed(false)} className="fixed inset-0 bg-black/90 backdrop-blur-md z-[300] flex flex-col items-center justify-center p-4">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsImageZoomed(false)} className="fixed inset-0 bg-black/90 backdrop-blur-md z-[300] flex flex-col items-center justify-center p-4">
             <button onClick={() => setIsImageZoomed(false)} className="absolute top-6 right-6 text-white bg-white/20 p-3 rounded-full hover:bg-white/30 transition-all">
               <CloseSquare color="currentColor" className="w-6 h-6" />
             </button>
@@ -1758,7 +1757,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
       <AnimatePresence>
         {refImageModal && (
           <motion.div
-            initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={() => setRefImageModal(null)}
             className="fixed inset-0 bg-black/95 backdrop-blur-md z-[400] flex flex-col items-center justify-center p-4"
           >
@@ -1816,7 +1815,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
 
 function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClose: () => void; onWhatsApp: (msg: string) => void }) {
   const { updateOrderFields } = useOrders();
-  const [selectedVendors, setSelectedVendors] = useState<Array<{name: string, type: "photo"|"flower"|"acrylic"}>>([]);
+  const [selectedVendors, setSelectedVendors] = useState<Array<{ name: string, type: "photo" | "flower" | "acrylic" }>>([]);
   const [vendorNotes, setVendorNotes] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1824,7 +1823,7 @@ function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClo
   useEffect(() => {
     if (order.vendorTasks) {
       const initialNotes: Record<string, string> = {};
-      const initialSelected: Array<{name: string, type: "photo"|"flower"|"acrylic"}> = [];
+      const initialSelected: Array<{ name: string, type: "photo" | "flower" | "acrylic" }> = [];
       order.vendorTasks.forEach(vt => {
         if (vt.vendorName) {
           initialSelected.push({ name: vt.vendorName, type: vt.vendorType as any });
@@ -1861,7 +1860,7 @@ function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClo
             instructions: userNote,
             status: 'accepted'
           })
-        })  as any;
+        }) as any;
         if (!res.success) throw new Error(res.error || `Failed to assign ${v.name}`);
       }
 
@@ -1891,21 +1890,21 @@ function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClo
   };
 
   return (
-    <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex flex-col items-center justify-center p-4 overflow-y-auto">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[200] flex flex-col items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white p-6 sm:p-8 rounded-[2rem] shadow-2xl relative w-full max-w-lg flex flex-col items-center max-h-[90vh] overflow-y-auto my-auto border border-border">
         {/* Elegant top decoration */}
         <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-purple-400 via-purple-600 to-indigo-600" />
-        
+
         <button onClick={onClose} className="absolute top-5 right-5 text-muted-foreground hover:text-foreground bg-secondary p-2 rounded-full transition-all hover:scale-110 active:scale-95"><CloseSquare color="currentColor" className="w-5 h-5" /></button>
-        
+
         <div className="w-14 h-14 bg-purple-100 rounded-full flex items-center justify-center mb-3 shrink-0">
-           <Reserve color="currentColor" className="w-7 h-7 text-purple-600" />
+          <Reserve color="currentColor" className="w-7 h-7 text-purple-600" />
         </div>
         <h3 className="font-serif text-2xl sm:text-3xl font-black text-[#3E2723] mb-1 text-center">Assign Partners</h3>
         <p className="text-[11px] font-bold text-muted-foreground mb-6 uppercase tracking-widest text-center">
           Select fulfillment partners for #{order.orderNumber || order.id.slice(-6)}
         </p>
-        
+
         {/* Partner Selection Cards */}
         <div className="grid grid-cols-3 gap-3 w-full mb-5">
           {[
@@ -1915,9 +1914,9 @@ function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClo
           ].map(v => {
             const isSelected = selectedVendors.some(sv => sv.name === v.name && sv.type === v.type);
             return (
-              <button 
-                key={v.name} 
-                onClick={() => handleToggleVendor(v.name, v.type)} 
+              <button
+                key={v.name}
+                onClick={() => handleToggleVendor(v.name, v.type)}
                 className={`border-2 rounded-2xl p-3 sm:p-4 flex flex-col items-center gap-1.5 transition-all active:scale-95 shadow-xs relative ${isSelected ? 'bg-purple-50 border-purple-500 shadow-purple-500/20' : 'bg-white border-border hover:bg-gray-50'}`}
               >
                 <span className="w-10 h-10 bg-white border border-border rounded-full flex items-center justify-center shadow-xs text-gray-800 font-black text-xl">{v.icon}</span>
@@ -1957,16 +1956,16 @@ function VendorAssignModal({ order, onClose, onWhatsApp }: { order: Order; onClo
             ))}
           </div>
         )}
-        
+
         {error && (
           <p className="w-full text-xs text-red-600 font-bold bg-red-50 border border-red-200 rounded-xl px-4 py-2.5 mb-3 text-center">
             ⚠️ {error}
           </p>
         )}
 
-        <button 
-          onClick={handleConfirmVendorAssignment} 
-          disabled={selectedVendors.length === 0 || isLoading} 
+        <button
+          onClick={handleConfirmVendorAssignment}
+          disabled={selectedVendors.length === 0 || isLoading}
           className="w-full py-3.5 bg-purple-600 text-white rounded-xl font-black text-sm uppercase tracking-widest hover:bg-purple-700 disabled:opacity-50 transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2 shrink-0"
         >
           {isLoading ? (

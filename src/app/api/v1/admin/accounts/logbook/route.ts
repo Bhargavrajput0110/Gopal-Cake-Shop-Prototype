@@ -3,6 +3,7 @@ import { withApiHandler } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
 import { startOfDay, endOfDay, startOfMonth, endOfMonth, parseISO, format } from 'date-fns';
 import { Prisma, RetailerTransactionType, PaymentMethod } from '@prisma/client';
+import { getISTDateKey, getISTDayBounds } from '@/lib/formatTime';
 import {
   normalizeInventoryBranchId,
   normalizePurchaseBillItems,
@@ -37,24 +38,34 @@ export const GET = withApiHandler(async (ctx) => {
       return NextResponse.json({ error: 'Invalid month format. Expected YYYY-MM.' }, { status: 400 });
     }
     const [year, month] = monthStr.split('-').map(Number);
-    startDate = startOfMonth(new Date(year, month - 1, 1));
-    endDate = endOfMonth(new Date(year, month - 1, 1));
+    const lastDay = new Date(year, month, 0).getDate();
+    startDate = new Date(`${year}-${String(month).padStart(2, '0')}-01T00:00:00+05:30`);
+    endDate = new Date(`${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}T23:59:59.999+05:30`);
   } else if (dateStr) {
-    const parsed = parseISO(dateStr);
-    if (Number.isNaN(parsed.getTime())) {
-      return NextResponse.json({ error: 'Invalid date format. Expected YYYY-MM-DD.' }, { status: 400 });
-    }
-    startDate = startOfDay(parsed);
-    endDate = endOfDay(parsed);
-  } else {
-    // Default to today
-    const now = new Date();
-    if (view === 'monthly') {
-      startDate = startOfMonth(now);
-      endDate = endOfMonth(now);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      const bounds = getISTDayBounds(dateStr);
+      startDate = bounds.start;
+      endDate = bounds.end;
     } else {
-      startDate = startOfDay(now);
-      endDate = endOfDay(now);
+      const parsed = parseISO(dateStr);
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json({ error: 'Invalid date format. Expected YYYY-MM-DD.' }, { status: 400 });
+      }
+      startDate = startOfDay(parsed);
+      endDate = endOfDay(parsed);
+    }
+  } else {
+    // Default to IST today / current IST month
+    const todayKey = getISTDateKey(new Date());
+    if (view === 'monthly') {
+      const [year, month] = todayKey.split('-').map(Number);
+      const lastDay = new Date(year, month, 0).getDate();
+      startDate = new Date(`${year}-${String(month).padStart(2, '0')}-01T00:00:00+05:30`);
+      endDate = new Date(`${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}T23:59:59.999+05:30`);
+    } else {
+      const bounds = getISTDayBounds(todayKey);
+      startDate = bounds.start;
+      endDate = bounds.end;
     }
   }
 
@@ -131,42 +142,62 @@ export const GET = withApiHandler(async (ctx) => {
     }
   });
 
-  // Retailer Ledger Summaries for Monthly View
+  // Retailer Ledger Summaries for Monthly View (true historical opening & closing balances)
   let retailerSummaries: any[] = [];
   if (view === 'monthly') {
-    const allRetailers = await prisma.retailer.findMany({
-      where: {
-        isActive: true,
-        ...(partyType && partyType !== 'all' ? { partyType } : {}),
-      },
-      include: {
-        ledgerEntries: {
-          where: {
-            date: {
-              gte: startDate,
-              lte: endDate,
-            },
-          },
-          select: { type: true, amount: true },
+    const [allRetailers, priorGrouped] = await Promise.all([
+      prisma.retailer.findMany({
+        where: {
+          isActive: true,
+          ...(partyType && partyType !== 'all' ? { partyType } : {}),
         },
-      },
-      orderBy: { name: 'asc' },
-    });
+        include: {
+          ledgerEntries: {
+            where: {
+              date: {
+                gte: startDate,
+                lte: endDate,
+              },
+            },
+            select: { type: true, amount: true },
+          },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.retailerLedgerEntry.groupBy({
+        by: ['retailerId', 'type'],
+        where: {
+          date: { lt: startDate },
+          ...(partyType && partyType !== 'all' ? { retailer: { partyType } } : {}),
+        },
+        _sum: { amount: true },
+      }),
+    ]);
+
+    const priorNetByRetailer = new Map<string, number>();
+    for (const row of priorGrouped) {
+      const amt = Number(row._sum.amount || 0);
+      const prev = priorNetByRetailer.get(row.retailerId) || 0;
+      const delta = row.type === 'BILLING' ? amt : row.type === 'ADJUSTMENT' ? amt : -amt;
+      priorNetByRetailer.set(row.retailerId, prev + delta);
+    }
 
     retailerSummaries = allRetailers.map((r) => {
       let monthBilled = 0;
       let monthPaid = 0;
       let monthReturns = 0;
+      let monthAdjustments = 0;
 
       r.ledgerEntries.forEach((e) => {
         const amt = Number(e.amount);
         if (e.type === 'BILLING') monthBilled += amt;
         else if (e.type === 'PAYMENT') monthPaid += amt;
         else if (e.type === 'RETURN') monthReturns += amt;
+        else if (e.type === 'ADJUSTMENT') monthAdjustments += amt;
       });
 
-      const currentBal = Number(r.currentBalance);
-      const openingBal = currentBal - (monthBilled - monthPaid - monthReturns);
+      const openingBal = Number(r.openingBalance || 0) + (priorNetByRetailer.get(r.id) || 0);
+      const closingBal = openingBal + monthBilled - monthPaid - monthReturns + monthAdjustments;
 
       return {
         id: r.id,
@@ -175,11 +206,12 @@ export const GET = withApiHandler(async (ctx) => {
         phone: r.phone,
         partyType: r.partyType || 'VENDOR',
         category: r.category || (r.partyType === 'VENDOR' ? 'Raw Ingredients' : 'Retail Store'),
-        openingBalance: Math.max(0, openingBal),
+        openingBalance: openingBal,
         billed: monthBilled,
         paid: monthPaid,
         returns: monthReturns,
-        closingBalance: currentBal,
+        adjustments: monthAdjustments,
+        closingBalance: closingBal,
         hasActivity: r.ledgerEntries.length > 0,
       };
     });
@@ -337,9 +369,21 @@ export const POST = withApiHandler(async (ctx) => {
     return NextResponse.json({ error: 'Valid positive amount (or priced purchase items) is required' }, { status: 400 });
   }
 
-  // Resolve destination branch for purchased stock; SALESPERSON is locked to own DB branch
+  // Resolve destination branch for purchased stock; SALESPERSON is strictly limited to own branch VENDOR purchase bills
   let targetBranchId = normalizeInventoryBranchId(rawInventoryBranchId);
   if (appRole === 'SALESPERSON') {
+    if (type !== 'BILLING' || partyType === 'RETAILER') {
+      return NextResponse.json(
+        { error: 'Salespersons can only record local Supplier purchase bills (BILLING). Contact Admin/Manager for payments or retailer ledgers.' },
+        { status: 403 }
+      );
+    }
+    if (retailerId) {
+      const targetParty = await prisma.retailer.findUnique({ where: { id: retailerId }, select: { partyType: true } });
+      if (targetParty?.partyType === 'RETAILER') {
+        return NextResponse.json({ error: 'Forbidden: Salespersons cannot post to B2B Retailer accounts' }, { status: 403 });
+      }
+    }
     const staffBranch = await resolveStaffDbBranch(prisma, user?.id, ctx.branchId);
     if (!staffBranch) {
       return NextResponse.json({ error: 'Assigned branch could not be resolved for your account' }, { status: 400 });

@@ -30,12 +30,20 @@ export const {
             where: { id: token.id as string },
             select: { name: true, role: true, branchId: true, deliveryScope: true, customPermissions: true, status: true },
           });
-          if (fresh && fresh.status !== 'SUSPENDED') {
+          if (fresh && (fresh.status === 'ACTIVE' || fresh.status === 'INVITED')) {
             token.name = fresh.name ?? token.name;
             token.role = fresh.role ? String(fresh.role).toUpperCase() : token.role;
             token.branchId = fresh.branchId;
             token.deliveryScope = fresh.deliveryScope;
             token.customPermissions = fresh.customPermissions;
+            (token as any).revoked = false;
+          } else {
+            // Account was deleted, suspended, deactivated, or locked — revoke JWT immediately
+            (token as any).revoked = true;
+            token.role = undefined;
+            token.branchId = null;
+            token.deliveryScope = null;
+            token.customPermissions = null;
           }
         } catch {
           // DB unreachable — keep existing token values, don't break auth
@@ -45,6 +53,9 @@ export const {
       return token;
     },
     async session({ session, token }) {
+      if ((token as any)?.revoked) {
+        return { ...session, user: undefined } as any;
+      }
       if (token) {
         if (!session.user) {
           session.user = {} as any;
@@ -73,7 +84,8 @@ export const {
           where: { id: credentials.id as string }
         });
 
-        if (!user || !user.passwordHash || user.status === 'SUSPENDED') return null;
+        // Block SUSPENDED, DEACTIVATED, and LOCKED accounts from signing in
+        if (!user || !user.passwordHash || (user.status !== 'ACTIVE' && user.status !== 'INVITED')) return null;
 
         let isValid = await bcrypt.compare(credentials.pin as string, user.passwordHash);
         

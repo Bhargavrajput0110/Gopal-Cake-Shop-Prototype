@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma as db } from '@/lib/prisma'
 import { withApiHandler } from '@/lib/withApiHandler'
 import { TimelineService } from '@/services/TimelineService'
+import { NotificationService } from '@/services/notifications/NotificationService'
 import { toBranchId } from '@/lib/branches'
 
 export const PATCH = withApiHandler(async (ctx) => {
@@ -10,7 +11,8 @@ export const PATCH = withApiHandler(async (ctx) => {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const { action, failureReason, cashCollected, notes } = await ctx.req.json()
+  const { action, failureReason, cashCollected, paymentMethod, notes } = await ctx.req.json()
+  const resolvedPaymentMethod = paymentMethod === 'UPI' ? 'UPI' : 'CASH'
   const orderId = params.orderId
 
   const order = await db.order.findUnique({ where: { id: orderId } })
@@ -170,14 +172,34 @@ export const PATCH = withApiHandler(async (ctx) => {
       }
     }
 
+    if (action === 'DELIVERED' && parsedCashCollected !== undefined && parsedCashCollected > 0) {
+      const refId = `driver-cod-${orderId}`
+      const existingLedger = await tx.ledgerEntry.findUnique({ where: { referenceId: refId } })
+      if (!existingLedger) {
+        await tx.ledgerEntry.create({
+          data: {
+            orderId,
+            type: 'PAYMENT',
+            amount: parsedCashCollected,
+            method: resolvedPaymentMethod as any,
+            status: 'SUCCESS',
+            referenceId: refId,
+            actorId: user.id,
+            branchId: order.branchId,
+            notes: `Doorstep ${resolvedPaymentMethod} collected by driver${notes ? ` — ${notes}` : ''}`,
+          }
+        })
+      }
+    }
+
     await TimelineService.create({
       orderId,
       actorId: user.id,
-      action: action === 'FAILED_DELIVERY' ? 'MARK_FAILED' : 'DRIVER_UPDATE',
+      action: action === 'FAILED_DELIVERY' ? 'MARK_FAILED' : (action === 'DELIVERED' ? 'DELIVERED' : 'DRIVER_UPDATE'),
       eventType: action === 'FAILED_DELIVERY' ? 'FAILED_DELIVERY' : 'STATE_TRANSITION',
       status: newStatus as any,
       nextState: newStatus as any,
-      note: [notes, parsedCashCollected !== undefined ? `Collected: ₹${parsedCashCollected}` : ''].filter(Boolean).join(' | '),
+      note: [notes, parsedCashCollected !== undefined && parsedCashCollected > 0 ? `Collected: ₹${parsedCashCollected} (${resolvedPaymentMethod})` : ''].filter(Boolean).join(' | '),
       reasonCode: typeof failureReason === 'string' && failureReason.trim() ? failureReason.trim() : null
     }, tx as any)
 
@@ -188,6 +210,21 @@ export const PATCH = withApiHandler(async (ctx) => {
     return NextResponse.json(
       { error: 'Conflict: Order was already claimed or updated by another user' },
       { status: 409 }
+    )
+  }
+
+  if (action === 'DELIVERED' || action === 'PICKED_UP' || action === 'START_TRIP') {
+    NotificationService.handleTimelineEvent({
+      action: action === 'DELIVERED' ? 'deliver' : 'out-for-delivery',
+      orderId,
+      actorId: user.id,
+      branchId: order.branchId,
+      nextState: newStatus,
+      orderNumber: order.orderNumber,
+      driverId: newDriverId,
+      createdAt: new Date().toISOString(),
+    }, `driver-${action}-${orderId}-${Date.now()}`).catch(err =>
+      console.error(`[DriverStatus] WhatsApp notification failed for ${orderId}:`, err)
     )
   }
 

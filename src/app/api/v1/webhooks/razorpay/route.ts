@@ -31,10 +31,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 400 });
     }
 
-    // Pass headers safely
+    // Validate JSON payload before processing so malformed requests return 400 instead of 500 retry storms
+    try {
+      JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    // Pass headers safely (including x-razorpay-event-id for idempotent deduplication)
     const headersRecord: Record<string, string> = {
       'x-razorpay-signature': signature
     };
+    const eventIdHeader = req.headers.get('x-razorpay-event-id');
+    if (eventIdHeader) {
+      headersRecord['x-razorpay-event-id'] = eventIdHeader;
+    }
 
     const provider = new RazorpayProvider();
     const repo = new PaymentRepository();

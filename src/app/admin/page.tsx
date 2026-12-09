@@ -2,6 +2,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from "react"
+import { getISTDateKey } from "@/lib/formatTime"
 import Link from "next/link"
 import { Moneys, Bag, Clock, Box, TruckFast, Timer, Reserve, CloseCircle, TrendUp, Location, TickCircle, DocumentDownload, Activity, Receipt21, Refresh2 } from "iconsax-react"
 import {
@@ -110,12 +111,12 @@ export default function OwnerDashboard() {
   const [isBalanceModalOpen, setIsBalanceModalOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
   const [exportFrom, setExportFrom] = useState("")
-  const [exportTo, setExportTo] = useState(new Date().toISOString().split("T")[0])
+  const [exportTo, setExportTo] = useState(() => getISTDateKey())
   const [exportBranch, setExportBranch] = useState("All")
   const [isExporting, setIsExporting] = useState(false)
   const [apiData, setApiData] = useState<any>(null)
   const [loadingAnalytics, setLoadingAnalytics] = useState(true)
-  const [dashboardDate, setDashboardDate] = useState<string>("")
+  const [dashboardDate, setDashboardDate] = useState<string>(() => getISTDateKey())
   const branches = ["All", "Khanderao", "Uma", "Warasiya", "Ellora"]
 
   const fetchAnalytics = useCallback(async () => {

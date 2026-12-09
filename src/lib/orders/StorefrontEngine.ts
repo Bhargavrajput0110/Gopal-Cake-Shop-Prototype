@@ -12,6 +12,7 @@ import {
   MediaType
 } from '@prisma/client'
 import { OutboxService } from '@/lib/events/OutboxService'
+import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain'
 import { SettingsService } from '@/services/SettingsService'
 import { toBranchId, generateSequentialOrderNumber, getBranchNumericCode, computeBranchRoadDistanceKm } from '@/lib/branches'
 import { DistanceFactory } from '@/services/distance/DistanceFactory'
@@ -676,7 +677,11 @@ export class StorefrontEngine {
         }
       }
 
+      const isWebsiteDraft = context.source === OrderSource.WEBSITE && payload.type !== 'QUOTE';
+      const isQuote = payload.type === 'QUOTE';
+
       // Atomically claim limited coupon usage inside transaction using advisory lock + Prisma (schema-safe)
+      // For WEBSITE pre-payment DRAFT orders, validate eligibility now and increment usedCount upon payment verification
       if (couponId) {
         if (typeof (tx as any).$executeRaw === 'function') {
           await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`coupon:${couponId}`}))`;
@@ -693,7 +698,7 @@ export class StorefrontEngine {
             throw new Error('This coupon has reached its maximum usage limit or is inactive.');
           }
         }
-        if (typeof (tx as any).coupon?.update === 'function') {
+        if (!isWebsiteDraft && typeof (tx as any).coupon?.update === 'function') {
           await tx.coupon.update({
             where: { id: couponId },
             data: { usedCount: { increment: 1 } },
@@ -715,7 +720,7 @@ export class StorefrontEngine {
           customerNotes: payload.customerNotes || (payload.items?.find(i => i.notes)?.notes) || null,
           internalNotes: finalInternalNotes,
           type: payload.type || 'ORDER',
-          status: payload.type === 'QUOTE' ? OrderStatus.QUOTE_DRAFT : (context.source === 'POS' ? OrderStatus.WAITING_FOR_CHEF : OrderStatus.NEW),
+          status: isQuote ? OrderStatus.QUOTE_DRAFT : (context.source === 'POS' ? OrderStatus.WAITING_FOR_CHEF : (isWebsiteDraft ? OrderStatus.DRAFT : OrderStatus.NEW)),
           deliveryType: payload.deliveryType,
           targetDate: new Date(payload.targetDate),
           deliveryAddress: payload.deliveryAddress,
@@ -834,8 +839,8 @@ export class StorefrontEngine {
         }
       }
 
-      // Deduct scanned Inventory Barcode Units and mark as SOLD
-      for (const item of payload.items) {
+      // Deduct scanned Inventory Barcode Units, Brownie Trays, and Hot Bakes ONLY for finalized orders (never unpaid WEBSITE DRAFT or QUOTE)
+      if (!isWebsiteDraft && !isQuote) for (const item of payload.items) {
         let barcodeText: string | null = (item as any).barcode || (item as any).barcodeText || null;
         if (!barcodeText && item.productId && item.productId.startsWith('barcode-')) {
           barcodeText = item.productId.replace('barcode-', '');
@@ -1047,22 +1052,19 @@ export class StorefrontEngine {
       // Coupon usage was already atomically incremented at the start of this transaction under advisory lock
 
       // Record Timeline Event
-      const isQuote = payload.type === 'QUOTE';
       const timelineEvent = await tx.timeline.create({
         data: {
           orderId: newOrder.id,
-          action: isQuote ? 'QUOTE_CREATED' : 'CREATED_VIA_STOREFRONT',
+          action: isQuote ? 'QUOTE_CREATED' : (isWebsiteDraft ? 'DRAFT_CREATED' : 'CREATED_VIA_STOREFRONT'),
           status: newOrder.status,
           nextState: newOrder.status,
-          note: isQuote ? `Quote generated via ${context.source}` : `Order received via ${context.source}`,
+          note: isQuote ? `Quote generated via ${context.source}` : (isWebsiteDraft ? 'Awaiting online payment confirmation' : `Order received via ${context.source}`),
         }
       })
 
       // Publish TIMELINE_CREATED outbox event so NotificationService fires
-      // IMPORTANT: Skip for POS orders — the /api/v1/pos/checkout route fires
-      // NotificationService.handleTimelineEvent directly & synchronously.
-      // Creating the outbox here as well would cause a duplicate WhatsApp to the customer.
-      if (!isQuote && context.source !== OrderSource.POS) {
+      // IMPORTANT: Skip for POS orders (dispatched synchronously) and unpaid WEBSITE DRAFT orders (dispatched after payment confirms).
+      if (!isQuote && !isWebsiteDraft && context.source !== OrderSource.POS) {
         await tx.outbox.create({
           data: {
             eventId: timelineEvent.id,
@@ -1113,8 +1115,8 @@ export class StorefrontEngine {
     })
 
     const io = (global as any).io;
-    console.log('[DEBUG] StorefrontEngine io defined?', !!io);
-    if (io && !isIdempotentReplay && payload.type !== 'QUOTE') {
+    const isOrderDraft = order.status === OrderStatus.DRAFT;
+    if (io && !isIdempotentReplay && payload.type !== 'QUOTE' && !isOrderDraft) {
       io.to(`branch_${order.branchId}`).emit('order_created');
       io.to('admin_global').emit('order_created');
 
@@ -1130,6 +1132,10 @@ export class StorefrontEngine {
         io.to(`branch_${order.branchId}_delivery`).emit('far_distance_alert', alertPayload);
         io.to('admin_global').emit('far_distance_alert', alertPayload);
       }
+    }
+
+    if (!isIdempotentReplay && !isOrderDraft && context.source !== OrderSource.POS) {
+      scheduleOutboxDrain();
     }
 
     return order

@@ -41,9 +41,13 @@ export const GET = withApiHandler(async (ctx: HandlerContext) => {
       status: { not: 'CANCELLED' }
     }
   };
+  // Strictly isolate each vendor to tasks assigned to them OR unassigned specialty tasks
   if (isVendor) {
-    orderItemWhere.assignedVendorId = { in: vendorUserIds };
-    // Also filter by product name to prevent cross-contamination
+    orderItemWhere.OR = [
+      { assignedVendorId: user.id },
+      { assignedVendorId: null }
+    ];
+    // Also filter by product name to prevent cross-specialty contamination
     if (roleProductName) {
       orderItemWhere.productName = roleProductName;
     }
@@ -96,10 +100,12 @@ export const GET = withApiHandler(async (ctx: HandlerContext) => {
     }
   };
   if (isVendor) {
-    const conditions: any[] = [];
-    if (vendorUserIds.length > 0) conditions.push({ vendorId: { in: vendorUserIds } });
-    if (roleVendorType) conditions.push({ vendorType: roleVendorType });
-    if (conditions.length > 0) vendorTaskWhere.OR = conditions;
+    const conditions: any[] = [{ vendorId: user.id }];
+    if (roleVendorType) {
+      conditions.push({ vendorId: null, vendorType: roleVendorType });
+      conditions.push({ vendorId: null, vendorType: appRole });
+    }
+    vendorTaskWhere.OR = conditions;
   }
 
   const vendorTasks = await prisma.vendorTask.findMany({

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react"
+import Link from "next/link"
 import { Moneys, Bag, Clock, Warning2, DocumentDownload, Shop } from "iconsax-react"
-import { BackButton } from "@/components/ui/BackButton"
 import { useSession } from "next-auth/react"
+import { authSignOut } from "@/lib/authUtils"
 import { toBranchId, toBranchShortName } from "@/lib/branches"
 import { 
   AreaChart, 
@@ -31,7 +32,7 @@ const MetricCard = ({ title, value, icon: Icon, trend, trendLabel, destructive }
     </div>
     {trend && (
       <div className="mt-5 flex items-center font-ui text-[10px] font-bold uppercase tracking-[0.2em] relative z-10">
-        <span className="text-emerald-600 bg-emerald-50 px-2 py-1 rounded border border-emerald-100 flex items-center gap-1">
+        <span className={`${String(trend).startsWith('-') ? 'text-rose-600 bg-rose-50 border-rose-100' : 'text-emerald-600 bg-emerald-50 border-emerald-100'} px-2 py-1 rounded border flex items-center gap-1`}>
           {trend}
         </span>
         <span className="text-[var(--muted-foreground)] ml-2">{trendLabel}</span>
@@ -41,16 +42,28 @@ const MetricCard = ({ title, value, icon: Icon, trend, trendLabel, destructive }
 )
 
 export default function ManagerDashboard() {
-  const { data: session } = useSession()
+  const { data: session, status } = useSession()
   
-  const selectedBranchId = session?.user?.branchId || "khanderao"
-  const selectedBranchName = toBranchShortName(selectedBranchId)
+  const rawBranchId = (session?.user as any)?.branchId as string | undefined
+  const selectedBranchId = rawBranchId ? toBranchId(rawBranchId) : null
+  const selectedBranchName = selectedBranchId ? toBranchShortName(selectedBranchId) : "Assigned"
 
   const [kpis, setKpis] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (status === "loading") return
+    if (status === "unauthenticated") {
+      setError("Please sign in to view your branch dashboard.")
+      setLoading(false)
+      return
+    }
+    if (!selectedBranchId) {
+      setError("No branch is assigned to your Manager account. Please contact Admin.")
+      setLoading(false)
+      return
+    }
     const fetchKPIs = async () => {
       setLoading(true)
       try {
@@ -61,7 +74,7 @@ export default function ManagerDashboard() {
           setKpis(data.data)
           setError(null)
         } else {
-          setError('Failed to fetch KPIs')
+          setError(data.error || 'Failed to fetch KPIs')
         }
       } catch (err) {
         setError('Network error')
@@ -70,7 +83,7 @@ export default function ManagerDashboard() {
       }
     }
     fetchKPIs()
-  }, [selectedBranchId])
+  }, [selectedBranchId, status])
 
   if (loading && !kpis) {
     return (
@@ -110,8 +123,23 @@ export default function ManagerDashboard() {
 
   return (
     <div className="min-h-screen bg-[var(--background)] relative">
-      <div className="absolute top-6 left-6 z-50 print:hidden">
-        <BackButton fallback="/login" label="Logout" variant="ghost" className="text-[var(--muted-foreground)] hover:text-[var(--foreground)]" />
+      <div className="absolute top-6 left-6 z-50 print:hidden flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => authSignOut("/login")}
+          className="px-4 py-2 rounded-full bg-white/80 hover:bg-rose-50 border border-[var(--border)] text-xs font-bold uppercase tracking-widest text-[var(--muted-foreground)] hover:text-rose-700 transition-colors shadow-sm"
+        >
+          Sign Out
+        </button>
+        <Link href="/admin/inventory" className="px-4 py-2 rounded-full bg-white/80 hover:bg-white border border-[var(--border)] text-xs font-bold uppercase tracking-widest text-[var(--foreground)] transition-colors shadow-sm">
+          📦 Inventory &amp; EOD
+        </Link>
+        <Link href="/sales/pos" className="px-4 py-2 rounded-full bg-white/80 hover:bg-white border border-[var(--border)] text-xs font-bold uppercase tracking-widest text-[var(--foreground)] transition-colors shadow-sm">
+          🧾 POS Counter
+        </Link>
+        <Link href="/sales/orders" className="px-4 py-2 rounded-full bg-white/80 hover:bg-white border border-[var(--border)] text-xs font-bold uppercase tracking-widest text-[var(--foreground)] transition-colors shadow-sm">
+          📋 Today&apos;s Orders
+        </Link>
       </div>
       
       <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at center, #000 1.5px, transparent 1.5px)', backgroundSize: '32px 32px' }}></div>
@@ -174,8 +202,8 @@ export default function ManagerDashboard() {
         <div className="bg-white/80 backdrop-blur-md border border-[var(--border)] rounded-[2.5rem] p-8 shadow-[0_8px_32px_0_rgba(74,59,53,0.04)] flex flex-col relative overflow-hidden group">
           <div className="absolute inset-0 bg-gradient-to-br from-white/40 to-transparent pointer-events-none"></div>
           <h3 className="font-display text-2xl font-bold mb-8 text-[var(--foreground)] relative z-10">7-Day Revenue Trend</h3>
-          <div className="flex-1 min-h-[400px] relative z-10">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="flex-1 min-h-[380px] relative z-10">
+            <ResponsiveContainer width="100%" height={380}>
               <AreaChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">

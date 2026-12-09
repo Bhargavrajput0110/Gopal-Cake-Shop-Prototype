@@ -137,10 +137,17 @@ export class PaymentService {
       throw new Error('Invalid signature');
     }
 
-    // Defense-in-depth: if gateway supports live payment lookup, confirm captured amount matches DB expectation
+    // Defense-in-depth: if gateway supports live payment lookup, confirm captured amount and status match DB expectation
     if (typeof this.provider.fetchPayment === 'function' && !gatewayOrderId.startsWith('sim_order_')) {
       const rpPayment = await Promise.resolve(this.provider.fetchPayment(gatewayPaymentId)).catch(() => null);
       if (rpPayment) {
+        if (rpPayment.status && rpPayment.status !== 'captured' && rpPayment.status !== 'authorized') {
+          await this.repo.updatePayment(paymentId, {
+            status: PaymentStatus.FAILED,
+            failureReason: `Gateway payment status is ${rpPayment.status}`
+          });
+          throw new Error(`Payment not captured (status: ${rpPayment.status})`);
+        }
         const expectedPaise = Math.round(Number(payment.amount) * 100);
         const actualPaise = Number(rpPayment.amount || 0);
         if (actualPaise < expectedPaise - 100) {
@@ -152,35 +159,114 @@ export class PaymentService {
       }
     }
 
-    // Only update if it wasn't already updated by webhook in a race condition
-    const updatedPayment = await this.repo.updatePayment(paymentId, {
-      status: PaymentStatus.SUCCESS,
-      gatewayPaymentId: gatewayPaymentId,
-      verifiedAt: new Date()
+    // Atomic transaction: claim PENDING/FAILED -> SUCCESS once so concurrent webhook + client verify cannot double-record
+    let promotedOrder: { id: string; orderNumber: string; branchId: string; customerId: string; status: string; wasDraft: boolean } | null = null;
+    let wonTransition = false;
+
+    const updatedPayment = await prisma.$transaction(async (tx) => {
+      const claim = await tx.payment.updateMany({
+        where: { id: paymentId, status: { not: PaymentStatus.SUCCESS } },
+        data: {
+          status: PaymentStatus.SUCCESS,
+          gatewayPaymentId: gatewayPaymentId,
+          verifiedAt: new Date()
+        }
+      });
+
+      if (claim.count === 0) {
+        return (await tx.payment.findUnique({ where: { id: paymentId } })) || payment;
+      }
+
+      wonTransition = true;
+
+      const order = await tx.order.findUnique({ where: { id: payment.orderId } });
+      const existingLedger = gatewayPaymentId
+        ? await tx.ledgerEntry.findUnique({ where: { referenceId: gatewayPaymentId } })
+        : null;
+
+      if (!existingLedger) {
+        await tx.ledgerEntry.create({
+          data: {
+            orderId: payment.orderId,
+            type: 'PAYMENT',
+            amount: Number(payment.amount),
+            method: payment.method,
+            status: 'SUCCESS',
+            referenceId: gatewayPaymentId,
+            branchId: order?.branchId || null,
+            notes: `Online payment verified (${gatewayPaymentId})`,
+          }
+        });
+      }
+
+      if (order) {
+        const wasDraft = order.status === 'DRAFT';
+        const nextStatus = wasDraft ? 'NEW' : order.status;
+        if (wasDraft) {
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: { status: 'NEW' }
+          });
+          // Increment coupon usage atomically when DRAFT promotes to paid NEW order
+          if (order.couponId) {
+            await tx.coupon.update({
+              where: { id: order.couponId },
+              data: { usedCount: { increment: 1 } }
+            }).catch(() => {});
+          }
+        }
+        const timelineRow = await tx.timeline.create({
+          data: {
+            orderId: payment.orderId,
+            action: 'PAYMENT_CAPTURED',
+            status: nextStatus as any,
+            previousState: order.status,
+            nextState: nextStatus as any,
+            note: 'Payment Verified by Client',
+            eventType: 'PAYMENT_CAPTURED',
+            systemGenerated: true,
+          }
+        });
+        if (wasDraft) {
+          await tx.outbox.create({
+            data: {
+              eventId: timelineRow.id,
+              eventType: 'TIMELINE_CREATED',
+              eventVersion: '1.0',
+              aggregateId: order.id,
+              payload: {
+                ...timelineRow,
+                orderId: order.id,
+                orderNumber: order.orderNumber,
+                branchId: order.branchId,
+              } as any,
+              status: 'PENDING',
+            }
+          });
+        }
+        promotedOrder = {
+          id: order.id,
+          orderNumber: order.orderNumber,
+          branchId: order.branchId,
+          customerId: order.customerId,
+          status: nextStatus,
+          wasDraft,
+        };
+      }
+
+      return (await tx.payment.findUnique({ where: { id: paymentId } })) || payment;
     });
 
-    // We let the webhook handle the Ledger and Notification, or we can handle it here conditionally.
-    // For safety, we check if the webhook already did it by checking the payment status above.
-    await LedgerAdapter.recordPayment(payment.orderId, Number(payment.amount), payment.method, gatewayPaymentId);
-    
-    const order = await prisma.order.findUnique({ where: { id: payment.orderId }});
-    if (order) {
-      if (order.status === 'DRAFT') {
-        await prisma.order.update({
-          where: { id: payment.orderId },
-          data: { status: 'NEW' }
-        });
-        await TimelineAdapter.logPaymentSuccess(payment.orderId, 'NEW', `Payment Verified by Client`);
-        
+    if (wonTransition && promotedOrder) {
+      const po = promotedOrder as { id: string; orderNumber: string; branchId: string; customerId: string; status: string; wasDraft: boolean };
+      if (po.wasDraft) {
         const io = (global as any).io;
         if (io) {
-          io.to(`branch_${order.branchId}`).emit('order_created');
+          io.to(`branch_${po.branchId}`).emit('order_created');
           io.to('admin_global').emit('order_created');
         }
-      } else {
-        await TimelineAdapter.logPaymentSuccess(payment.orderId, order.status, `Payment Verified by Client`);
       }
-      await NotificationAdapter.sendPaymentSuccess(payment.orderId, order.customerId);
+      await NotificationAdapter.sendPaymentSuccess(payment.orderId, po.customerId);
     }
 
     return updatedPayment;

@@ -1,17 +1,18 @@
+import crypto from 'crypto'
 import { NextResponse } from 'next/server'
 import { outboxProcessor } from '@/services/event-bus/OutboxProcessor'
 import { registerSubscribers } from '@/services/event-bus/EventSubscribers'
 
-/**
- * GET /api/v1/cron/outbox  (Vercel Cron uses GET by default)
- * POST /api/v1/cron/outbox (manual trigger)
- *
- * Triggered automatically by Vercel Cron every minute (configured in vercel.json).
- * Vercel automatically sends Authorization: Bearer <CRON_SECRET> when invoking crons.
- *
- * Runs one poll cycle of the OutboxProcessor to process pending outbox events
- * (notifications, etc.) that were queued by API actions like order approval.
- */
+export const dynamic = 'force-dynamic'
+export const maxDuration = 60
+
+function safeEqual(a: string | null, b: string): boolean {
+  if (!a) return false
+  const bufA = Buffer.from(a)
+  const bufB = Buffer.from(b)
+  if (bufA.length !== bufB.length) return false
+  return crypto.timingSafeEqual(bufA, bufB)
+}
 
 function isAuthorized(req: Request): boolean {
   const cronSecret = process.env.CRON_SECRET
@@ -23,9 +24,9 @@ function isAuthorized(req: Request): boolean {
   const xCronSecret = req.headers.get('x-cron-secret')
 
   // Vercel Cron sends: Authorization: Bearer <secret>
-  if (authHeader === `Bearer ${cronSecret}`) return true
+  if (safeEqual(authHeader, `Bearer ${cronSecret}`)) return true
   // Manual trigger can use X-Cron-Secret header
-  if (xCronSecret === cronSecret) return true
+  if (safeEqual(xCronSecret, cronSecret)) return true
 
   return false
 }
@@ -39,7 +40,7 @@ async function handleCron(req: Request) {
     // Register event handlers — idempotent, safe to call every time
     registerSubscribers()
 
-    const result = await outboxProcessor.poll()
+    const result = await outboxProcessor.drainAll()
 
     return NextResponse.json({
       success: true,
@@ -50,7 +51,7 @@ async function handleCron(req: Request) {
     })
   } catch (err: any) {
     console.error('[Cron/Outbox] Poll failed:', err)
-    return NextResponse.json({ success: false, error: err?.message }, { status: 500 })
+    return NextResponse.json({ success: false, error: 'Outbox processing failed' }, { status: 500 })
   }
 }
 

@@ -165,6 +165,7 @@ const handler = async (ctx: HandlerContext) => {
     success: true,
     trackingId: order.trackingId,
     orderId: order.id,
+    orderNumber: order.orderNumber,
     subtotal: Number(order.subtotal),
     deliveryCharge: Number(order.deliveryCharge),
     discount: Number(order.discount),

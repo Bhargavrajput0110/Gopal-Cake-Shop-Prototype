@@ -15,6 +15,7 @@ import confetti from 'canvas-confetti'
 import { useOrders } from '@/context/OrderContext'
 
 import { BackButton } from '@/components/ui/BackButton'
+import { getISTDateKey, shiftISTDateKey } from '@/lib/formatTime'
 
 export default function DriverDashboard() {
   const { updateOrderStatus } = useOrders()
@@ -42,14 +43,9 @@ export default function DriverDashboard() {
   const [activeTab, setActiveTab] = React.useState<'AVAILABLE' | 'PENDING' | 'COMPLETED'>('PENDING')
   const [toastMessage, setToastMessage] = React.useState<string | null>(null)
   
-  const getLocalDateString = (d: Date) => {
-    const offset = d.getTimezoneOffset();
-    const date = new Date(d.getTime() - (offset*60*1000));
-    return date.toISOString().split('T')[0];
-  }
-  const [selectedDate, setSelectedDate] = React.useState<string>('')
+  const [selectedDate, setSelectedDate] = React.useState<string>(() => getISTDateKey())
   React.useEffect(() => {
-    setSelectedDate(getLocalDateString(new Date()))
+    setSelectedDate(getISTDateKey())
   }, [])
   
   // Modal state
@@ -334,18 +330,14 @@ export default function DriverDashboard() {
         <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1.5 scrollbar-hide">
           <div className="flex items-center gap-1.5 shrink-0">
             <button 
-              onClick={() => setSelectedDate(getLocalDateString(new Date()))}
-              className={`px-3 py-1.5 rounded-full font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${selectedDate === getLocalDateString(new Date()) ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
+              onClick={() => setSelectedDate(getISTDateKey())}
+              className={`px-3 py-1.5 rounded-full font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${selectedDate === getISTDateKey() ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
             >
               Today
             </button>
             <button 
-              onClick={() => {
-                const d = new Date()
-                d.setDate(d.getDate() + 1)
-                setSelectedDate(getLocalDateString(d))
-              }}
-              className={`px-3 py-1.5 rounded-full font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${selectedDate === getLocalDateString(new Date(new Date().setDate(new Date().getDate() + 1))) ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
+              onClick={() => setSelectedDate(shiftISTDateKey(getISTDateKey(), 1))}
+              className={`px-3 py-1.5 rounded-full font-bold text-[11px] sm:text-xs whitespace-nowrap transition-all ${selectedDate === shiftISTDateKey(getISTDateKey(), 1) ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}
             >
               Tomorrow
             </button>

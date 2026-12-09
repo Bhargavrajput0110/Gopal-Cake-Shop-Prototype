@@ -3,6 +3,7 @@ import { prisma as db } from '@/lib/prisma'
 import { withApiHandler } from '@/lib/withApiHandler'
 import { FinancialService } from '@/services/FinancialService'
 import { toBranchShortName, toBranchId, BRANCHES, getBranchFilterValues } from '@/lib/branches'
+import { getISTDayBounds } from '@/lib/formatTime'
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -21,10 +22,7 @@ export const GET = withApiHandler(async (ctx) => {
   }
 
   const dateParam = ctx.req.nextUrl.searchParams.get('date') // e.g., "YYYY-MM-DD"
-  const targetDateStart = new Date(dateParam ? dateParam : new Date())
-  targetDateStart.setHours(0, 0, 0, 0)
-  const targetDateEnd = new Date(targetDateStart)
-  targetDateEnd.setHours(23, 59, 59, 999)
+  const { start: targetDateStart, end: targetDateEnd } = getISTDayBounds(dateParam || undefined)
 
   let branchFilter: any = {};
   if (appRole === 'DELIVERY' || appRole === 'SALESPERSON') {

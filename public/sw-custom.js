@@ -21,9 +21,9 @@ self.addEventListener('push', function(event) {
       const title = payload.title || 'Gopal Bakery';
       const options = {
         body: payload.body || 'Your order status has changed.',
-        icon: payload.icon || '/favicon.ico',
-        badge: payload.badge || '/favicon.ico',
-        data: payload.data || {}
+        icon: payload.icon || '/icon-192x192.png',
+        badge: payload.badge || '/icon-192x192.png',
+        data: { ...(payload.data || {}), url: payload.url || (payload.data && payload.data.url) || null }
       };
       event.waitUntil(self.registration.showNotification(title, options));
     } catch (e) {
@@ -37,16 +37,24 @@ self.addEventListener('push', function(event) {
 
 self.addEventListener('notificationclick', function(event) {
   event.notification.close();
-  const orderId = event.notification.data ? event.notification.data.orderId : null;
-  const urlToOpen = orderId ? '/customer/orders' : '/';
+  const data = event.notification.data || {};
+  const orderId = data.orderId || null;
+  const urlToOpen = data.url || (orderId ? '/customer/orders' : '/');
   
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(windowClients) {
+      let targetPath = urlToOpen;
+      try {
+        targetPath = new URL(urlToOpen, self.location.origin).pathname;
+      } catch (e) {}
+
       for (var i = 0; i < windowClients.length; i++) {
         var client = windowClients[i];
-        if (client.url.includes(urlToOpen) && 'focus' in client) {
-          return client.focus();
-        }
+        try {
+          if (new URL(client.url).pathname === targetPath && 'focus' in client) {
+            return client.focus();
+          }
+        } catch (e) {}
       }
       if (clients.openWindow) {
         return clients.openWindow(urlToOpen);

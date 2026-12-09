@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { InventoryCategory, InventoryUnitStatus } from '@prisma/client';
 import { auth } from '@/auth';
+import { getISTDayBounds } from '@/lib/formatTime';
 
 export async function GET(req: NextRequest) {
   try {
@@ -372,6 +373,20 @@ export async function GET(req: NextRequest) {
           select: { id: true, name: true, code: true }
         });
 
+    // Actual IST-today CASH payments for accurate EOD cash-drawer reconciliation (never hardcoded ₹450/unit)
+    const { start: istTodayStart, end: istTodayEnd } = getISTDayBounds();
+    const cashAgg = await prisma.ledgerEntry.aggregate({
+      where: {
+        type: 'PAYMENT',
+        method: 'CASH',
+        status: 'SUCCESS',
+        createdAt: { gte: istTodayStart, lte: istTodayEnd },
+        ...(effectiveBranchId && effectiveBranchId !== 'ALL' ? { branchId: effectiveBranchId } : {})
+      },
+      _sum: { amount: true }
+    });
+    const todayCashSales = Number(cashAgg._sum.amount || 0);
+
     return NextResponse.json({
       success: true,
       batches,
@@ -379,6 +394,7 @@ export async function GET(req: NextRequest) {
         totalInStock,
         todayStock,
         totalSoldToday,
+        todayCashSales,
         totalExpired,
         totalDamaged,
         totalWastageLoss: canSeeFinancials ? totalWastageLoss : 0,

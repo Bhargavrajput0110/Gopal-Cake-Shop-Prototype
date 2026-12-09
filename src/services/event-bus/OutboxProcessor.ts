@@ -55,6 +55,17 @@ export class OutboxProcessor {
     let dead = 0
 
     for (const row of rows) {
+      // Atomic claim prevents duplicate dispatch across concurrent serverless invocations
+      const claimed = await prisma.outbox.updateMany({
+        where: {
+          id: row.id,
+          status: { in: ['PENDING', 'FAILED'] },
+          retryCount: { lt: MAX_RETRIES }
+        },
+        data: { status: 'PROCESSING' }
+      })
+      if (claimed.count === 0) continue
+
       try {
         await this.dispatch(row)
 
@@ -95,6 +106,25 @@ export class OutboxProcessor {
     }
 
     return { processed, failed, dead }
+  }
+
+  /**
+   * Drains pending outbox batches up to maxBatches iterations per invocation.
+   */
+  async drainAll(maxBatches = 5): Promise<{ processed: number; failed: number; dead: number }> {
+    let totalProcessed = 0
+    let totalFailed = 0
+    let totalDead = 0
+
+    for (let i = 0; i < maxBatches; i++) {
+      const res = await this.poll()
+      totalProcessed += res.processed
+      totalFailed += res.failed
+      totalDead += res.dead
+      if (res.processed === 0 && res.failed === 0) break
+    }
+
+    return { processed: totalProcessed, failed: totalFailed, dead: totalDead }
   }
 
   /**

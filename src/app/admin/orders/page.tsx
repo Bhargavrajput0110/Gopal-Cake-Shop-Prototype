@@ -68,7 +68,7 @@ const STATUS_CONFIG: Record<string, { label: string; variant: "default" | "secon
 
 const BOARD_COLUMNS: { label: string; statuses: string[] }[] = [
   { label: "Quotes & Inquiries", statuses: ["QUOTE_DRAFT", "QUOTE_SENT"] },
-  { label: "New & Draft",      statuses: ["NEW", "DRAFT", "QUOTE_APPROVED"] },
+  { label: "New Orders",       statuses: ["NEW", "QUOTE_APPROVED"] },
   { label: "In Kitchen",       statuses: ["WAITING_FOR_CHEF", "CHEF_ACCEPTED", "MAKING", "DECORATING"] },
   { label: "Ready",            statuses: ["READY_FOR_PICKUP", "PENDING_ASSIGNMENT"] },
   { label: "Out for Delivery", statuses: ["ASSIGNED_TO_DRIVER", "PICKED_UP", "ON_THE_WAY"] },
@@ -317,7 +317,7 @@ export default function LiveOrdersPage() {
     {
       label: "Mark Ready",
       icon: TickCircle,
-      onClick: (order) => transitionOrderAction(order.id, "ready"),
+      onClick: async (order) => { await transitionOrderAction(order.id, "ready") },
       hidden: (order) => ["DELIVERED", "CANCELLED", "FAILED_DELIVERY", "READY_FOR_PICKUP", "COMPLETED"].includes(order.status as any),
     },
     {
@@ -330,7 +330,7 @@ export default function LiveOrdersPage() {
       label: "Cancel Order",
       icon: CloseCircle,
       variant: "destructive",
-      onClick: (order) => transitionOrderAction(order.id, "cancel", "Cancelled by Admin"),
+      onClick: async (order) => { await transitionOrderAction(order.id, "cancel", "Cancelled by Admin") },
       hidden: (order) => ["DELIVERED", "CANCELLED", "FAILED_DELIVERY", "COMPLETED"].includes(order.status as any),
     },
   ]

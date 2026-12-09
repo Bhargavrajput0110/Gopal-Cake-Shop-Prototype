@@ -34,6 +34,8 @@ const STATUS_RANK: Record<string, number> = {
   'MAKING': 1,
   'DECORATING': 1,
   'READY_FOR_PICKUP': 1,
+  'PENDING_ASSIGNMENT': 1,
+  'ASSIGNED_TO_DRIVER': 2,
   'ACCEPTED': 2,
   'START_TRIP': 2,
   'ON_THE_WAY': 3,
@@ -103,7 +105,7 @@ export const useDriverStore = create<DriverState>()(
         if (state.offlineQueue.length === 0 || !state.isOnline) return
         
         try {
-          const res = await fetchClient<{synced: any[]}>('/driver/tasks/sync', {
+          const res = await fetchClient<{synced: any[]}>('/driver/deliveries/sync', {
             method: 'POST',
             body: JSON.stringify({ actions: state.offlineQueue })
           })
@@ -123,7 +125,7 @@ export const useDriverStore = create<DriverState>()(
     }),
     {
       name: 'bakery-driver-storage',
-      partialize: (state) => ({ offlineQueue: state.offlineQueue }) // Only persist the queue
+      partialize: (state) => ({ offlineQueue: state.offlineQueue, tasks: state.tasks })
     }
   )
 )

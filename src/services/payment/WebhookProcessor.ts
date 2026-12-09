@@ -21,23 +21,39 @@ export class WebhookProcessor {
     // However, the signature is validated here using the provider interface if implemented.
     // For simplicity, we assume RazorpayProvider.verifySignature handles webhooks or we do it inline here.
     
-    // Check if event already processed (Idempotency)
-    const eventId = payload.account_id + '_' + payload.event + '_' + payload.payload?.payment?.entity?.id;
-    
+    // Check if event already processed (Idempotency) — prefer Razorpay's official x-razorpay-event-id header
+    const entityId =
+      payload.payload?.payment?.entity?.id ||
+      payload.payload?.payment_link?.entity?.id ||
+      payload.payload?.order?.entity?.id ||
+      payload.created_at ||
+      'unknown';
+    const eventId =
+      headers['x-razorpay-event-id'] ||
+      `${payload.account_id || 'rzp'}_${payload.event}_${entityId}`;
+
     let webhookEvent = await this.repo.getWebhookEvent(eventId);
-    
     if (webhookEvent && webhookEvent.processed) {
-      // Safely ignore, return 200 OK
       return true;
     }
 
     if (!webhookEvent) {
-      webhookEvent = await this.repo.createWebhookEvent({
-        id: eventId,
-        provider: providerName,
-        event: payload.event,
-        payload: payload as any
-      });
+      try {
+        webhookEvent = await this.repo.createWebhookEvent({
+          id: eventId,
+          provider: providerName,
+          event: payload.event,
+          payload: payload as any
+        });
+      } catch (createErr: any) {
+        // Concurrent delivery inserted the same eventId first (P2002)
+        if (createErr?.code === 'P2002') {
+          webhookEvent = await this.repo.getWebhookEvent(eventId);
+          if (webhookEvent?.processed) return true;
+        } else {
+          throw createErr;
+        }
+      }
     }
 
     try {
@@ -64,31 +80,84 @@ export class WebhookProcessor {
             throw new Error(`Captured amount mismatch: expected ${expectedPaise} paise, got ${actualPaise} paise`);
           }
 
-          // Update payment status
-          await this.repo.updatePayment(payment.id, {
-            status: PaymentStatus.SUCCESS,
-            gatewayPaymentId: paymentEntity.id,
-            verifiedAt: new Date()
-          });
+          let customerToNotify: string | null = null;
+          let wonClaim = false;
 
-          // Create ledger entry
-          await LedgerAdapter.recordPayment(payment.orderId, Number(payment.amount), payment.method, paymentEntity.id);
-
-          const order = await prisma.order.findUnique({ where: { id: payment.orderId }});
-          if (order) {
-            await TimelineAdapter.logPaymentSuccess(payment.orderId, order.status, `Payment Captured (Webhook)`);
-            await NotificationAdapter.sendPaymentSuccess(payment.orderId, order.customerId);
-            await prisma.auditLog.create({
+          await prisma.$transaction(async (tx) => {
+            const claim = await tx.payment.updateMany({
+              where: { id: payment.id, status: { not: PaymentStatus.SUCCESS } },
               data: {
-                action: 'PAYMENT_CAPTURED',
-                reason: `Webhook payment captured: ${paymentEntity.id}`,
-                actorId: null,
-                tableName: 'Payment',
-                recordId: payment.id,
-                newValue: { status: 'SUCCESS', gatewayPaymentId: paymentEntity.id },
-                oldValue: { status: 'PENDING' }
+                status: PaymentStatus.SUCCESS,
+                gatewayPaymentId: paymentEntity.id,
+                verifiedAt: new Date()
               }
             });
+            if (claim.count === 0) return;
+            wonClaim = true;
+
+            const order = await tx.order.findUnique({ where: { id: payment.orderId } });
+            const existingLedger = await tx.ledgerEntry.findUnique({
+              where: { referenceId: paymentEntity.id }
+            });
+            if (!existingLedger) {
+              await tx.ledgerEntry.create({
+                data: {
+                  orderId: payment.orderId,
+                  type: 'PAYMENT',
+                  amount: Number(payment.amount),
+                  method: payment.method,
+                  status: 'SUCCESS',
+                  referenceId: paymentEntity.id,
+                  branchId: order?.branchId || null,
+                  notes: `Webhook payment captured (${paymentEntity.id})`,
+                }
+              });
+            }
+
+            if (order) {
+              customerToNotify = order.customerId;
+              const wasDraft = order.status === 'DRAFT';
+              const nextStatus = wasDraft ? 'NEW' : order.status;
+              if (wasDraft) {
+                await tx.order.update({
+                  where: { id: payment.orderId },
+                  data: { status: 'NEW' }
+                });
+                if (order.couponId) {
+                  await tx.coupon.update({
+                    where: { id: order.couponId },
+                    data: { usedCount: { increment: 1 } }
+                  }).catch(() => {});
+                }
+              }
+              await tx.timeline.create({
+                data: {
+                  orderId: payment.orderId,
+                  action: 'PAYMENT_CAPTURED',
+                  status: nextStatus as any,
+                  previousState: order.status,
+                  nextState: nextStatus as any,
+                  note: 'Payment Captured (Webhook)',
+                  eventType: 'PAYMENT_CAPTURED',
+                  systemGenerated: true,
+                }
+              });
+              await tx.auditLog.create({
+                data: {
+                  action: 'PAYMENT_CAPTURED',
+                  reason: `Webhook payment captured: ${paymentEntity.id}`,
+                  actorId: null,
+                  tableName: 'Payment',
+                  recordId: payment.id,
+                  newValue: { status: 'SUCCESS', gatewayPaymentId: paymentEntity.id },
+                  oldValue: { status: 'PENDING' }
+                }
+              });
+            }
+          });
+
+          if (wonClaim && customerToNotify) {
+            await NotificationAdapter.sendPaymentSuccess(payment.orderId, customerToNotify);
           }
         }
       } 
@@ -164,10 +233,14 @@ export class WebhookProcessor {
         }
       }
 
-      await this.repo.markWebhookProcessed(webhookEvent.id);
+      if (webhookEvent) {
+        await this.repo.markWebhookProcessed(webhookEvent.id);
+      }
       return true;
     } catch (error) {
-      await this.repo.incrementWebhookRetry(webhookEvent.id);
+      if (webhookEvent) {
+        await this.repo.incrementWebhookRetry(webhookEvent.id);
+      }
       throw error;
     }
   }

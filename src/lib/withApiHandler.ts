@@ -270,7 +270,8 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
         if (error.code === 'P2025') {
           return errorResponse('Resource not found', 'NOT_FOUND', 404, [], requestId)
         }
-        const detail = error.message ? `: ${error.message}` : '';
+        const isProd = process.env.NODE_ENV === 'production';
+        const detail = !isProd && error.message ? `: ${error.message}` : '';
         return errorResponse(`Database Error${detail}`, 'DATABASE_ERROR', 500, [], requestId)
       }
 
@@ -300,17 +301,20 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
         return errorResponse(errMessage, 'FORBIDDEN', 403, [], requestId)
       }
 
+      const status = error?.status || 500;
+      const isProd = process.env.NODE_ENV === 'production';
       return errorResponse(
-        errMessage || 'Internal Server Error',
+        status >= 500 && isProd ? 'Internal Server Error' : (errMessage || 'Internal Server Error'),
         error?.code || 'INTERNAL_ERROR',
-        error?.status || 500,
+        status,
         [],
         requestId
       )
     }
     } catch (outerError: any) {
       console.error('[withApiHandler] OUTER uncaught error:', outerError);
-      return new Response(JSON.stringify({ success: false, message: outerError?.message || 'Internal Server Error', code: 'INTERNAL_ERROR' }), {
+      const isProd = process.env.NODE_ENV === 'production';
+      return new Response(JSON.stringify({ success: false, message: isProd ? 'Internal Server Error' : (outerError?.message || 'Internal Server Error'), code: 'INTERNAL_ERROR' }), {
         status: 500,
         headers: { 'Content-Type': 'application/json' }
       });

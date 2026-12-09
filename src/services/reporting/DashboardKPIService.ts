@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { getBranchFilterValues } from '@/lib/branches';
+import { getISTDateKey, getISTDayBounds, shiftISTDateKey } from '@/lib/formatTime';
 
 // Production statuses = actively being worked on in the kitchen
 const PRODUCTION_STATUSES = ['MAKING', 'DECORATING'] as const;
@@ -63,12 +64,11 @@ export class DashboardKPIService {
    */
   static async getKPIs(filters: DashboardKPIFilters): Promise<DashboardKPIs> {
     const targetDate = filters.date ?? new Date();
-    const todayStart = startOfDay(targetDate);
-    const todayEnd = endOfDay(targetDate);
+    const todayKey = getISTDateKey(targetDate);
+    const { start: todayStart, end: todayEnd } = getISTDayBounds(todayKey);
 
-    // Yesterday window for period comparison
-    const yesterdayStart = subDays(todayStart, 1);
-    const yesterdayEnd = subDays(todayEnd, 1);
+    // Yesterday window for period comparison (explicit IST)
+    const { start: yesterdayStart, end: yesterdayEnd } = getISTDayBounds(shiftISTDateKey(todayKey, -1));
 
     const branchValues = filters.branchId
       ? (Array.isArray(filters.branchId) ? filters.branchId : getBranchFilterValues(filters.branchId))

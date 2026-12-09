@@ -199,8 +199,13 @@ export function hasPermission(
       };
 
       const mappedKeys = keyMap[capability] || [];
-      // If any mapped key is explicitly true, allow access
+      // If any mapped key is explicitly true, grant capability — STILL enforcing branch isolation for non-ADMIN roles!
       if (mappedKeys.some(k => overrides[k] === true)) {
+        if (userRole === 'ADMIN') return true;
+        if (!userBranchId) return false;
+        if (contextBranchId && toBranchId(userBranchId) !== toBranchId(contextBranchId)) {
+          return false;
+        }
         return true;
       }
       // If all mapped keys are explicitly false, deny access

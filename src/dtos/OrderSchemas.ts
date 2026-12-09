@@ -13,6 +13,7 @@ export const UpdateDraftOrderSchema = CreateDraftOrderSchema.partial()
 
 export const PosCheckoutItemSchema = z.object({
   productId: z.string(),
+  name: z.string().optional(),
   quantity: z.number().positive(),
   weight: z.number().default(1),
   flavor: z.string().optional(),
@@ -23,6 +24,7 @@ export const PosCheckoutItemSchema = z.object({
   designImageUrl: z.string().optional(),
   shape: z.string().optional(),
   overridePrice: z.number().optional(),
+  isPriceOverridden: z.boolean().optional(),
   notes: z.string().optional(),
   boxCount: z.number().optional(),
   estimatedPrepMinutes: z.number().optional(),

@@ -288,10 +288,11 @@ export async function executeEodClosing(
 
     let ledgerEntryId: string | null = null;
     if (params.cashReconciliation) {
+      // Record EOD cash reconciliation as ADJUSTMENT (never PAYMENT) so daily sales revenue is not double-counted
       const entry = await tx.ledgerEntry.create({
         data: {
-          type: LedgerEntryType.PAYMENT,
-          amount: physicalCash,
+          type: LedgerEntryType.ADJUSTMENT,
+          amount: variance,
           currency: 'INR',
           method: PaymentMethod.CASH,
           status: PaymentStatus.SUCCESS,
@@ -299,6 +300,12 @@ export async function executeEodClosing(
           actorId: params.actorId || null,
           branchId: params.branchId,
           createdAt: now,
+          metadata: {
+            kind: 'EOD_CASH_RECONCILIATION',
+            physicalCash,
+            systemCash,
+            variance,
+          },
           notes: `EOD Cash Reconciliation: Physical ₹${physicalCash}, System ₹${systemCash}, Variance ${variance >= 0 ? '+' : ''}₹${variance}${params.closingNotes ? ` | ${params.closingNotes}` : ''}`
         }
       });

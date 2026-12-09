@@ -45,12 +45,12 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => uuidv4());
   const idempotencyKeyRef = React.useRef<string>(idempotencyKey);
-  // Pre-created order: populated eagerly when customer reaches Step 3
-  const [preCreatedOrder, setPreCreatedOrder] = useState<{ orderId: string; trackingId: string; totalAmount?: number } | null>(null);
+  // Pre-created order: populated eagerly when customer reaches Step 3 (in DRAFT status until payment succeeds)
+  const [preCreatedOrder, setPreCreatedOrder] = useState<{ orderId: string; orderNumber?: string; trackingId: string; totalAmount?: number } | null>(null);
   const [preCreateError, setPreCreateError] = useState<string | null>(null);
   const [isPreCreating, setIsPreCreating] = useState(false);
   // Ref to the in-flight pre-creation promise so handlePlaceOrder can await it
-  const preCreatePromiseRef = React.useRef<Promise<{ orderId: string; trackingId: string; totalAmount?: number } | null> | null>(null);
+  const preCreatePromiseRef = React.useRef<Promise<{ orderId: string; orderNumber?: string; trackingId: string; totalAmount?: number } | null> | null>(null);
   // Promo / Discount code state
   const [couponEnabled, setCouponEnabled] = useState(true);
   const [couponInput, setCouponInput] = useState("");
@@ -69,6 +69,7 @@ export default function CheckoutPage() {
   const preRzpPaymentRecordRef = React.useRef<any>(null);
   const preRzpTrackingIdRef = React.useRef<string | null>(null);
   const preRzpOrderIdRef = React.useRef<string | null>(null);
+  const preRzpOrderNumberRef = React.useRef<string | null>(null);
   const [toast, setToast] = useState<{
     id: string;
     title: string;
@@ -488,7 +489,7 @@ export default function CheckoutPage() {
   };
 
   /** Fires the checkout API silently and caches the result. Safe to call multiple times. */
-  const firePreCreateOrder = (payType: "ADVANCE" | "FULL"): Promise<{ orderId: string; trackingId: string; totalAmount?: number } | null> => {
+  const firePreCreateOrder = (payType: "ADVANCE" | "FULL"): Promise<{ orderId: string; orderNumber?: string; trackingId: string; totalAmount?: number } | null> => {
     if (preCreatePromiseRef.current) return preCreatePromiseRef.current;
 
     const promise = (async () => {
@@ -545,11 +546,11 @@ export default function CheckoutPage() {
 
         const data = await res.json();
         const serverTotal = typeof data.totalAmount === "number" ? data.totalAmount : grandTotal;
-        const result = { orderId: data.orderId, trackingId: data.trackingId, totalAmount: serverTotal };
+        const result = { orderId: data.orderId, orderNumber: data.orderNumber, trackingId: data.trackingId, totalAmount: serverTotal };
         setPreCreatedOrder(result);
 
         // ⚡ Immediately pre-create Razorpay gateway order so modal is INSTANT
-        preInitRazorpay(data.orderId, data.trackingId, payType, serverTotal);
+        preInitRazorpay(data.orderId, data.trackingId, payType, serverTotal, data.orderNumber);
 
         return result;
       } catch (e: any) {
@@ -570,7 +571,7 @@ export default function CheckoutPage() {
    * After the DB order exists, immediately call Razorpay create-order API and
    * pre-build the Razorpay modal so clicking "Place Order" just calls .open().
    */
-  const preInitRazorpay = async (orderId: string, trackingId: string, payType: "ADVANCE" | "FULL", serverTotalAmount?: number) => {
+  const preInitRazorpay = async (orderId: string, trackingId: string, payType: "ADVANCE" | "FULL", serverTotalAmount?: number, orderNumber?: string) => {
     if (typeof window === "undefined" || !(window as any).Razorpay) return;
     try {
       const finalGrandTotal = typeof serverTotalAmount === "number" ? serverTotalAmount : grandTotal;
@@ -592,6 +593,7 @@ export default function CheckoutPage() {
       preRzpPaymentRecordRef.current = paymentRecord;
       preRzpTrackingIdRef.current = trackingId;
       preRzpOrderIdRef.current = orderId;
+      preRzpOrderNumberRef.current = orderNumber || null;
 
       const options = {
         key: rzpKey,
@@ -608,7 +610,7 @@ export default function CheckoutPage() {
         theme: { color: "#be123c" },
         handler: async (response: any) => {
           try {
-            await fetch("/api/v1/payments/verify", {
+            const verifyRes = await fetch("/api/v1/payments/verify", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -618,12 +620,33 @@ export default function CheckoutPage() {
                 signature: response.razorpay_signature,
               })
             });
-          } catch (e) { console.error("Verify error:", e); }
+            const verifyData = await verifyRes.json().catch(() => ({}));
+            if (!verifyRes.ok || !verifyData?.success) {
+              setToast({
+                id: Date.now().toString(),
+                title: "Payment Verification Failed",
+                message: verifyData?.error || `We could not confirm your payment yet (Ref: ${preRzpTrackingIdRef.current || orderId}). Please contact support if money was deducted.`,
+                variant: "warning",
+              });
+              setIsSubmitting(false);
+              return;
+            }
+          } catch (e) {
+            console.error("Verify error:", e);
+            setToast({
+              id: Date.now().toString(),
+              title: "Verification Error",
+              message: `Network error confirming payment (Ref: ${preRzpTrackingIdRef.current || orderId}). Your cart was kept safe.`,
+              variant: "warning",
+            });
+            setIsSubmitting(false);
+            return;
+          }
           // Save to localStorage for My Orders page
           if (preRzpTrackingIdRef.current) {
             saveOrderToHistory({
               trackingId: preRzpTrackingIdRef.current,
-              orderNumber: preRzpOrderIdRef.current || '',
+              orderNumber: preRzpOrderNumberRef.current || preRzpTrackingIdRef.current,
               phone: formData.phone,
               placedAt: new Date().toISOString(),
               totalAmount: finalGrandTotal,
@@ -631,6 +654,7 @@ export default function CheckoutPage() {
             });
           }
           clearCart();
+          setIsSubmitting(false);
           router.push(`/track/${preRzpTrackingIdRef.current}`);
         },
         modal: { ondismiss: () => setIsSubmitting(false) }
@@ -674,9 +698,11 @@ export default function CheckoutPage() {
     if (!validateStep1() || !validateStep2()) return;
 
     setIsSubmitting(true);
+    let modalOpened = false;
     try {
       let createdOrderId: string;
       let trackingId: string;
+      let resolvedOrderNumber: string | undefined;
 
       if (isQuoteRequest) {
         // Quotes are never pre-created — go through the normal path
@@ -737,6 +763,7 @@ export default function CheckoutPage() {
 
       createdOrderId = resolved.orderId;
       trackingId = resolved.trackingId;
+      resolvedOrderNumber = resolved.orderNumber;
 
       const finalGrandTotal = typeof resolved.totalAmount === "number" ? resolved.totalAmount : grandTotal;
 
@@ -752,6 +779,7 @@ export default function CheckoutPage() {
           try {
             preRzpRef.current.open();
             sdkSuccess = true;
+            modalOpened = true;
           } catch (e) {
             console.warn("[PreRzp] .open() failed, falling back:", e);
             preRzpRef.current = null;
@@ -787,7 +815,7 @@ export default function CheckoutPage() {
                     theme: { color: "#be123c" },
                     handler: async (response: any) => {
                       try {
-                        await fetch("/api/v1/payments/verify", {
+                        const verifyRes = await fetch("/api/v1/payments/verify", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({
@@ -797,22 +825,46 @@ export default function CheckoutPage() {
                             signature: response.razorpay_signature,
                           })
                         });
-                      } catch (e) { console.error("Verify error:", e); }
+                        const verifyData = await verifyRes.json().catch(() => ({}));
+                        if (!verifyRes.ok || !verifyData?.success) {
+                          setToast({
+                            id: Date.now().toString(),
+                            title: "Payment Verification Failed",
+                            message: verifyData?.error || `We could not confirm your payment yet (Ref: ${trackingId}). Please contact support if money was deducted.`,
+                            variant: "warning",
+                          });
+                          setIsSubmitting(false);
+                          return;
+                        }
+                      } catch (e) {
+                        console.error("Verify error:", e);
+                        setToast({
+                          id: Date.now().toString(),
+                          title: "Verification Error",
+                          message: `Network error confirming payment (Ref: ${trackingId}). Your cart was kept safe.`,
+                          variant: "warning",
+                        });
+                        setIsSubmitting(false);
+                        return;
+                      }
                       saveOrderToHistory({
                         trackingId: trackingId || '',
-                        orderNumber: createdOrderId || '',
+                        orderNumber: resolvedOrderNumber || trackingId || '',
                         phone: formData.phone,
                         placedAt: new Date().toISOString(),
                         totalAmount: finalGrandTotal,
                         previewItems: items.map(i => `${i.name} × ${i.quantity}`).join(', '),
                       });
                       clearCart();
+                      setIsSubmitting(false);
                       router.push(`/track/${trackingId}`);
                     },
                     modal: { ondismiss: () => setIsSubmitting(false) }
                   });
+                  rzp.on("payment.failed", () => setIsSubmitting(false));
                   rzp.open();
                   sdkSuccess = true;
+                  modalOpened = true;
                 }
               }
             }
@@ -868,7 +920,9 @@ export default function CheckoutPage() {
         variant: "warning",
       });
     } finally {
-      setIsSubmitting(false);
+      if (!modalOpened) {
+        setIsSubmitting(false);
+      }
     }
   };
 

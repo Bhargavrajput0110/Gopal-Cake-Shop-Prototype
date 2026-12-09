@@ -58,67 +58,96 @@ export async function PATCH(
     const orderTotal = Number(order.totalAmount);
     const minAdvance = Math.ceil(orderTotal * 0.50);
 
-    // Validate 50% minimum advance requirement on customer orders
+    // Validate status enum against OrderStatus
+    const validStatuses = new Set(Object.values(OrderStatus));
+    const nextStatus = (status as OrderStatus) || OrderStatus.WAITING_FOR_CHEF;
+    if (!validStatuses.has(nextStatus)) {
+      return NextResponse.json({ success: false, error: `Invalid order status: ${status}` }, { status: 400 });
+    }
+
+    // Validate 50% minimum advance requirement & positive bounds on customer orders
+    let validatedAdvance: number | null = null;
     if (advancePaid !== undefined && advancePaid !== null) {
       const advanceNum = Number(advancePaid);
-      if (!Number.isFinite(advanceNum) || advanceNum < minAdvance - 1) {
+      if (!Number.isFinite(advanceNum) || advanceNum <= 0 || advanceNum > orderTotal + 1) {
+        return NextResponse.json({
+          success: false,
+          error: `Advance payment must be a valid positive amount up to ₹${orderTotal}.`
+        }, { status: 400 });
+      }
+      if (orderTotal > 0 && advanceNum < minAdvance - 1) {
         return NextResponse.json({
           success: false,
           error: `Minimum 50% advance payment (₹${minAdvance}) is required to confirm this order.`
         }, { status: 400 });
       }
-
-      // Record manual advance payment (never forge verified RAZORPAY records without gateway signature)
-      await prisma.payment.create({
-        data: {
-          orderId: order.id,
-          amount: advanceNum,
-          method: PaymentMethod.MANUAL,
-          type: advanceNum < orderTotal - 0.01 ? PaymentType.ADVANCE : PaymentType.FULL,
-          status: PaymentStatus.SUCCESS,
-          provider: 'MANUAL',
-          verifiedAt: new Date()
-        }
-      });
+      validatedAdvance = advanceNum;
     }
 
-    const nextStatus = (status as OrderStatus) || OrderStatus.WAITING_FOR_CHEF;
-
-    // Update order status
-    const updatedOrder = await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        status: nextStatus
-      },
-      include: {
-        customer: true,
-        branch: true,
-        items: true,
-        payments: true,
-        timeline: {
-          orderBy: { createdAt: 'desc' }
-        }
+    // Execute payment + ledger + conditional status update + timeline atomically
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: order.status },
+        data: { status: nextStatus }
+      });
+      if (claimed.count === 0) {
+        throw new Error('CONCURRENCY_ERROR');
       }
-    });
 
-    // Record timeline entry
-    try {
-      await prisma.timeline.create({
+      if (validatedAdvance !== null) {
+        await tx.payment.create({
+          data: {
+            orderId: order.id,
+            amount: validatedAdvance,
+            method: PaymentMethod.MANUAL,
+            type: validatedAdvance < orderTotal - 0.01 ? PaymentType.ADVANCE : PaymentType.FULL,
+            status: PaymentStatus.SUCCESS,
+            provider: 'MANUAL',
+            verifiedAt: new Date()
+          }
+        });
+        await tx.ledgerEntry.create({
+          data: {
+            orderId: order.id,
+            type: 'PAYMENT',
+            amount: validatedAdvance,
+            method: PaymentMethod.MANUAL,
+            status: PaymentStatus.SUCCESS,
+            actorId: session?.user?.id || null,
+            branchId: order.branchId,
+            notes: `Manual advance recorded via status update by ${role}`
+          }
+        });
+      }
+
+      await tx.timeline.create({
         data: {
           orderId: order.id,
+          actorId: session?.user?.id || null,
           status: nextStatus,
           previousState: order.status,
           nextState: nextStatus,
-          action: advancePaid
-            ? `Advance payment of ₹${advancePaid} received online (min 50% confirmed)`
-            : `Order updated by ${actorName || 'Customer'}`,
-          role: 'CUSTOMER',
+          action: validatedAdvance
+            ? `Manual advance payment of ₹${validatedAdvance} recorded`
+            : `Order updated by ${actorName || session?.user?.name || role}`,
+          role: role || 'ADMIN',
           systemGenerated: false
         }
       });
-    } catch (timelineErr) {
-      console.warn("Could not log timeline entry:", timelineErr);
-    }
+
+      return tx.order.findUniqueOrThrow({
+        where: { id: order.id },
+        include: {
+          customer: true,
+          branch: true,
+          items: true,
+          payments: true,
+          timeline: {
+            orderBy: { createdAt: 'desc' }
+          }
+        }
+      });
+    });
 
     // Format updated order matching order details page expectation
     const formattedOrder = {

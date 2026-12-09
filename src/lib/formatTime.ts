@@ -36,28 +36,57 @@ export function formatDateTime(date: Date | string | null | undefined): string {
   return `${formatDate(d)} · ${formatTime(d)}`;
 }
 
-/** Returns "Yesterday", "Today", "Tomorrow", or a date string */
+/** Returns 'YYYY-MM-DD' in Asia/Kolkata (IST) timezone */
+export function getISTDateKey(date: Date | string = new Date()): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+/** Shifts an IST 'YYYY-MM-DD' key by offsetDays (e.g., -1 for yesterday, +1 for tomorrow) */
+export function shiftISTDateKey(dateKey: string, offsetDays: number): string {
+  const base = new Date(`${dateKey}T12:00:00+05:30`);
+  if (isNaN(base.getTime())) return dateKey;
+  base.setUTCDate(base.getUTCDate() + offsetDays);
+  return getISTDateKey(base);
+}
+
+/** Returns exact IST start/end Date bounds for a given YYYY-MM-DD key (defaults to IST today) */
+export function getISTDayBounds(dateKey?: string): { start: Date; end: Date; dateKey: string } {
+  const key = dateKey && /^\d{4}-\d{2}-\d{2}$/.test(dateKey) ? dateKey : getISTDateKey(new Date());
+  return {
+    dateKey: key,
+    start: new Date(`${key}T00:00:00+05:30`),
+    end: new Date(`${key}T23:59:59.999+05:30`),
+  };
+}
+
+/** Returns "Yesterday", "Today", "Tomorrow", or a date string (IST-accurate) */
 export function formatDayLabel(date: Date | string | null | undefined): string {
   if (!date) return '—';
   const d = typeof date === 'string' ? new Date(date) : date;
   if (isNaN(d.getTime())) return '—';
 
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const diff = (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24);
+  const todayKey = getISTDateKey(new Date());
+  const targetKey = getISTDateKey(d);
+  if (!targetKey) return '—';
 
-  if (diff === 0) return 'Today';
-  if (diff === -1) return 'Yesterday';
-  if (diff === 1) return 'Tomorrow';
+  if (targetKey === todayKey) return 'Today';
+  if (targetKey === shiftISTDateKey(todayKey, -1)) return 'Yesterday';
+  if (targetKey === shiftISTDateKey(todayKey, 1)) return 'Tomorrow';
   return formatDate(d);
 }
 
 /**
- * Checks whether a date falls in the window for a given day filter.
+ * Checks whether a date falls in the IST window for a given day filter.
  * @param date - the date to check
  * @param filter - 'YESTERDAY' | 'TODAY' | 'TOMORROW' | 'ALL'
- * @param includeOverdue - if true and filter is 'TODAY', also include past dates so overdue active tickets remain visible
+ * @param includeOverdue - if true and filter is 'TODAY', also include past dates
  */
 export function matchesDayFilter(
   date: Date | string | null | undefined,
@@ -69,19 +98,16 @@ export function matchesDayFilter(
   const d = typeof date === 'string' ? new Date(date) : date;
   if (isNaN(d.getTime())) return false;
 
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayKey = getISTDateKey(new Date());
+  const targetKey = getISTDateKey(d);
+  if (!targetKey) return false;
 
   const offset = filter === 'YESTERDAY' ? -1 : filter === 'TOMORROW' ? 1 : 0;
-  const targetDay = new Date(today);
-  targetDay.setDate(today.getDate() + offset);
-  const nextDay = new Date(targetDay);
-  nextDay.setDate(targetDay.getDate() + 1);
+  const expectedKey = offset === 0 ? todayKey : shiftISTDateKey(todayKey, offset);
 
-  // If includeOverdue is enabled and filter is TODAY, include all active orders scheduled for today or earlier
   if (includeOverdue && filter === 'TODAY') {
-    return d < nextDay;
+    return targetKey <= todayKey;
   }
 
-  return d >= targetDay && d < nextDay;
+  return targetKey === expectedKey;
 }

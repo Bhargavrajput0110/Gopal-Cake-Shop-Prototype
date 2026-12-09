@@ -22,7 +22,7 @@ export default async function LoginPage() {
   const dbUsers = await prisma.user.findMany({
     where: {
       role: { in: ['ADMIN', 'MANAGER', 'SALESPERSON', 'CHEF', 'DELIVERY', 'VENDOR_PHOTO', 'VENDOR_FLORIST', 'VENDOR_ACRYLIC'] },
-      status: { not: 'SUSPENDED' }
+      status: { in: ['ACTIVE', 'INVITED'] }
     },
     select: {
       id: true,

@@ -21,7 +21,14 @@ function ProductCard({ product, idx }: { product: any, idx: number }) {
 
   // Find if this product is already in cart (simple match, no custom config)
   const cartItem = items.find(
-    (i) => i.productId === product.id && !i.flavor && !i.messageOnCake && !i.designId && !i.notes
+    (i) =>
+      i.productId === product.id &&
+      (!i.flavor || i.flavor === "Classic") &&
+      !i.messageOnCake &&
+      !i.designId &&
+      !i.notes &&
+      !i.referenceImages?.length &&
+      !i.printImage
   );
   const qty = cartItem?.quantity ?? 0;
 

@@ -16,12 +16,12 @@ export const POST = withApiHandler(async (ctx) => {
   const results = []
 
   for (const actionData of actions) {
-    const { orderId, action, failureReason, cashCollected, notes, timestamp } = actionData
+    const { orderId, action, failureReason, cashCollected, paymentMethod, notes, timestamp } = actionData
     try {
       const order = await db.order.findUnique({ where: { id: orderId } })
       if (!order) throw new Error('Order not found')
       
-      if (appRole === 'DELIVERY' && order.driverId !== user.id) {
+      if (appRole === 'DELIVERY' && order.driverId && order.driverId !== user.id) {
         throw new Error('Assigned to another driver')
       }
 
@@ -29,40 +29,72 @@ export const POST = withApiHandler(async (ctx) => {
       let extraData: any = {}
 
       switch (action) {
+        case 'ACCEPTED':
+          newStatus = 'ASSIGNED_TO_DRIVER' as any
+          if (!order.driverId) extraData.driverId = user.id
+          break
+        case 'START_TRIP':
         case 'PICKED_UP':
           newStatus = 'OUT_FOR_DELIVERY' as any
+          if (!order.driverId && appRole === 'DELIVERY') extraData.driverId = user.id
           break
         case 'DELIVERED':
           newStatus = 'DELIVERED' as any
-          if (cashCollected !== undefined) extraData.cashCollectedAmount = cashCollected
+          if (cashCollected !== undefined && Number(cashCollected) >= 0) {
+            extraData.cashCollectedAmount = Number(cashCollected)
+          }
           break
         case 'FAILED_DELIVERY':
-          newStatus = 'CANCELLED' as any
+          newStatus = 'FAILED_DELIVERY' as any
           if (failureReason) extraData.deliveryFailureReason = failureReason
           break
         default:
           throw new Error('Invalid action')
       }
 
-      await db.order.update({
-        where: { id: orderId },
-        data: {
-          status: newStatus,
-          ...extraData
-        }
-      })
+      await db.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: orderId },
+          data: {
+            status: newStatus,
+            ...extraData
+          }
+        })
 
-      await db.timeline.create({
-        data: {
-          orderId,
-          actorId: user.id,
-          action: action === 'FAILED_DELIVERY' ? 'MARK_FAILED' : 'DRIVER_UPDATE',
-          eventType: action === 'FAILED_DELIVERY' ? 'FAILED_DELIVERY' : 'STATE_TRANSITION',
-          status: newStatus as any,
-          nextState: newStatus as any,
-          note: [notes, cashCollected ? `Collected: ₹${cashCollected}` : '', `Synced: ${timestamp}`].filter(Boolean).join(' | '),
-          reasonCode: failureReason || null
+        const numericCash = cashCollected !== undefined ? Number(cashCollected) : 0
+        if (action === 'DELIVERED' && Number.isFinite(numericCash) && numericCash > 0) {
+          const refId = `driver-cod-${orderId}`
+          const existingLedger = await tx.ledgerEntry.findUnique({ where: { referenceId: refId } })
+          if (!existingLedger) {
+            const method = paymentMethod === 'UPI' ? 'UPI' : 'CASH'
+            await tx.ledgerEntry.create({
+              data: {
+                orderId,
+                type: 'PAYMENT',
+                amount: numericCash,
+                method: method as any,
+                status: 'SUCCESS',
+                referenceId: refId,
+                actorId: user.id,
+                branchId: order.branchId,
+                notes: `Doorstep ${method} collected by driver (offline sync)${notes ? ` — ${notes}` : ''}`,
+              }
+            })
+          }
         }
+
+        await tx.timeline.create({
+          data: {
+            orderId,
+            actorId: user.id,
+            action: action === 'FAILED_DELIVERY' ? 'MARK_FAILED' : 'DRIVER_UPDATE',
+            eventType: action === 'FAILED_DELIVERY' ? 'FAILED_DELIVERY' : 'STATE_TRANSITION',
+            status: newStatus as any,
+            nextState: newStatus as any,
+            note: [notes, numericCash > 0 ? `Collected: ₹${numericCash} (${paymentMethod || 'CASH'})` : '', `Synced: ${timestamp}`].filter(Boolean).join(' | '),
+            reasonCode: failureReason || null
+          }
+        })
       })
 
       results.push({ orderId, success: true })

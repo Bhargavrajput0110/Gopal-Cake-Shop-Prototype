@@ -58,7 +58,7 @@ interface RawInventoryExplorerProps {
   onOpenAddModal: (defaultCategory?: string, defaultSubGroup?: string) => void;
   onOpenEditModal: (item: RawInventoryItem) => void;
   onDeleteItem: (id: string, name: string) => void;
-  onQuickAdjust: (id: string, adjustmentQty: number, operation: "ADD" | "SUBTRACT") => Promise<void>;
+  onQuickAdjust: (id: string, adjustmentQty: number, operation: "ADD" | "SUBTRACT") => Promise<boolean | void>;
   onSetExactStock: (id: string, exactStock: number) => Promise<boolean>;
   onOpenCustomQty: (item: RawInventoryItem) => void;
   isItemExpired: (dateStr?: string | null) => boolean;
@@ -196,8 +196,10 @@ export default function RawInventoryExplorer({
   const runQuickStep = async (id: string, delta: number, op: "ADD" | "SUBTRACT") => {
     setSavingIds((prev) => ({ ...prev, [id]: true }));
     try {
-      await onQuickAdjust(id, delta, op);
-      markJustSaved(id);
+      const ok = await onQuickAdjust(id, delta, op);
+      if (ok !== false) {
+        markJustSaved(id);
+      }
     } finally {
       setSavingIds((prev) => {
         const next = { ...prev };
@@ -370,7 +372,7 @@ export default function RawInventoryExplorer({
 
             {canRaw && (
               <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
-                {onOpenTransferModal && !isSales && (
+                {onOpenTransferModal && (
                   <button
                     type="button"
                     onClick={onOpenTransferModal}

@@ -3,6 +3,7 @@ import { withApiHandler } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
 import { startOfDay, endOfDay, subDays, format } from 'date-fns';
 import { toBranchId, BRANCHES } from '@/lib/branches';
+import { getISTDayBounds } from '@/lib/formatTime';
 import { FinancialService } from '@/services/FinancialService';
 
 export const GET = withApiHandler(async (ctx) => {
@@ -57,18 +58,30 @@ export const GET = withApiHandler(async (ctx) => {
   let dateCondition: any = null;
   let targetDate: Date | null = null;
   if (dateParam && dateParam.trim() !== '') {
-    targetDate = new Date(dateParam);
-    if (isNaN(targetDate.getTime())) {
-      return NextResponse.json({ success: false, error: 'Invalid date parameter' }, { status: 400 });
+    const cleanDate = dateParam.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      const { start: todayStart, end: todayEnd } = getISTDayBounds(cleanDate);
+      targetDate = todayStart;
+      dateCondition = {
+        OR: [
+          { createdAt: { gte: todayStart, lte: todayEnd } },
+          { targetDate: { gte: todayStart, lte: todayEnd } }
+        ]
+      };
+    } else {
+      targetDate = new Date(cleanDate);
+      if (isNaN(targetDate.getTime())) {
+        return NextResponse.json({ success: false, error: 'Invalid date parameter' }, { status: 400 });
+      }
+      const todayStart = startOfDay(targetDate);
+      const todayEnd = endOfDay(targetDate);
+      dateCondition = {
+        OR: [
+          { createdAt: { gte: todayStart, lte: todayEnd } },
+          { targetDate: { gte: todayStart, lte: todayEnd } }
+        ]
+      };
     }
-    const todayStart = startOfDay(targetDate);
-    const todayEnd = endOfDay(targetDate);
-    dateCondition = {
-      OR: [
-        { createdAt: { gte: todayStart, lte: todayEnd } },
-        { targetDate: { gte: todayStart, lte: todayEnd } }
-      ]
-    };
   }
 
   const baseWhereConditions: any[] = [

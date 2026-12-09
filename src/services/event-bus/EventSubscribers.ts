@@ -16,12 +16,15 @@ interface OrderDeliveredPayload {
   driverId: string
 }
 
+let subscribersRegistered = false
+
 /**
  * Register all event subscribers.
- * This function should be called exactly once during the initialization
- * of the background worker or cron route.
+ * Idempotent — safe to call multiple times across warm serverless invocations.
  */
 export function registerSubscribers() {
+  if (subscribersRegistered) return
+  subscribersRegistered = true
   LoggerService.info('[EventSubscribers] Registering Domain Event handlers...')
 
   outboxProcessor.subscribe('TIMELINE_CREATED', async (payload: any, eventId) => {

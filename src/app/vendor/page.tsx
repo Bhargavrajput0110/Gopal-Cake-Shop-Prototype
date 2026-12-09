@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { formatTime, formatDate, formatDayLabel } from "@/lib/formatTime";
+import { useEffect, useRef, useState } from "react";
+import { formatTime, formatDate, formatDayLabel, getISTDateKey, shiftISTDateKey } from "@/lib/formatTime";
 import { TickCircle, Refresh2, Gallery, Location, Danger, CloseSquare, Clock, DocumentDownload, Maximize, Flash, Play, BagTick, DocumentUpload, Copy, TickSquare } from "iconsax-react";
 import { motion, AnimatePresence } from "framer-motion";
 import CloudinaryUploader from "@/components/ui/CloudinaryUploader";
@@ -116,7 +116,12 @@ export default function VendorTasks() {
   const [activeTab, setActiveTab] = useState<'ACTIVE' | 'COMPLETED'>('ACTIVE');
   const [dateFilter, setDateFilter] = useState<'TODAY' | 'TOMORROW' | 'ALL'>('TODAY');
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const prevTaskIdsRef = useState<string[]>([]);
+  const soundEnabledRef = useRef(true);
+  const prevTaskIdsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -141,14 +146,14 @@ export default function VendorTasks() {
       const json = await res.json();
       
       if (json.success) {
-        // Check for new tasks to trigger chime and push notification
+        // Check for new tasks to trigger chime and push notification (uses live refs to avoid stale polling closure)
         const currentIds = json.data.map((item: any) => item.id);
-        const prevIds = prevTaskIdsRef[0];
+        const prevIds = prevTaskIdsRef.current;
         
         if (prevIds.length > 0) {
           const newTasks = json.data.filter((item: any) => !prevIds.includes(item.id));
           if (newTasks.length > 0) {
-            if (soundEnabled) playOrderChime();
+            if (soundEnabledRef.current) playOrderChime();
             const firstNew = newTasks[0];
             triggerPhoneNotification(
               firstNew.order?.orderNumber || 'Task',
@@ -158,7 +163,7 @@ export default function VendorTasks() {
             setToastMessage(`🔔 NEW ORDER ASSIGNED TO YOUR STUDIO!`);
           }
         }
-        prevTaskIdsRef[1](currentIds);
+        prevTaskIdsRef.current = currentIds;
 
         // Map backend schema to UI format
         const mapped = json.data.map((item: any) => {
@@ -264,29 +269,22 @@ export default function VendorTasks() {
     );
   }
 
-  // ── Date filter helpers ──────────────────────────────────────────────────────
-  const getLocalDateStr = (d: Date) => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
-  const todayStr    = getLocalDateStr(new Date());
-  const tomorrowStr = getLocalDateStr(new Date(Date.now() + 86400000));
+  // ── Date filter helpers (IST-accurate) ───────────────────────────────────────
+  const todayStr    = getISTDateKey();
+  const tomorrowStr = shiftISTDateKey(todayStr, 1);
 
   const myTasks = tasks;
-  const COMPLETED_STATUSES = ['COMPLETED', 'DELIVERED', 'ready', 'ready_for_pickup', 'READY_FOR_PICKUP'];
+  const COMPLETED_STATUSES = ['completed', 'delivered', 'ready', 'ready_for_pickup'];
+  const isTaskCompleted = (status?: string) => COMPLETED_STATUSES.includes((status || '').toLowerCase());
   const tabFiltered = myTasks.filter(t =>
-    activeTab === 'ACTIVE'
-      ? !COMPLETED_STATUSES.includes((t.status || '').toLowerCase()) && t.status !== 'READY_FOR_PICKUP' && t.status !== 'DELIVERED'
-      : COMPLETED_STATUSES.includes((t.status || '').toLowerCase()) || t.status === 'DELIVERED' || t.status === 'READY_FOR_PICKUP'
+    activeTab === 'ACTIVE' ? !isTaskCompleted(t.status) : isTaskCompleted(t.status)
   );
 
   const displayedTasks = tabFiltered.filter(t => {
     if (dateFilter === 'ALL') return true;
     const targetDate = t.order?.targetDate;
     if (!targetDate) return dateFilter === 'TODAY'; // no date → show only on TODAY
-    const taskDateStr = getLocalDateStr(new Date(targetDate));
+    const taskDateStr = getISTDateKey(targetDate);
     return dateFilter === 'TODAY' ? taskDateStr === todayStr : taskDateStr === tomorrowStr;
   }).sort((a, b) => {
     const timeA = a.order?.targetDate ? new Date(a.order.targetDate).getTime() : 0;
@@ -434,8 +432,8 @@ export default function VendorTasks() {
                   btnColor={btnColor}
                   onUpdate={onUpdate}
                   onImageClick={setFullscreenImage}
-                  isCompleted={task.status === 'COMPLETED'}
-                  isPhotographer={activeVendor.id === 'VENDOR_PHOTO'}
+                  isCompleted={isTaskCompleted(task.status)}
+                  isPhotographer={activeVendor.type === 'VENDOR_PHOTO'}
                 />
               );
             })}
@@ -454,7 +452,21 @@ export default function VendorTasks() {
               alt="Reference Fullscreen" 
               className="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl" 
             />
-            <button className="absolute bottom-10 px-8 py-4 bg-white text-gray-900 rounded-full font-ui text-[11px] uppercase tracking-widest font-black shadow-2xl flex items-center gap-2 hover:bg-gray-100">
+            <button
+              type="button"
+              onClick={() => {
+                if (!fullscreenImage) return;
+                const a = document.createElement('a');
+                a.href = fullscreenImage;
+                a.download = `reference-${Date.now()}.jpg`;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+              }}
+              className="absolute bottom-10 px-8 py-4 bg-white text-gray-900 rounded-full font-ui text-[11px] uppercase tracking-widest font-black shadow-2xl flex items-center gap-2 hover:bg-gray-100"
+            >
               <DocumentDownload color="currentColor" className="w-5 h-5"/> Download Image
             </button>
           </motion.div>
@@ -488,11 +500,12 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
   };
 
   const [isUpdating, setIsUpdating] = useState(false);
+  const [proofUrl, setProofUrl] = useState<string | undefined>(undefined);
 
   const handleUpdate = async () => {
     if (isUpdating || isCompleted) return;
     setIsUpdating(true);
-    await onUpdate(task.id, btnAction);
+    await onUpdate(task.id, btnAction, proofUrl);
     setIsUpdating(false);
   };
 
@@ -721,8 +734,19 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
           </div>
         )}
 
-        {/* Action Button */}
-        <div className="pt-4 border-t border-gray-100 mt-auto">
+        {/* Action Button + Optional Finished Photo Proof Upload */}
+        <div className="pt-4 border-t border-gray-100 mt-auto space-y-3">
+          {!isCompleted && btnAction === 'READY_FOR_PICKUP' && (
+            <div className="p-3 rounded-2xl bg-amber-50/60 border border-amber-200/70">
+              <CloudinaryUploader
+                maxFiles={1}
+                folder="vendor-proofs"
+                label="Upload Finished Photo Proof (Optional)"
+                existingImages={proofUrl ? [proofUrl] : []}
+                onUploadSuccess={(urls) => setProofUrl(urls[0])}
+              />
+            </div>
+          )}
           {s === 'ready' || s === 'ready_for_pickup' || isCompleted ? (
             <div className="w-full py-5 rounded-2xl bg-emerald-100/80 border-2 border-emerald-300 text-emerald-800 font-ui text-[11px] uppercase tracking-widest font-black flex items-center justify-center gap-2 shadow-sm">
               <TickCircle color="currentColor" className="w-5 h-5 text-emerald-600" />

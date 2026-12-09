@@ -70,6 +70,14 @@ export const PATCH = withApiHandler(async (ctx) => {
       }) as any;
     }
 
+    // Keep matching VendorTask rows in sync when driver completes pickup/delivery to branch
+    if (action === 'DELIVERED' && item.assignedVendorId) {
+      await tx.vendorTask.updateMany({
+        where: { orderId: item.orderId, vendorId: item.assignedVendorId },
+        data: { status: 'COMPLETED' }
+      });
+    }
+
     await TimelineService.create({
       orderId: item.orderId,
       orderItemId: item.id,

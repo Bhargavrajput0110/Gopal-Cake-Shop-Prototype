@@ -39,6 +39,9 @@ export const authConfig = {
       return token;
     },
     async session({ session, token }) {
+      if ((token as any)?.revoked) {
+        return { ...session, user: undefined } as any;
+      }
       if (token) {
         if (!session.user) {
           session.user = {} as any;
@@ -55,7 +58,7 @@ export const authConfig = {
   },
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 7 * 24 * 60 * 60, // 7 days
   },
   secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || (process.env.NODE_ENV !== 'production' ? "fallback_secret_for_development_and_staging_only_1234567890" : undefined),
 } satisfies NextAuthConfig;

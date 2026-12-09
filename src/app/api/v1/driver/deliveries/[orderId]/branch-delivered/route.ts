@@ -65,13 +65,6 @@ export const PATCH = withApiHandler(async (ctx) => {
     )
   }
 
-  if (transfer.order.deliveryType !== 'PICKUP') {
-    return NextResponse.json(
-      { error: 'This action is only valid for Store Pickup branch transfers.' },
-      { status: 400 }
-    )
-  }
-
   if (transfer.status === 'RECEIVED') {
     return NextResponse.json({
       success: true,
@@ -109,14 +102,15 @@ export const PATCH = withApiHandler(async (ctx) => {
       return null
     }
 
-    // 2. Move order to destination branch (Uma)
-    //    Order stays in READY_FOR_PICKUP status — Uma salesperson will see it
-    //    and use "Handover Cake" button when customer physically arrives.
+    // 2. Move order to destination branch
+    //    PICKUP orders stay in READY_FOR_PICKUP for salesperson handover;
+    //    DELIVERY orders move to PENDING_ASSIGNMENT at destination branch for final customer delivery.
     await tx.order.update({
       where: { id: orderId },
       data: {
         branchId: destinationBranchId,
-        driverId: null, // Release driver assignment — delivery is done
+        driverId: null, // Release transfer driver assignment
+        ...(transfer.order.deliveryType === 'DELIVERY' ? { status: 'PENDING_ASSIGNMENT' } : {}),
       }
     })
 

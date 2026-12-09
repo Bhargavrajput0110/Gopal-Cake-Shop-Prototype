@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client'
 import { toBranchId, getBranchFilterValues } from '@/lib/branches'
 import { FinancialService } from '@/services/FinancialService'
 import { isPieceOrNonWeightItem } from '@/lib/itemUtils'
+import { getISTDayBounds } from '@/lib/formatTime'
 
 
 export class OrderService {
@@ -115,6 +116,9 @@ export class OrderService {
       } else {
         whereClause.status = statuses[0] as any;
       }
+    } else {
+      // Never surface unpaid pre-payment website DRAFT orders in operational views unless explicitly requested
+      whereClause.status = { not: 'DRAFT' as any };
     }
     if (filters?.search) {
       const cleanSearch = filters.search.trim().replace(/^#/, '');
@@ -199,13 +203,14 @@ export class OrderService {
     }
 
     if (filters?.liveOnly) {
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
+      const { start: todayStartIST } = getISTDayBounds();
+      const yesterdayStartIST = new Date(todayStartIST.getTime() - 86400000);
 
+      // Primarily surface Today's, Yesterday's, and upcoming orders + active Quotes without old stale orders starving limit
       const liveCondition: Prisma.OrderWhereInput = {
         OR: [
-          { status: { notIn: ['COMPLETED', 'DELIVERED', 'CANCELLED'] } },
-          { targetDate: { gte: todayStart } }
+          { targetDate: { gte: yesterdayStartIST } },
+          { status: { in: ['QUOTE_DRAFT', 'QUOTE_SENT'] } }
         ]
       };
 

@@ -5,6 +5,7 @@ import { useCart } from "@/context/CartContext"
 import { OrdersApiClient } from "@/lib/api/orders.api"
 import { GoogleAddressPicker } from "@/components/home/GoogleAddressPicker"
 import { isPieceOrNonWeightItem } from "@/lib/itemUtils"
+import { getISTDateKey } from "@/lib/formatTime"
 
 interface PaymentDialogProps {
   onClose: () => void
@@ -20,9 +21,22 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
   const [customer, setCustomer] = React.useState({ name: '', phone: '', email: '' })
   const [address, setAddress] = React.useState({ house: '', street: '', area: '', city: 'Vadodara', pin: '', landmark: '' })
   
-  // Fulfillment Time & Location
+  // Fulfillment Time & Location (IST-accurate date)
   const actualNow = new Date()
-  const todayStr = actualNow.toISOString().split('T')[0]
+  const todayStr = getISTDateKey(actualNow)
+
+  // Stable idempotency key per checkout session / cart signature so retries never create duplicate POS orders
+  const cartSignature = React.useMemo(
+    () => cart.map(i => `${i.productId}:${i.quantity}:${i.price}:${i.variant || ''}`).join('|'),
+    [cart]
+  )
+  const idempotencyKeyRef = React.useRef<string>('')
+  React.useEffect(() => {
+    const rand = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    idempotencyKeyRef.current = `pos-${rand}`
+  }, [cartSignature])
 
   const [targetDate, setTargetDate] = React.useState<string>(todayStr)
   
@@ -222,18 +236,19 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
         return
       }
 
+      // Validate PARTIAL payment amount bounds
+      if (paymentType === 'PARTIAL' && (amountToPay <= 0 || amountToPay > total)) {
+        setCheckoutError(`Advance amount must be between ₹1 and ₹${total.toFixed(2)}.`)
+        setIsSubmitting(false)
+        return
+      }
+
       const finalTargetISO = finalTargetDate.toISOString()
 
-      // 🛒 Extract B2B wholesale discounts that were baked into cart item prices
       const hasB2bItems = cart.some(i => i.productId.startsWith('b2b-'));
-      const builtInDiscount = cart.reduce((acc, item) => {
-         if (item.basePrice && item.basePrice > item.price) {
-            return acc + ((item.basePrice - item.price) * item.quantity)
-         }
-         return acc
-      }, 0)
 
       const payload = {
+        idempotencyKey: idempotencyKeyRef.current || `pos-${Date.now()}`,
         customerId: 'walk-in',
         customerName: customer.name.trim(),
         customerPhone: customer.phone.trim(),
@@ -241,6 +256,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
           const itemBasePrice = Number(item.basePrice || item.price);
           const itemSellingPrice = Number(item.price);
           const isDiscounted = itemBasePrice > itemSellingPrice;
+          const isExplicitlyEdited = item.basePrice !== undefined && itemSellingPrice !== itemBasePrice;
           const discountGiven = isDiscounted ? (itemBasePrice - itemSellingPrice) : 0;
 
           let itemNotes = item.notes || '';
@@ -250,6 +266,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
 
           return {
             productId: item.productId,
+            name: item.name,
             quantity: item.quantity,
             weight: (() => {
               if (isPieceOrNonWeightItem(item)) return 0;
@@ -266,7 +283,9 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
               return item.flavor || undefined;
             })(),
             messageOnCake: item.messageOnCake,
-            overridePrice: itemSellingPrice,
+            // Only pass overridePrice when staff explicitly edited the item price; let backend enforce authoritative barcode/brownie prices otherwise
+            overridePrice: isExplicitlyEdited ? itemSellingPrice : undefined,
+            isPriceOverridden: isExplicitlyEdited || undefined,
             frontendPrice: itemSellingPrice,
             basePrice: itemBasePrice,
             designId: item.designId || (item.productId.startsWith('custom-') ? item.productId : undefined),
@@ -297,7 +316,8 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
         deliveryDistanceKm: orderType === 'DELIVERY' ? deliveryDistanceKm : undefined,
         isFarDistance: orderType === 'DELIVERY' ? isFarDistance : undefined,
         isPriority: priority !== 'NORMAL',
-        overrideDiscount: (discountAmt + builtInDiscount) > 0 ? (discountAmt + builtInDiscount) : undefined,
+        // Do NOT add builtInDiscount here — item-level discounts are already reflected in itemSellingPrice
+        overrideDiscount: discountAmt > 0 ? discountAmt : undefined,
         vendorAssignments: {
           photoVendorRequired: vendorSupplies.photo.selected ? (vendorSupplies.photo.note || 'Photo Print Required') : null,
           acrylicVendorRequired: vendorSupplies.acrylic.selected ? (vendorSupplies.acrylic.note || 'Acrylic Topper Required') : null,
@@ -420,7 +440,21 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
 
               {/* Customer Info */}
               <div className="space-y-6">
-                <h3 className="font-serif text-xl font-bold border-b border-border/40 pb-2 flex items-center gap-2"><User color="currentColor" className="w-5 h-5 text-primary"/> Customer Details</h3>
+                <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-2">
+                  <h3 className="font-serif text-xl font-bold flex items-center gap-2"><User color="currentColor" className="w-5 h-5 text-primary"/> Customer Details</h3>
+                  {orderType === 'PICKUP' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomer({ name: 'Walk-in Customer', phone: '9999999999', email: '' });
+                        setCheckoutError(null);
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold uppercase tracking-wider hover:bg-emerald-100 transition-colors"
+                    >
+                      ⚡ Walk-in Quick Sale
+                    </button>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-1">
                     <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest">Full Name *</label>

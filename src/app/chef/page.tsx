@@ -345,22 +345,28 @@ export default function ChefDashboardPage() {
   }
 
   const handleAcceptOrder = async (order: Order) => {
-    await transitionOrderAction(order.id, "chef-accept");
-    showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} moved to Ongoing!`);
+    const ok = await transitionOrderAction(order.id, "chef-accept");
+    if (ok) {
+      showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} moved to Ongoing!`);
+    }
   };
 
   const handleMarkReady = async (order: Order) => {
-    await transitionOrderAction(order.id, "ready");
-    showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} complete!`);
+    const ok = await transitionOrderAction(order.id, "ready");
+    if (ok) {
+      showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} complete!`);
+    }
   };
 
-  const handleSubmitMissingIngredients = () => {
+  const handleSubmitMissingIngredients = async () => {
     if (!showMissingModal || selectedIngredients.length === 0) return;
-    
-    selectedIngredients.forEach(item => {
-      addIngredientRequest(showMissingModal.id, item);
-    });
-
+    const noteSuffix = missingNote.trim() ? ` — ${missingNote.trim()}` : "";
+    await Promise.all(
+      selectedIngredients.map(item =>
+        addIngredientRequest(showMissingModal.id, `${item}${noteSuffix}`)
+      )
+    );
+    showToast("Missing ingredients reported to store desk!");
     setShowMissingModal(null);
     setSelectedIngredients([]);
     setMissingNote("");
@@ -568,12 +574,34 @@ export default function ChefDashboardPage() {
             })}
           </div>
 
+          {/* Pending Vendor Tasks Warning */}
+          {(() => {
+            const pendingVendors = (order.vendorTasks || []).filter(
+              (v: any) => !['READY', 'READY_FOR_PICKUP', 'COMPLETED', 'DELIVERED', 'CANCELLED'].includes(String(v.status || '').toUpperCase())
+            );
+            if (pendingVendors.length === 0 || isReady) return null;
+            return (
+              <div className="mt-4 p-3 bg-purple-50 border-2 border-purple-300 rounded-xl">
+                <p className="font-black text-purple-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1">
+                  ⏳ PENDING VENDOR TASKS ({pendingVendors.length})
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {pendingVendors.map((v: any, idx: number) => (
+                    <span key={v.id || idx} className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-bold text-xs">
+                      {(v.vendorType || 'Vendor').replace(/^VENDOR_/i, '')}: {v.status || 'PENDING'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Pending Ingredients Warning */}
-          {order.ingredientRequests && order.ingredientRequests.filter(r=>r.status==="pending").length > 0 && !isReady && (
+          {order.ingredientRequests && order.ingredientRequests.filter(r => String(r.status || '').toUpperCase() === "PENDING").length > 0 && !isReady && (
             <div className="mt-4 p-3 bg-amber-50 border-2 border-amber-400 rounded-xl">
               <p className="font-black text-amber-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1"><Warning2 color="currentColor" className="w-4 h-4"/> WAITING ON INGREDIENTS</p>
               <p className="font-bold text-amber-800 text-sm">
-                {order.ingredientRequests.filter(r=>r.status==="pending").map(r => r.itemName).join(", ")}
+                {order.ingredientRequests.filter(r => String(r.status || '').toUpperCase() === "PENDING").map(r => r.itemName).join(", ")}
               </p>
             </div>
           )}

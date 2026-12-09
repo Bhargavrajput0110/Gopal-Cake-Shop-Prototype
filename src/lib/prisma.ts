@@ -19,14 +19,20 @@ function createPrismaClient() {
     const isProd = process.env.NODE_ENV === 'production'
     const maxConnections = Number(process.env.PG_POOL_MAX) || (isProd ? 3 : 10)
 
-    const pool = globalForPrisma.pgPool || new Pool({
-      connectionString,
-      max: maxConnections,
-      idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 5_000,
-      allowExitOnIdle: isProd,
-      ssl: isCloud ? { rejectUnauthorized: false } : undefined
-    })
+    const pool = globalForPrisma.pgPool || (() => {
+      const p = new Pool({
+        connectionString,
+        max: maxConnections,
+        idleTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 5_000,
+        allowExitOnIdle: isProd,
+        ssl: isCloud ? { rejectUnauthorized: false } : undefined
+      })
+      p.on('error', (err) => {
+        logger.error({ message: err.message }, 'Unexpected idle Postgres pool error')
+      })
+      return p
+    })()
 
     if (process.env.NODE_ENV !== 'test') {
       globalForPrisma.pgPool = pool

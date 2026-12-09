@@ -47,8 +47,9 @@ export function PWARegistration() {
         }
       }
 
-      const clearedCaches = await clearAllBrowserCaches();
-      if (clearedCaches) purgedLegacy = true;
+      if (purgedLegacy) {
+        await clearAllBrowserCaches();
+      }
 
       // If we just cleared a stale Workbox SW or cached bundle, reload once so user immediately sees fresh UI
       if (purgedLegacy) {

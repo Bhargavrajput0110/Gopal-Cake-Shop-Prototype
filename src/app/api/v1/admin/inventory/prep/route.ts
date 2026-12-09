@@ -19,6 +19,7 @@ async function getSessionAndPerms() {
   const allowed =
     role === 'ADMIN' ||
     role === 'MANAGER' ||
+    role === 'CHEF' ||
     customPerms['inventory_management'] === true ||
     customPerms['inv_kitchen_prep'] === true;
 
@@ -31,7 +32,7 @@ function resolveScopedBranch(
   session: any,
   allowCentral = false
 ): { branchId: string | null; error?: NextResponse } {
-  if (role === 'SALESPERSON' || role === 'MANAGER') {
+  if (role === 'SALESPERSON' || role === 'MANAGER' || role === 'CHEF') {
     const userBranchId = (session.user as any)?.branchId || null;
     if (!userBranchId) {
       return {
@@ -326,7 +327,7 @@ export async function PUT(req: NextRequest) {
     if (!existing) {
       return NextResponse.json({ success: false, error: 'Prep stock item not found' }, { status: 404 });
     }
-    if (role === 'SALESPERSON' || role === 'MANAGER') {
+    if (role === 'SALESPERSON' || role === 'MANAGER' || role === 'CHEF') {
       const userBranchId = (session.user as any)?.branchId;
       if (!userBranchId || existing.branchId !== userBranchId) {
         return NextResponse.json({ success: false, error: 'Forbidden: Cannot modify prep stock outside your assigned branch.' }, { status: 403 });
@@ -397,7 +398,7 @@ export async function DELETE(req: NextRequest) {
     if (!existing) {
       return NextResponse.json({ success: false, error: 'Prep stock item not found' }, { status: 404 });
     }
-    if (role === 'SALESPERSON' || role === 'MANAGER') {
+    if (role === 'SALESPERSON' || role === 'MANAGER' || role === 'CHEF') {
       const userBranchId = (session.user as any)?.branchId;
       if (!userBranchId || existing.branchId !== userBranchId) {
         return NextResponse.json({ success: false, error: 'Forbidden: Cannot delete prep stock outside your assigned branch.' }, { status: 403 });
