@@ -165,41 +165,48 @@ export default function OwnerDashboard() {
       const d = json.data
 
       const fmt = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+      const esc = (v: unknown) =>
+        String(v ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;')
       const dateRange = exportFrom
-        ? `${exportFrom} to ${exportTo}`
-        : `Till ${exportTo}`
+        ? `${esc(exportFrom)} to ${esc(exportTo)}`
+        : `Till ${esc(exportTo)}`
 
       const productRows = d.topProducts.map((p: any) => `
         <tr>
-          <td>${p.name}</td>
-          <td>${p.category}</td>
-          <td style="text-align:center">${p.qty}</td>
-          <td style="text-align:right">${fmt(p.revenue)}</td>
+          <td>${esc(p.name)}</td>
+          <td>${esc(p.category)}</td>
+          <td style="text-align:center">${Number(p.qty || 0)}</td>
+          <td style="text-align:right">${fmt(Number(p.revenue || 0))}</td>
         </tr>`).join('')
 
       const categoryRows = d.salesByCategory.map((c: any) => `
         <tr>
-          <td>${c.name}</td>
-          <td style="text-align:center">${c.qty}</td>
-          <td style="text-align:right">${fmt(c.revenue)}</td>
+          <td>${esc(c.name)}</td>
+          <td style="text-align:center">${Number(c.qty || 0)}</td>
+          <td style="text-align:right">${fmt(Number(c.revenue || 0))}</td>
         </tr>`).join('')
 
       const branchRows = d.branchBreakdown.map((b: any) => `
         <tr>
-          <td>${b.branchName}</td>
-          <td style="text-align:center">${b.totalOrders}</td>
-          <td style="text-align:right">${fmt(b.revenue)}</td>
+          <td>${esc(b.branchName)}</td>
+          <td style="text-align:center">${Number(b.totalOrders || 0)}</td>
+          <td style="text-align:right">${fmt(Number(b.revenue || 0))}</td>
         </tr>`).join('')
 
       const balanceRows = d.pendingBalances.slice(0, 30).map((o: any) => `
         <tr>
-          <td>${o.orderNumber}</td>
-          <td>${o.customerName}</td>
-          <td>${o.customerPhone}</td>
-          <td>${o.branchName}</td>
-          <td style="text-align:right">${fmt(o.totalAmount)}</td>
-          <td style="text-align:right">${fmt(o.paidAmount)}</td>
-          <td style="text-align:right; color:#c0392b; font-weight:bold">${fmt(o.balanceDue)}</td>
+          <td>${esc(o.orderNumber)}</td>
+          <td>${esc(o.customerName)}</td>
+          <td>${esc(o.customerPhone)}</td>
+          <td>${esc(o.branchName)}</td>
+          <td style="text-align:right">${fmt(Number(o.totalAmount || 0))}</td>
+          <td style="text-align:right">${fmt(Number(o.paidAmount || 0))}</td>
+          <td style="text-align:right; color:#c0392b; font-weight:bold">${fmt(Number(o.balanceDue || 0))}</td>
         </tr>`).join('')
 
       const html = `<!DOCTYPE html>
@@ -863,7 +870,7 @@ ${ d.pendingBalances.length > 0 ? `
                   </div>
                   <div className="text-right">
                     <span className="font-display font-bold text-lg text-rose-600">₹{item.balanceDue.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                    <a href={`/sales/orders`} className="block mt-1 text-[10px] font-bold uppercase tracking-wider text-[#C5A059] hover:underline">View Order &rarr;</a>
+                    <a href={`/admin/orders`} className="block mt-1 text-[10px] font-bold uppercase tracking-wider text-[#C5A059] hover:underline">View Order &rarr;</a>
                   </div>
                 </div>
               )) : (

@@ -265,6 +265,14 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
     }
 
     const updatedTask = await prisma.$transaction(async (tx) => {
+      const existingNotes =
+        vendorTask.notes && typeof vendorTask.notes === 'object' && !Array.isArray(vendorTask.notes)
+          ? (vendorTask.notes as Record<string, any>)
+          : {};
+      const nextNotes = safeMediaUrl
+        ? { ...existingNotes, proofMediaUrl: safeMediaUrl }
+        : undefined;
+
       const updateResult = await tx.vendorTask.updateMany({
         where: {
           id: params.id,
@@ -273,7 +281,8 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
         },
         data: {
           status: nextStatus,
-          vendorId: vendorTask.vendorId || user.id
+          vendorId: vendorTask.vendorId || user.id,
+          ...(nextNotes ? { notes: nextNotes as any } : {}),
         }
       });
 
@@ -321,6 +330,18 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
               tag: `vendor-pickup-vt-${vendorTask.id}`,
             }
           );
+          for (const driver of deliveryUsers) {
+            await prisma.inAppNotification.create({
+              data: {
+                eventId: `vendor-pickup-vt-${vendorTask.id}-${driver.id}`,
+                userId: driver.id,
+                title: `📦 Vendor Ready for Pickup`,
+                message: `${user.name || 'Vendor'} has "${vendorTask.vendorType || 'vendor item'}" ready. Collect and deliver to ${branchName}.`,
+                priority: 'HIGH',
+                linkUrl: '/driver',
+              }
+            }).catch(() => {});
+          }
         }
       } catch (notifErr) {
         console.warn('[vendor-task-ready] Push to drivers failed (non-fatal):', notifErr);

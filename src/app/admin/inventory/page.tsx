@@ -1126,7 +1126,18 @@ export default function InventoryPage() {
       setEodSubmitting(true);
       const targetBranch = selectedBranch !== "ALL" ? selectedBranch : (branches[0]?.id || "uma");
 
-      const dispositionsArray = Object.entries(eodDispositions).map(([batchId, info]) => ({
+      // Include explicit dispositions PLUS default 'DISCARD' for any untouched open Hot Bakes batch with leftovers
+      const openHotBakeBatches = batches.filter(
+        b => !(b as any).isClosed && b.isBarcodeTracked === false && (b.closingQty || 0) > 0 && (selectedBranch === "ALL" || ((b as any).branchId || b.branch?.id) === targetBranch)
+      );
+      const dispositionsMap: Record<string, { action: string; reason?: string }> = {};
+      for (const b of openHotBakeBatches) {
+        dispositionsMap[b.id] = { action: "DISCARD", reason: "EOD unsold hot bakes" };
+      }
+      for (const [batchId, info] of Object.entries(eodDispositions)) {
+        dispositionsMap[batchId] = info;
+      }
+      const dispositionsArray = Object.entries(dispositionsMap).map(([batchId, info]) => ({
         batchId,
         remainingQty: batches.find(b => b.id === batchId)?.closingQty || 0,
         action: info.action,
@@ -4261,7 +4272,7 @@ export default function InventoryPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Processed Batches:</span>
-                    <span className="font-bold text-foreground">{eodSuccessSummary.processedBatchesCount}</span>
+                    <span className="font-bold text-foreground">{eodSuccessSummary.closedBatchesCount ?? eodSuccessSummary.processedBatchesCount ?? 0}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Physical Cash Count:</span>

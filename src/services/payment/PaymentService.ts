@@ -77,8 +77,12 @@ export class PaymentService {
       receipt: order.orderNumber
     });
 
-    const isAdvance = amount < Number(order.totalAmount) - 0.01;
-    const paymentType = isAdvance ? ('ADVANCE' as const) : ('FULL' as const);
+    const paymentType =
+      alreadyPaid > 0.01
+        ? ('BALANCE' as const)
+        : amount < Number(order.totalAmount) - 0.01
+        ? ('ADVANCE' as const)
+        : ('FULL' as const);
 
     const existingPending = await prisma.payment.findFirst({
       where: { orderId, status: PaymentStatus.PENDING }

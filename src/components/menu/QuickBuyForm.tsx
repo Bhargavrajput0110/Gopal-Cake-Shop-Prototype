@@ -128,8 +128,8 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   };
 
   const [availableWeights, setAvailableWeights] = useState<any[]>(initialAvailableWeights);
-  const [selectedWeight, setSelectedWeight] = useState(() => getInitialState('selectedWeight', initialWeight || initialDefaultWeight));
-  const [selectedFlavour, setSelectedFlavour] = useState(() => getInitialState('selectedFlavour', initialFlavour || ''));
+  const [selectedWeight, setSelectedWeight] = useState(() => initialWeight || getInitialState('selectedWeight', initialDefaultWeight));
+  const [selectedFlavour, setSelectedFlavour] = useState(() => initialFlavour || getInitialState('selectedFlavour', ''));
   const [messageOnCake, setMessageOnCake] = useState(() => getInitialState('messageOnCake', ''));
   const [notes, setNotes] = useState(() => getInitialState('notes', ''));
   const [toast, setToast] = useState<{ id: string; title: string; message: string; variant: 'info' | 'success' | 'warning' } | null>(null);

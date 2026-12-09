@@ -111,10 +111,16 @@ export const useDriverStore = create<DriverState>()(
           })
           
           if (res && res.synced) {
-            // Remove successful ones from queue
-            const successIds = new Set(res.synced.filter(r => r.success).map(r => r.orderId))
+            // Prune strictly matched (orderId + action) pairs so later queued actions for the same order are never dropped
+            const successKeys = new Set(
+              res.synced
+                .filter((r: any) => r.success)
+                .map((r: any) => `${r.orderId}:${r.action || ''}`)
+            )
             set((s) => ({
-              offlineQueue: s.offlineQueue.filter(a => !successIds.has(a.orderId)),
+              offlineQueue: s.offlineQueue.filter(
+                (a) => !successKeys.has(`${a.orderId}:${a.action || ''}`) && !successKeys.has(`${a.orderId}:`)
+              ),
               lastSyncAt: Date.now()
             }))
           }

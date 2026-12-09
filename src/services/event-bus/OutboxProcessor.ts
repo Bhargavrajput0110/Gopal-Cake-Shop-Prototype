@@ -41,6 +41,20 @@ export class OutboxProcessor {
    * Returns the number of events successfully processed.
    */
   async poll(): Promise<{ processed: number; failed: number; dead: number }> {
+    // Recover any stale PROCESSING rows abandoned by a crashed/timed-out serverless worker (>5 min old)
+    const staleCutoff = new Date(Date.now() - 5 * 60 * 1000)
+    await prisma.outbox.updateMany({
+      where: {
+        status: 'PROCESSING',
+        retryCount: { lt: MAX_RETRIES },
+        occurredAt: { lt: staleCutoff }
+      },
+      data: {
+        status: 'FAILED',
+        error: 'Recovered from stale PROCESSING lock'
+      }
+    }).catch(() => {})
+
     const rows = await prisma.outbox.findMany({
       where: {
         status: { in: ['PENDING', 'FAILED'] },

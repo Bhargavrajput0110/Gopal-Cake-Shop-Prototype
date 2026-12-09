@@ -162,44 +162,85 @@ export class WebhookProcessor {
         }
       } 
       else if (payload.event === 'payment_link.paid') {
-        // Payment Link payment confirmed via webhook — safety net in case the
-        // callback redirect failed (customer closed browser after paying)
+        // Payment Link payment confirmed via webhook — atomic safety net if callback redirect failed
         const plEntity = payload.payload?.payment_link?.entity;
         const paymentId = payload.payload?.payment?.entity?.id;
         const amount = Number(plEntity?.amount_paid || 0) / 100; // paise -> rupees
         const orderId = plEntity?.notes?.orderId;
 
         if (orderId && paymentId && amount > 0) {
-          const order = await prisma.order.findUnique({ where: { id: orderId } });
-          if (order) {
+          let notifyCustomerId: string | null = null;
+          await prisma.$transaction(async (tx) => {
+            const order = await tx.order.findUnique({ where: { id: orderId } });
+            if (!order) return;
+
             const orderTotal = Number(order.totalAmount);
             const minAdvance = Math.ceil(orderTotal * 0.50);
             if (order.source === 'WEBSITE' && amount < minAdvance - 1) {
               throw new Error(`Payment Link paid amount ₹${amount} is below required 50% advance ₹${minAdvance}`);
             }
 
-            // Mark matching payment record SUCCESS (idempotent)
-            await prisma.payment.updateMany({
-              where: { orderId, status: 'PENDING', provider: 'RAZORPAY' },
-              data: { gatewayPaymentId: paymentId, status: 'SUCCESS', verifiedAt: new Date() },
-            });
-
-            if (order.status === 'DRAFT' || order.status === 'QUOTE_SENT' || order.status === 'QUOTE_DRAFT') {
-              const targetStatus = order.status === 'DRAFT' ? 'NEW' : 'WAITING_FOR_CHEF';
-              await prisma.order.update({
-                where: { id: orderId },
-                data: { status: targetStatus as any, type: 'ORDER' },
-              });
-            }
-
-            // Create LedgerEntry if not already created by callback
-            const existingLedger = await prisma.ledgerEntry.findUnique({
+            const existingLedger = await tx.ledgerEntry.findUnique({
               where: { referenceId: paymentId },
             });
-            if (!existingLedger) {
-              await LedgerAdapter.recordPayment(orderId, amount, 'RAZORPAY', paymentId);
-              await TimelineAdapter.logPaymentSuccess(orderId, order.status, `Payment Link paid (Webhook)`);
+            if (existingLedger) return; // Already settled by callback or prior webhook
+
+            await tx.payment.updateMany({
+              where: { orderId, status: { not: PaymentStatus.SUCCESS }, provider: 'RAZORPAY' },
+              data: { gatewayPaymentId: paymentId, status: PaymentStatus.SUCCESS, verifiedAt: new Date() },
+            });
+
+            const nextStatus =
+              order.status === 'DRAFT'
+                ? 'NEW'
+                : order.status === 'QUOTE_SENT' || order.status === 'QUOTE_DRAFT'
+                ? 'WAITING_FOR_CHEF'
+                : order.status;
+
+            if (nextStatus !== order.status) {
+              await tx.order.update({
+                where: { id: orderId },
+                data: { status: nextStatus as any, type: 'ORDER' },
+              });
+              if (order.status === 'DRAFT' && order.couponId) {
+                await tx.coupon.update({
+                  where: { id: order.couponId },
+                  data: { usedCount: { increment: 1 } }
+                }).catch(() => {});
+              }
             }
+
+            await tx.ledgerEntry.create({
+              data: {
+                orderId,
+                type: 'PAYMENT',
+                amount,
+                method: 'RAZORPAY',
+                status: 'SUCCESS',
+                referenceId: paymentId,
+                branchId: order.branchId,
+                notes: `Payment Link paid via webhook (${paymentId})`,
+              }
+            });
+
+            await tx.timeline.create({
+              data: {
+                orderId,
+                action: 'PAYMENT_CAPTURED',
+                status: nextStatus as any,
+                previousState: order.status,
+                nextState: nextStatus as any,
+                note: 'Payment Link paid (Webhook)',
+                eventType: 'PAYMENT_CAPTURED',
+                systemGenerated: true,
+              }
+            });
+
+            notifyCustomerId = order.customerId;
+          });
+
+          if (notifyCustomerId) {
+            await NotificationAdapter.sendPaymentSuccess(orderId, notifyCustomerId);
           }
         }
       }
@@ -209,26 +250,48 @@ export class WebhookProcessor {
         
         const payment = await this.repo.getPaymentByGatewayOrderId(gatewayOrderId);
         if (payment && payment.status !== PaymentStatus.SUCCESS) {
-          await this.repo.updatePayment(payment.id, {
-            status: PaymentStatus.FAILED,
-            failureReason: paymentEntity.error_description || 'Payment failed',
-          });
-
-          const order = await prisma.order.findUnique({ where: { id: payment.orderId }});
-          if (order) {
-            await TimelineAdapter.logPaymentFailed(payment.orderId, order.status, `Payment Failed (Webhook)`);
-            await NotificationAdapter.sendPaymentFailed(payment.orderId, order.customerId);
-            await prisma.auditLog.create({
+          let notifyCustomerId: string | null = null;
+          await prisma.$transaction(async (tx) => {
+            const claim = await tx.payment.updateMany({
+              where: { id: payment.id, status: PaymentStatus.PENDING },
               data: {
-                action: 'PAYMENT_FAILED',
-                reason: `Webhook payment failed: ${paymentEntity.error_description || 'Unknown error'}`,
-                actorId: null,
-                tableName: 'Payment',
-                recordId: payment.id,
-                newValue: { status: 'FAILED' },
-                oldValue: { status: 'PENDING' }
+                status: PaymentStatus.FAILED,
+                failureReason: paymentEntity.error_description || 'Payment failed',
               }
             });
+            if (claim.count === 0) return;
+
+            const order = await tx.order.findUnique({ where: { id: payment.orderId } });
+            if (order) {
+              notifyCustomerId = order.customerId;
+              await tx.timeline.create({
+                data: {
+                  orderId: payment.orderId,
+                  action: 'PAYMENT_FAILED',
+                  status: order.status,
+                  previousState: order.status,
+                  nextState: order.status,
+                  note: 'Payment Failed (Webhook)',
+                  eventType: 'PAYMENT_FAILED',
+                  systemGenerated: true,
+                }
+              });
+              await tx.auditLog.create({
+                data: {
+                  action: 'PAYMENT_FAILED',
+                  reason: `Webhook payment failed: ${paymentEntity.error_description || 'Unknown error'}`,
+                  actorId: null,
+                  tableName: 'Payment',
+                  recordId: payment.id,
+                  newValue: { status: 'FAILED' },
+                  oldValue: { status: 'PENDING' }
+                }
+              });
+            }
+          });
+
+          if (notifyCustomerId) {
+            await NotificationAdapter.sendPaymentFailed(payment.orderId, notifyCustomerId);
           }
         }
       }

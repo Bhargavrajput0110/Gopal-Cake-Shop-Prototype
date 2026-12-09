@@ -116,7 +116,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
           <div>
             <div className="flex items-center gap-2 mb-3">
               <span className="text-[10px] bg-muted text-foreground px-3 py-1.5 rounded-full font-bold tracking-wider uppercase border border-border">
-                {product.categoryId.replace("-", " ")}
+                {(product.categoryId || "Signature Cake").replace(/-/g, " ")}
               </span>
               {reviews.length > 0 && (
                 <span className="flex items-center gap-1 text-xs font-bold text-secondary bg-secondary/10 px-3 py-1.5 rounded-full">
@@ -156,8 +156,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
             <div className="space-y-1">
               <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">Ingredients & Allergens</h4>
               <p className="text-[11px] text-foreground/70 leading-relaxed font-medium">
-                Contains wheat flour (gluten), dairy products, and sugar. Baked in a facility that handles nuts and soy.
-                Eggless options are available on request during checkout.
+                100% Eggless Bakery. Contains wheat flour (gluten), dairy products, and sugar. Baked in a facility that handles nuts and soy.
               </p>
             </div>
           </div>

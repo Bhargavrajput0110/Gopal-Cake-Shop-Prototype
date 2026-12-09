@@ -97,9 +97,9 @@ export const POST = withApiHandler(async (ctx) => {
         })
       })
 
-      results.push({ orderId, success: true })
+      results.push({ orderId, action, success: true })
     } catch (err: any) {
-      results.push({ orderId, success: false, error: err.message })
+      results.push({ orderId, action, success: false, error: err.message })
     }
   }
 

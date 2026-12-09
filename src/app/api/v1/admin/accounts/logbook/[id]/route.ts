@@ -92,22 +92,44 @@ export const DELETE = withApiHandler(async (ctx) => {
 });
 
 export const PATCH = withApiHandler(async (ctx) => {
-  const { appRole, params, req } = ctx;
-  if (!appRole || !['ADMIN', 'MANAGER', 'SALESPERSON'].includes(appRole)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+  const { appRole, params, req, user } = ctx;
+  if (!appRole || !['ADMIN', 'MANAGER'].includes(appRole)) {
+    return NextResponse.json({ error: 'Only Admin or Manager can edit Khata logbook entries' }, { status: 403 });
   }
 
   const { id } = params;
   const body = await req.json();
+
+  const existing = await prisma.retailerLedgerEntry.findUnique({ where: { id } });
+  if (!existing) {
+    return NextResponse.json({ error: 'Entry not found' }, { status: 404 });
+  }
 
   const dataToUpdate: any = {};
   if (body.referenceNo !== undefined) dataToUpdate.referenceNo = body.referenceNo?.trim() || null;
   if (body.description !== undefined) dataToUpdate.description = body.description?.trim() || null;
   if (body.paymentMethod !== undefined) dataToUpdate.paymentMethod = body.paymentMethod as PaymentMethod;
 
-  const updated = await prisma.retailerLedgerEntry.update({
-    where: { id },
-    data: dataToUpdate,
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.retailerLedgerEntry.update({
+      where: { id },
+      data: dataToUpdate,
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: user?.id || null,
+        action: 'UPDATE_KHATA_ENTRY',
+        tableName: 'RetailerLedgerEntry',
+        recordId: id,
+        oldValue: {
+          referenceNo: existing.referenceNo,
+          description: existing.description,
+          paymentMethod: existing.paymentMethod,
+        },
+        newValue: dataToUpdate,
+      },
+    });
+    return row;
   });
 
   return NextResponse.json({
