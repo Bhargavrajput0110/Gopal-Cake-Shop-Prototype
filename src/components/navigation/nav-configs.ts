@@ -86,7 +86,20 @@ export const MANAGER_NAV_CONFIG: AppConfig = {
     {
       label: "Inventory",
       items: [
-        { name: "Bakery Inventory", href: "/admin/inventory", icon: ScanBarcode },
+        { name: "Bakery Inventory",    href: "/admin/inventory", icon: ScanBarcode },
+        { name: "Purchase Bills",      href: "/sales/purchases", icon: Receipt21 },
+      ],
+    },
+    {
+      label: "Sales Tasks",
+      items: [
+        { name: "Sales Overview",      href: "/sales",           icon: Activity },
+        { name: "Orders",              href: "/sales/orders",    icon: ClipboardText },
+        { name: "POS Terminal",        href: "/sales/pos",       icon: Shop },
+        { name: "Delivery Assignment", href: "/sales/delivery",  icon: Car },
+        { name: "Vendor Dispatch",     href: "/sales/vendors",   icon: TruckFast },
+        { name: "Payments",            href: "/sales/payments",  icon: Card },
+        { name: "Transfers",           href: "/sales/transfers", icon: ArrowSwapHorizontal },
       ],
     },
   ],
