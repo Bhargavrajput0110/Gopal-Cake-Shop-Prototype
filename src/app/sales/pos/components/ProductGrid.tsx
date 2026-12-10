@@ -287,32 +287,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                   </div>
                   <div className="p-4 w-full bg-white">
                     <p className="font-display font-bold text-lg text-foreground truncate transition-colors">Customize Cake</p>
-                    <p className="font-ui text-[10px] uppercase tracking-wider font-extrabold text-[var(--brand-deep-rose)] mt-1">Reference Images &amp; Custom Order</p>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => setSelectedProduct({
-                    id: 'custom-photo-cake',
-                    name: 'Photo Cake',
-                    basePrice: 700,
-                    thumbnail: 'https://images.unsplash.com/photo-1558301211-0d8c8ddee6ec?w=500&q=80',
-                    isPhotoCake: true,
-                    isCustomizable: false,
-                    requiredVendors: ['VENDOR_PHOTO'],
-                    category: { name: 'Photo Cakes' }
-                  })}
-                  className="flex flex-col text-left bg-purple-50 border border-purple-100 hover:bg-purple-100 hover:border-purple-300 rounded-2xl overflow-hidden transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] group shadow-sm"
-                >
-                  <div className="h-36 w-full bg-purple-900/10 flex items-center justify-center overflow-hidden relative">
-                    <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1558301211-0d8c8ddee6ec?w=500&q=80')] bg-cover bg-center opacity-40 mix-blend-multiply group-hover:scale-110 transition-transform duration-700" />
-                    <span className="relative z-10 font-ui text-[11px] text-white bg-purple-600 px-3.5 py-1.5 rounded-full font-black tracking-widest uppercase shadow-md flex items-center gap-1">
-                      📸 Photo Cake
-                    </span>
-                  </div>
-                  <div className="p-4 w-full bg-white">
-                    <p className="font-display font-bold text-lg text-foreground truncate transition-colors">Photo Cake</p>
-                    <p className="font-ui text-[10px] uppercase tracking-wider font-extrabold text-purple-600 mt-1">Upload Pictures for Edible Print</p>
+                    <p className="font-ui text-[10px] uppercase tracking-wider font-extrabold text-[var(--brand-deep-rose)] mt-1">Bespoke Custom Order</p>
                   </div>
                 </button>
               </div>
