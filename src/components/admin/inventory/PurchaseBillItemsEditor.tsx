@@ -7,6 +7,7 @@ import {
   INVENTORY_UNITS,
   getCategoryMeta,
 } from "@/lib/inventory/inventory-categories";
+import { GST_SLABS, getDefaultGstRateForCategory } from "@/lib/inventory/gst-rules";
 import type { RawInventoryItem } from "./RawInventoryExplorer";
 
 export interface PurchaseLineDraft {
@@ -17,6 +18,7 @@ export interface PurchaseLineDraft {
   unit: string;
   qty: string;
   unitCost: string;
+  gstRate: number;
   isNewCustom: boolean;
 }
 
@@ -29,6 +31,7 @@ export function createEmptyPurchaseLine(): PurchaseLineDraft {
     unit: "kg",
     qty: "",
     unitCost: "",
+    gstRate: 5,
     isNewCustom: false,
   };
 }
@@ -50,6 +53,7 @@ interface PurchaseBillItemsEditorProps {
   branches?: BranchOption[];
   isSales?: boolean;
   lockedBranchName?: string;
+  gstEnabled?: boolean;
 }
 
 export default function PurchaseBillItemsEditor({
@@ -63,6 +67,7 @@ export default function PurchaseBillItemsEditor({
   branches: externalBranches,
   isSales = false,
   lockedBranchName,
+  gstEnabled = false,
 }: PurchaseBillItemsEditorProps) {
   const [internalItems, setInternalItems] = useState<RawInventoryItem[]>([]);
   const [internalBranches, setInternalBranches] = useState<BranchOption[]>([]);
@@ -200,6 +205,7 @@ export default function PurchaseBillItemsEditor({
       category: t.category,
       unit: t.unit,
       unitCost: entry.branchCost > 0 ? String(entry.branchCost) : "",
+      gstRate: getDefaultGstRateForCategory(t.category, t.name),
       isNewCustom: false,
     });
     setPickerQueries((prev) => ({ ...prev, [rowKey]: t.name }));
@@ -211,6 +217,7 @@ export default function PurchaseBillItemsEditor({
     updateLine(rowKey, {
       rawIngredientId: null,
       name: clean,
+      gstRate: getDefaultGstRateForCategory("Basic Baking Ingredients", clean),
       isNewCustom: true,
     });
     setOpenPickerKey(null);
@@ -430,7 +437,12 @@ export default function PurchaseBillItemsEditor({
                           </label>
                           <select
                             value={line.category}
-                            onChange={(e) => updateLine(line.key, { category: e.target.value })}
+                            onChange={(e) =>
+                              updateLine(line.key, {
+                                category: e.target.value,
+                                gstRate: getDefaultGstRateForCategory(e.target.value, line.name),
+                              })
+                            }
                             className="w-full px-2.5 py-1.5 rounded-xl bg-[#FAF5EE] dark:bg-zinc-900 border border-[#E8D5C4] dark:border-zinc-700 text-xs font-bold text-foreground"
                           >
                             {INVENTORY_SUPER_GROUPS.map((group) => (
@@ -463,8 +475,8 @@ export default function PurchaseBillItemsEditor({
                       </div>
                     )}
 
-                    {/* Quantity, Rate & Stock Preview */}
-                    <div className="grid grid-cols-3 gap-2 items-end">
+                    {/* Quantity, Rate, GST Slab & Stock Preview */}
+                    <div className={`grid ${gstEnabled ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"} gap-2 items-end`}>
                       <div>
                         <label className="text-[10px] font-bold text-muted-foreground block mb-1">
                           Qty ({line.unit || "pcs"}) *
@@ -495,8 +507,27 @@ export default function PurchaseBillItemsEditor({
                         />
                       </div>
 
+                      {gstEnabled && (
+                        <div>
+                          <label className="text-[10px] font-bold text-amber-700 dark:text-amber-400 block mb-1">
+                            GST %
+                          </label>
+                          <select
+                            value={line.gstRate ?? 5}
+                            onChange={(e) => updateLine(line.key, { gstRate: Number(e.target.value) })}
+                            className="w-full px-2 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs sm:text-sm font-black text-amber-900 dark:text-amber-200 focus:outline-none focus:border-amber-500"
+                          >
+                            {GST_SLABS.map((slab) => (
+                              <option key={slab} value={slab}>
+                                {slab}% {slab === 0 ? "(Exempt)" : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
                       <div className="text-right p-1.5 rounded-xl bg-[#FAF5EE] dark:bg-zinc-900 border border-[#E8D5C4]/70 dark:border-zinc-800">
-                        <div className="text-[10px] text-muted-foreground">Line Total</div>
+                        <div className="text-[10px] text-muted-foreground">Line Base</div>
                         <div className="text-xs sm:text-sm font-black text-foreground">
                           ₹{lineTotal.toLocaleString("en-IN")}
                         </div>

@@ -6,6 +6,11 @@ import PurchaseBillItemsEditor, {
   createEmptyPurchaseLine,
   type PurchaseLineDraft,
 } from "./PurchaseBillItemsEditor";
+import {
+  calculatePurchaseGst,
+  type GstPriceMode,
+  type GstSupplyType,
+} from "@/lib/inventory/gst-rules";
 import type { RawInventoryItem } from "./RawInventoryExplorer";
 
 interface VendorOption {
@@ -62,6 +67,10 @@ export default function VendorPurchaseBillModal({
     defaultBranchId === "ALL" ? "CENTRAL" : defaultBranchId || "CENTRAL"
   );
   const [lines, setLines] = useState<PurchaseLineDraft[]>([createEmptyPurchaseLine()]);
+  const [gstEnabled, setGstEnabled] = useState<boolean>(true);
+  const [gstSupplyType, setGstSupplyType] = useState<GstSupplyType>("INTRA_STATE");
+  const [gstPriceMode, setGstPriceMode] = useState<GstPriceMode>("EXCLUSIVE");
+  const [vendorGstin, setVendorGstin] = useState<string>("");
   const [billAmount, setBillAmount] = useState("");
   const [amountManuallyEdited, setAmountManuallyEdited] = useState(false);
 
@@ -106,16 +115,23 @@ export default function VendorPurchaseBillModal({
     };
   }, [open, defaultBranchId, externalVendors]);
 
-  const itemsTotal = useMemo(
+  const gstSummary = useMemo(
     () =>
-      lines.reduce((sum, l) => {
-        const q = Number(l.qty);
-        const r = Number(l.unitCost);
-        if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(r) || r < 0) return sum;
-        return sum + q * r;
-      }, 0),
-    [lines]
+      calculatePurchaseGst({
+        lines: lines.map((l) => ({
+          qty: Number(l.qty) || 0,
+          unitCost: Number(l.unitCost) || 0,
+          gstRate: l.gstRate ?? 5,
+        })),
+        gstEnabled,
+        gstSupplyType,
+        gstPriceMode,
+        vendorGstin,
+      }),
+    [lines, gstEnabled, gstSupplyType, gstPriceMode, vendorGstin]
   );
+
+  const itemsTotal = gstSummary.grandTotal;
 
   useEffect(() => {
     if (!amountManuallyEdited && itemsTotal > 0) {
@@ -139,14 +155,18 @@ export default function VendorPurchaseBillModal({
     }
 
     const validItems = lines
-      .filter((l) => l.name.trim() && Number(l.qty) > 0)
-      .map((l) => ({
-        rawIngredientId: l.rawIngredientId,
-        name: l.name.trim(),
-        category: l.category,
-        unit: l.unit,
-        qty: Number(l.qty),
-        unitCost: Number(l.unitCost) || 0,
+      .map((l, idx) => ({ line: l, calc: gstSummary.lines[idx] }))
+      .filter(({ line }) => line.name.trim() && Number(line.qty) > 0)
+      .map(({ line, calc }) => ({
+        rawIngredientId: line.rawIngredientId,
+        name: line.name.trim(),
+        category: line.category,
+        unit: line.unit,
+        qty: Number(line.qty),
+        unitCost: Number(line.unitCost) || 0,
+        gstRate: gstEnabled ? (line.gstRate ?? 0) : 0,
+        taxableAmount: calc?.taxableAmount ?? 0,
+        gstAmount: calc?.gstAmount ?? 0,
       }));
 
     if (validItems.length === 0) {
@@ -180,6 +200,18 @@ export default function VendorPurchaseBillModal({
           inventoryBranchId: targetBranchId,
           addToInventory: true,
           purchaseItems: validItems,
+          gstDetails: {
+            gstEnabled,
+            gstSupplyType,
+            gstPriceMode,
+            taxableAmount: gstSummary.taxableAmount,
+            cgstAmount: gstSummary.cgstAmount,
+            sgstAmount: gstSummary.sgstAmount,
+            igstAmount: gstSummary.igstAmount,
+            totalGst: gstSummary.totalGst,
+            grandTotal: finalAmount,
+            vendorGstin: vendorGstin.trim().toUpperCase() || undefined,
+          },
           markPaidImmediately,
         }),
       });
@@ -195,11 +227,12 @@ export default function VendorPurchaseBillModal({
       setBillAmount("");
       setAmountManuallyEdited(false);
       setReferenceNo("");
+      setVendorGstin("");
       setNotes("");
       setMarkPaidImmediately(false);
       onClose();
       await onSaved(
-        `Added ${validItems.length} item(s) to ${branchLabel} & recorded ₹${finalAmount.toLocaleString("en-IN")} purchase bill.`
+        `Added ${validItems.length} item(s) to ${branchLabel} & recorded ₹${finalAmount.toLocaleString("en-IN")} purchase bill${gstEnabled && gstSummary.totalGst > 0 ? ` (incl. ₹${gstSummary.totalGst.toLocaleString("en-IN")} GST)` : ""} in Accounts Ledger.`
       );
     } catch (err: any) {
       setErrorMsg(err?.message || "Network error saving purchase bill.");
@@ -320,7 +353,109 @@ export default function VendorPurchaseBillModal({
             branches={branches}
             isSales={isSales}
             lockedBranchName={lockedBranchName}
+            gstEnabled={gstEnabled}
           />
+
+          {/* Indian GST Rules & Live Tax Breakdown */}
+          <div className="rounded-2xl border border-amber-300/80 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 cursor-pointer font-black text-amber-950 dark:text-amber-200 text-xs">
+                <input
+                  type="checkbox"
+                  checked={gstEnabled}
+                  onChange={(e) => {
+                    setGstEnabled(e.target.checked);
+                    setAmountManuallyEdited(false);
+                  }}
+                  className="w-4 h-4 accent-amber-600 rounded cursor-pointer"
+                />
+                <span>🇮🇳 Apply Indian GST Rules (Auto-Calculates CGST / SGST / IGST)</span>
+              </label>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white dark:bg-zinc-900 border border-amber-300/70 text-amber-800 dark:text-amber-300">
+                {gstEnabled ? "GST Tax Invoice" : "Non-GST / Unregistered"}
+              </span>
+            </div>
+
+            {gstEnabled && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900/80 dark:text-amber-300 block mb-1">
+                      Supply Type
+                    </label>
+                    <select
+                      value={gstSupplyType}
+                      onChange={(e) => setGstSupplyType(e.target.value as GstSupplyType)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-amber-300/80 dark:border-amber-800 font-bold text-xs text-foreground"
+                    >
+                      <option value="INTRA_STATE">Gujarat (CGST + SGST)</option>
+                      <option value="INTER_STATE">Outside Gujarat (IGST)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900/80 dark:text-amber-300 block mb-1">
+                      Item Rate Mode
+                    </label>
+                    <select
+                      value={gstPriceMode}
+                      onChange={(e) => {
+                        setGstPriceMode(e.target.value as GstPriceMode);
+                        setAmountManuallyEdited(false);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-amber-300/80 dark:border-amber-800 font-bold text-xs text-foreground"
+                    >
+                      <option value="EXCLUSIVE">GST Extra (Add on rate)</option>
+                      <option value="INCLUSIVE">GST Included in rate</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900/80 dark:text-amber-300 block mb-1">
+                      Supplier GSTIN (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={15}
+                      placeholder="e.g. 24ABCDE1234F1Z5"
+                      value={vendorGstin}
+                      onChange={(e) => setVendorGstin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                      className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-amber-300/80 dark:border-amber-800 font-mono font-bold text-xs text-foreground uppercase"
+                    />
+                  </div>
+                </div>
+
+                {/* Live GST Summary Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-amber-300/60 dark:border-amber-800/50 text-xs">
+                  <div className="bg-white/90 dark:bg-zinc-900 rounded-xl px-2.5 py-2 border border-amber-200/80">
+                    <div className="text-[10px] text-muted-foreground font-bold">Taxable Value</div>
+                    <div className="font-black text-foreground">₹{gstSummary.taxableAmount.toLocaleString("en-IN")}</div>
+                  </div>
+                  {gstSupplyType === "INTRA_STATE" ? (
+                    <>
+                      <div className="bg-white/90 dark:bg-zinc-900 rounded-xl px-2.5 py-2 border border-amber-200/80">
+                        <div className="text-[10px] text-muted-foreground font-bold">CGST</div>
+                        <div className="font-black text-amber-800 dark:text-amber-300">₹{gstSummary.cgstAmount.toLocaleString("en-IN")}</div>
+                      </div>
+                      <div className="bg-white/90 dark:bg-zinc-900 rounded-xl px-2.5 py-2 border border-amber-200/80">
+                        <div className="text-[10px] text-muted-foreground font-bold">SGST</div>
+                        <div className="font-black text-amber-800 dark:text-amber-300">₹{gstSummary.sgstAmount.toLocaleString("en-IN")}</div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="col-span-2 bg-white/90 dark:bg-zinc-900 rounded-xl px-2.5 py-2 border border-amber-200/80">
+                      <div className="text-[10px] text-muted-foreground font-bold">IGST (Inter-State)</div>
+                      <div className="font-black text-amber-800 dark:text-amber-300">₹{gstSummary.igstAmount.toLocaleString("en-IN")}</div>
+                    </div>
+                  )}
+                  <div className="bg-emerald-50 dark:bg-emerald-950/40 rounded-xl px-2.5 py-2 border border-emerald-300/80">
+                    <div className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold">Grand Total</div>
+                    <div className="font-black text-emerald-900 dark:text-emerald-200">₹{gstSummary.grandTotal.toLocaleString("en-IN")}</div>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
 
           {/* Bill Total, Invoice No, Payment */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

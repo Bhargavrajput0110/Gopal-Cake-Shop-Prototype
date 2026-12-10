@@ -1,5 +1,19 @@
 import { Prisma } from '@prisma/client';
 import { BRANCHES } from '@/lib/branches';
+import { formatGstLedgerTag, type GstPriceMode, type GstSupplyType } from '@/lib/inventory/gst-rules';
+
+export interface PurchaseBillGstDetails {
+  gstEnabled?: boolean;
+  gstSupplyType?: GstSupplyType;
+  gstPriceMode?: GstPriceMode;
+  taxableAmount?: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
+  totalGst?: number;
+  grandTotal?: number;
+  vendorGstin?: string;
+}
 
 export interface DbBranchSummary {
   id: string;
@@ -80,6 +94,9 @@ export interface PurchaseBillLineInput {
   qty: number;
   unit?: string | null;
   unitCost?: number | null;
+  gstRate?: number | null;
+  taxableAmount?: number | null;
+  gstAmount?: number | null;
   bestBeforeDate?: string | null;
 }
 
@@ -91,6 +108,9 @@ export interface SyncedPurchaseItemRecord {
   qty: number;
   unitCost: number;
   totalCost: number;
+  gstRate?: number;
+  taxableAmount?: number;
+  gstAmount?: number;
   branchId: string | null;
 }
 
@@ -133,6 +153,9 @@ export function normalizePurchaseBillItems(rawItems: unknown): PurchaseBillLineI
       qty: Number(qty.toFixed(3)),
       unit: typeof row.unit === 'string' && row.unit.trim() ? row.unit.trim() : null,
       unitCost: Number(unitCost.toFixed(2)),
+      gstRate: Number.isFinite(Number(row.gstRate)) && Number(row.gstRate) >= 0 ? Number(row.gstRate) : null,
+      taxableAmount: Number.isFinite(Number(row.taxableAmount)) && Number(row.taxableAmount) >= 0 ? Number(Number(row.taxableAmount).toFixed(2)) : null,
+      gstAmount: Number.isFinite(Number(row.gstAmount)) && Number(row.gstAmount) >= 0 ? Number(Number(row.gstAmount).toFixed(2)) : null,
       bestBeforeDate: typeof row.bestBeforeDate === 'string' && row.bestBeforeDate.trim()
         ? row.bestBeforeDate.trim()
         : null,
@@ -223,6 +246,9 @@ export async function applyPurchaseItemsToBranchInventory(
         qty: item.qty,
         unitCost: rate > 0 ? rate : Number(updated.costPerUnit),
         totalCost,
+        ...(item.gstRate !== null && item.gstRate !== undefined ? { gstRate: item.gstRate } : {}),
+        ...(item.taxableAmount !== null && item.taxableAmount !== undefined ? { taxableAmount: item.taxableAmount } : {}),
+        ...(item.gstAmount !== null && item.gstAmount !== undefined ? { gstAmount: item.gstAmount } : {}),
         branchId: updated.branchId ?? null,
       });
     } else {
@@ -258,6 +284,9 @@ export async function applyPurchaseItemsToBranchInventory(
         qty: item.qty,
         unitCost: rate,
         totalCost,
+        ...(item.gstRate !== null && item.gstRate !== undefined ? { gstRate: item.gstRate } : {}),
+        ...(item.taxableAmount !== null && item.taxableAmount !== undefined ? { taxableAmount: item.taxableAmount } : {}),
+        ...(item.gstAmount !== null && item.gstAmount !== undefined ? { gstAmount: item.gstAmount } : {}),
         branchId: created.branchId ?? null,
       });
     }
@@ -320,6 +349,7 @@ export interface RecordLedgerEntryWithInventoryParams {
   description?: string | null;
   targetBranchId: string | null;
   normalizedItems: PurchaseBillLineInput[];
+  gstDetails?: PurchaseBillGstDetails | null;
   markPaidImmediately?: boolean;
   createdById?: string | null;
 }
@@ -407,11 +437,9 @@ export async function recordLedgerEntryWithInventoryTx(
   const autoDesc = inventorySynced
     ? formatPurchaseItemsDescription(syncedItems, branchLabel)
     : null;
-  const finalDescription = params.description?.trim()
-    ? autoDesc
-      ? `${params.description.trim()} • ${autoDesc}`
-      : params.description.trim()
-    : autoDesc;
+  const gstTag = params.gstDetails ? formatGstLedgerTag(params.gstDetails) : '';
+  const descParts = [params.description?.trim(), gstTag, autoDesc].filter(Boolean);
+  const finalDescription = descParts.length > 0 ? descParts.join(' • ') : null;
 
   const finalBalance =
     params.type === 'BILLING' && params.markPaidImmediately ? currentBalance : balanceAfterBill;

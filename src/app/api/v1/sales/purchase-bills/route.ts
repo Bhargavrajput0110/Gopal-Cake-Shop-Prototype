@@ -171,6 +171,7 @@ export const POST = withApiHandler(async (ctx) => {
     description,
     inventoryBranchId: requestedBranchId,
     purchaseItems: rawPurchaseItems,
+    gstDetails,
     markPaidImmediately = false,
   } = body;
 
@@ -226,6 +227,7 @@ export const POST = withApiHandler(async (ctx) => {
         description,
         targetBranchId: resolvedBranch.id,
         normalizedItems,
+        gstDetails: gstDetails && typeof gstDetails === 'object' ? gstDetails : null,
         markPaidImmediately,
         createdById: user?.id || null,
       }),

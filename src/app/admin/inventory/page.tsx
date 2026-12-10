@@ -1455,6 +1455,18 @@ export default function InventoryPage() {
               </button>
             )}
 
+            {canRaw && (
+              <button
+                type="button"
+                onClick={() => setShowPurchaseBillModal(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold text-xs border border-amber-300/80 transition-all active:scale-95"
+                title="Record GST vendor purchase bill to auto-add stock & post to Accounts Ledger"
+              >
+                <span>🧾</span>
+                <span>Add GST Bill</span>
+              </button>
+            )}
+
             {canReportDamage && (
               <button
                 onClick={() => setShowWastageModal(true)}
