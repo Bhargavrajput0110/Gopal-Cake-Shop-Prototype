@@ -26,6 +26,11 @@ export function PushNotificationManager() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    try {
+      if (sessionStorage.getItem('gcs_push_banner_dismissed') === '1') {
+        setIsDismissed(true);
+      }
+    } catch {}
     if ('serviceWorker' in navigator && 'PushManager' in window) {
       setIsSupported(true);
       setPermission(Notification.permission);
@@ -130,7 +135,7 @@ export function PushNotificationManager() {
 
   return (
     <div
-      className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-primary text-primary-foreground p-4 rounded-2xl shadow-2xl z-[99999] flex flex-col gap-2 animate-in slide-in-from-bottom-5"
+      className="fixed bottom-20 md:bottom-4 left-3 right-3 md:left-auto md:right-4 md:w-96 bg-primary text-primary-foreground p-3.5 sm:p-4 rounded-2xl shadow-2xl z-40 flex flex-col gap-2 animate-in slide-in-from-bottom-5"
       style={{ pointerEvents: 'all' }}
     >
       <div className="flex items-center justify-between gap-3">
@@ -150,8 +155,11 @@ export function PushNotificationManager() {
         <p className="text-xs font-bold opacity-90 text-center bg-black/20 rounded-xl py-1.5 px-3">{statusMsg}</p>
       )}
       <button
-        onClick={() => setIsDismissed(true)}
-        className="text-[10px] opacity-50 hover:opacity-100 text-center underline transition-opacity"
+        onClick={() => {
+          setIsDismissed(true);
+          try { sessionStorage.setItem('gcs_push_banner_dismissed', '1'); } catch {}
+        }}
+        className="text-[10px] opacity-60 hover:opacity-100 text-center underline transition-opacity cursor-pointer"
       >
         Dismiss
       </button>

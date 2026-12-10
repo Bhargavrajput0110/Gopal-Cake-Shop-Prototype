@@ -8,6 +8,7 @@ import { SearchNormal1, CloseSquare, ArrowSwapHorizontal, ArchiveBook, Send, Tru
 import { motion, AnimatePresence } from "framer-motion";
 import { BackButton } from "@/components/ui/BackButton";
 import { toBranchShortName, toBranchId } from "@/lib/branches";
+import { getISTDateKey, shiftISTDateKey } from "@/lib/formatTime";
 
 const fetcher = (url: string) => fetch(url).then(r => r.json());
 
@@ -95,14 +96,11 @@ function toLocalInputValue(d: Date): string {
 export default function BranchTransferPage() {
   const [activeTab, setActiveTab] = useState<"local" | "outgoing" | "incoming">("local");
   const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState<"TODAY" | "TOMORROW" | "PICK_DATE">("TODAY");
-  const [pickedDate, setPickedDate] = useState<string>(() => {
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  });
+  const [dateFilter, setDateFilter] = useState<"TODAY" | "YESTERDAY" | "TOMORROW" | "ALL" | "PICK_DATE">("TODAY");
+  const [pickedDate, setPickedDate] = useState<string>(() => getISTDateKey(new Date()));
+  const [timeSlot, setTimeSlot] = useState<"ALL" | "MORNING" | "AFTERNOON" | "EVENING" | "NIGHT" | "CUSTOM">("ALL");
+  const [fromTime, setFromTime] = useState<string>("09:00");
+  const [toTime, setToTime] = useState<string>("21:00");
 
   const { data: session } = useSession();
   const activeBranch = (session?.user as any)?.branchId || "";
@@ -120,6 +118,7 @@ export default function BranchTransferPage() {
 
   const rawOrders = ordersData?.data || (Array.isArray(ordersData) ? ordersData : []);
   const outgoingTransfers = Array.isArray(outgoing) ? outgoing : [];
+  const incomingTransfers = Array.isArray(incoming) ? incoming : [];
   // Exclude orders that already have a PENDING or IN_TRANSIT transfer
   const activeTransferOrderIds = new Set(
     outgoingTransfers
@@ -130,53 +129,101 @@ export default function BranchTransferPage() {
     TRANSFERABLE_STATUSES.includes(o.status) && !activeTransferOrderIds.has(o.id)
   );
 
-  // Date helper & calculations
-  const getOrderDateStr = (order: any): string => {
-    const val = order.targetDate || order.timeTarget || order.pickupTime;
-    if (!val) return "";
+  // IST Date & Time helpers
+  const getISTHourMinute = (val: any): { hour: number; minute: number } | null => {
+    if (!val) return null;
     const d = new Date(val);
-    if (isNaN(d.getTime())) return "";
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    if (isNaN(d.getTime())) return null;
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(d);
+    const hour = Number(parts.find((p) => p.type === "hour")?.value ?? 0) % 24;
+    const minute = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+    return { hour, minute };
   };
 
-  const todayStr = (() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  })();
+  const getOrderTimestamp = (order: any): any =>
+    order?.targetDate || order?.timeTarget || order?.pickupTime || order?.createdAt || null;
 
-  const tomorrowStr = (() => {
-    const d = new Date(Date.now() + 86400000);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  })();
+  const getTransferTimestamp = (t: any): any =>
+    t?.order?.targetDate || t?.order?.timeTarget || t?.createdAt || null;
 
-  const todayCount = localOrders.filter((o: any) => {
-    const dStr = getOrderDateStr(o);
-    return dStr === todayStr || (!dStr && o.status !== "COMPLETED");
-  }).length;
+  const getDateKeyFromVal = (val: any): string => (val ? getISTDateKey(val) : "");
 
-  const tomorrowCount = localOrders.filter((o: any) => getOrderDateStr(o) === tomorrowStr).length;
-  const pickedDateCount = localOrders.filter((o: any) => getOrderDateStr(o) === pickedDate).length;
+  const todayStr = getISTDateKey(new Date());
+  const yesterdayStr = shiftISTDateKey(todayStr, -1);
+  const tomorrowStr = shiftISTDateKey(todayStr, 1);
 
-  const dateFilteredOrders = localOrders.filter((o: any) => {
-    const dStr = getOrderDateStr(o);
+  const matchesDateSelection = (val: any, fallbackUnscheduledToday = false): boolean => {
+    if (dateFilter === "ALL") return true;
+    const dStr = getDateKeyFromVal(val);
     if (dateFilter === "TODAY") {
-      return dStr === todayStr || (!dStr && o.status !== "COMPLETED");
+      return dStr === todayStr || (fallbackUnscheduledToday && !dStr);
     }
-    if (dateFilter === "TOMORROW") {
-      return dStr === tomorrowStr;
-    }
-    if (dateFilter === "PICK_DATE") {
-      return dStr === pickedDate;
+    if (dateFilter === "YESTERDAY") return dStr === yesterdayStr;
+    if (dateFilter === "TOMORROW") return dStr === tomorrowStr;
+    if (dateFilter === "PICK_DATE") return dStr === pickedDate;
+    return true;
+  };
+
+  const matchesTimeSelection = (val: any): boolean => {
+    if (timeSlot === "ALL") return true;
+    const hm = getISTHourMinute(val);
+    if (!hm) return false;
+    const mins = hm.hour * 60 + hm.minute;
+    if (timeSlot === "MORNING") return mins >= 360 && mins < 720;
+    if (timeSlot === "AFTERNOON") return mins >= 720 && mins < 1020;
+    if (timeSlot === "EVENING") return mins >= 1020 && mins < 1260;
+    if (timeSlot === "NIGHT") return mins >= 1260 || mins < 360;
+    if (timeSlot === "CUSTOM") {
+      const [fh, fm] = fromTime.split(":").map(Number);
+      const [th, tm] = toTime.split(":").map(Number);
+      if (isNaN(fh) || isNaN(fm) || isNaN(th) || isNaN(tm)) return true;
+      const startMins = fh * 60 + fm;
+      const endMins = th * 60 + tm;
+      if (startMins <= endMins) return mins >= startMins && mins <= endMins;
+      return mins >= startMins || mins <= endMins;
     }
     return true;
+  };
+
+  const activeTabItemsForCounts: Array<{ ts: any; fallbackToday: boolean }> =
+    activeTab === "local"
+      ? localOrders.map((o: any) => ({ ts: getOrderTimestamp(o), fallbackToday: o.status !== "COMPLETED" }))
+      : activeTab === "outgoing"
+      ? outgoingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fallbackToday: false }))
+      : incomingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fallbackToday: false }));
+
+  const todayCount = activeTabItemsForCounts.filter((x) => {
+    const dStr = getDateKeyFromVal(x.ts);
+    return dStr === todayStr || (x.fallbackToday && !dStr);
+  }).length;
+  const yesterdayCount = activeTabItemsForCounts.filter((x) => getDateKeyFromVal(x.ts) === yesterdayStr).length;
+  const tomorrowCount = activeTabItemsForCounts.filter((x) => getDateKeyFromVal(x.ts) === tomorrowStr).length;
+  const pickedDateCount = activeTabItemsForCounts.filter((x) => getDateKeyFromVal(x.ts) === pickedDate).length;
+  const allDatesCount = activeTabItemsForCounts.length;
+
+  const dateFilteredOrders = localOrders.filter((o: any) => {
+    const ts = getOrderTimestamp(o);
+    return matchesDateSelection(ts, o.status !== "COMPLETED") && matchesTimeSelection(ts);
+  });
+
+  const dateFilteredOutgoing = outgoingTransfers.filter((t: any) => {
+    const ts = getTransferTimestamp(t);
+    return matchesDateSelection(ts, false) && matchesTimeSelection(ts);
+  });
+
+  const dateFilteredIncoming = incomingTransfers.filter((t: any) => {
+    const ts = getTransferTimestamp(t);
+    return matchesDateSelection(ts, false) && matchesTimeSelection(ts);
   });
 
   const filteredActiveOrders = dateFilteredOrders.filter((o: any) => matchesOrderQuery(o, search));
-  const filteredOutgoing = outgoingTransfers.filter((t: any) => matchesTransferQuery(t, search));
-  const filteredIncoming = Array.isArray(incoming) ? incoming.filter((t: any) => matchesTransferQuery(t, search)) : [];
+  const filteredOutgoing = dateFilteredOutgoing.filter((t: any) => matchesTransferQuery(t, search));
+  const filteredIncoming = dateFilteredIncoming.filter((t: any) => matchesTransferQuery(t, search));
 
   const handleRefresh = () => {
     mutateOrders();
@@ -221,60 +268,53 @@ export default function BranchTransferPage() {
           className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "outgoing" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
           <TruckFast color="currentColor" className="w-4 h-4" /> Outgoing
-          {outgoing?.length > 0 && <span className="bg-orange-500 text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{outgoing.length}</span>}
+          {dateFilteredOutgoing.length > 0 && <span className="bg-orange-500 text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{dateFilteredOutgoing.length}</span>}
         </button>
         <button
           onClick={() => setActiveTab("incoming")}
           className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "incoming" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
           <ArchiveBook color="currentColor" className="w-4 h-4" /> Incoming
-          {incoming?.length > 0 && <span className="bg-[#C5A059] text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{incoming.length}</span>}
+          {dateFilteredIncoming.length > 0 && <span className="bg-[#C5A059] text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{dateFilteredIncoming.length}</span>}
         </button>
       </div>
 
-      {/* Date Filter Bar for Transfer an Order */}
-      {activeTab === "local" && (
-        <div className="flex flex-wrap items-center gap-2 bg-[#FFF8F0]/80 p-2.5 rounded-2xl border border-[#C5A059]/30 shadow-xs">
+      {/* Unified Date & Time Filter Bar (Works on Transfer an Order, Outgoing & Incoming) */}
+      <div className="bg-[#FFF8F0]/80 p-3 rounded-2xl border border-[#C5A059]/30 shadow-xs space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#3E2723]/70 mr-1">
             <Calendar color="currentColor" size={15} className="text-[#C5A059]" />
-            <span>Delivery Date:</span>
+            <span>Date:</span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setDateFilter("TODAY")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              dateFilter === "TODAY"
-                ? "bg-[#3E2723] text-white shadow-sm"
-                : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border border-[#C5A059]/30"
-            }`}
-          >
-            <span>Today</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-              dateFilter === "TODAY" ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
-            }`}>
-              {todayCount}
-            </span>
-          </button>
+          {(
+            [
+              { id: "TODAY", label: "Today", count: todayCount },
+              { id: "YESTERDAY", label: "Yesterday", count: yesterdayCount },
+              { id: "TOMORROW", label: "Tomorrow", count: tomorrowCount },
+              { id: "ALL", label: "All Dates", count: allDatesCount },
+            ] as const
+          ).map((df) => (
+            <button
+              key={df.id}
+              type="button"
+              onClick={() => setDateFilter(df.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                dateFilter === df.id
+                  ? "bg-[#3E2723] text-white shadow-sm"
+                  : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border border-[#C5A059]/30"
+              }`}
+            >
+              <span>{df.label}</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                dateFilter === df.id ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
+              }`}>
+                {df.count}
+              </span>
+            </button>
+          ))}
 
-          <button
-            type="button"
-            onClick={() => setDateFilter("TOMORROW")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              dateFilter === "TOMORROW"
-                ? "bg-[#3E2723] text-white shadow-sm"
-                : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border border-[#C5A059]/30"
-            }`}
-          >
-            <span>Tomorrow</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-              dateFilter === "TOMORROW" ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
-            }`}>
-              {tomorrowCount}
-            </span>
-          </button>
-
-          <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border transition-all ${
+          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
             dateFilter === "PICK_DATE"
               ? "bg-[#3E2723] text-white border-[#3E2723] shadow-sm"
               : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border-[#C5A059]/30"
@@ -284,7 +324,7 @@ export default function BranchTransferPage() {
               onClick={() => setDateFilter("PICK_DATE")}
               className="text-xs font-bold flex items-center gap-1 cursor-pointer"
             >
-              <span>Pick a date:</span>
+              <span>Pick:</span>
             </button>
             <input
               type="date"
@@ -304,7 +344,69 @@ export default function BranchTransferPage() {
             </span>
           </div>
         </div>
-      )}
+
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#C5A059]/20">
+          <span className="text-[11px] font-black uppercase tracking-wider text-[#3E2723]/70 mr-1">
+            🕒 Time:
+          </span>
+
+          {(
+            [
+              { id: "ALL", label: "All Times" },
+              { id: "MORNING", label: "Morning (6AM–12PM)" },
+              { id: "AFTERNOON", label: "Afternoon (12–5PM)" },
+              { id: "EVENING", label: "Evening (5–9PM)" },
+              { id: "NIGHT", label: "Night (9PM+)" },
+            ] as const
+          ).map((ts) => (
+            <button
+              key={ts.id}
+              type="button"
+              onClick={() => setTimeSlot(ts.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                timeSlot === ts.id
+                  ? "bg-amber-600 text-white shadow-sm"
+                  : "bg-white text-[#3E2723]/80 hover:bg-amber-50 border border-[#C5A059]/30"
+              }`}
+            >
+              {ts.label}
+            </button>
+          ))}
+
+          <div className={`flex items-center gap-1.5 px-3 py-1 rounded-xl border text-xs font-bold transition-all ${
+            timeSlot === "CUSTOM"
+              ? "bg-amber-600 text-white border-amber-600 shadow-sm"
+              : "bg-white text-[#3E2723]/80 border-[#C5A059]/30"
+          }`}>
+            <button type="button" onClick={() => setTimeSlot("CUSTOM")} className="cursor-pointer">
+              Range:
+            </button>
+            <input
+              type="time"
+              value={fromTime}
+              onChange={(e) => {
+                setFromTime(e.target.value);
+                setTimeSlot("CUSTOM");
+              }}
+              className={`bg-transparent outline-none text-xs font-bold cursor-pointer ${
+                timeSlot === "CUSTOM" ? "text-white [color-scheme:dark]" : "text-[#3E2723]"
+              }`}
+            />
+            <span>–</span>
+            <input
+              type="time"
+              value={toTime}
+              onChange={(e) => {
+                setToTime(e.target.value);
+                setTimeSlot("CUSTOM");
+              }}
+              className={`bg-transparent outline-none text-xs font-bold cursor-pointer ${
+                timeSlot === "CUSTOM" ? "text-white [color-scheme:dark]" : "text-[#3E2723]"
+              }`}
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="relative shrink-0 -mt-4 z-0">
         <SearchNormal1 color="currentColor" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -353,10 +455,20 @@ export default function BranchTransferPage() {
             <p className="text-muted-foreground font-bold text-sm uppercase tracking-widest text-center px-4">
               {search
                 ? `No matching ${activeTab} orders for "${search}"`
-                : activeTab === "local"
-                ? `No transferable orders found for ${dateFilter === "TODAY" ? "Today" : dateFilter === "TOMORROW" ? "Tomorrow" : pickedDate}`
-                : `No ${activeTab} records found`}
+                : `No ${activeTab === "local" ? "transferable" : activeTab} records found for ${dateFilter === "TODAY" ? "Today" : dateFilter === "YESTERDAY" ? "Yesterday" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "ALL" ? "All Dates" : pickedDate}${timeSlot !== "ALL" ? ` (${timeSlot.toLowerCase()})` : ""}`}
             </p>
+            {(dateFilter !== "ALL" || timeSlot !== "ALL") && allDatesCount > 0 && !search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFilter("ALL");
+                  setTimeSlot("ALL");
+                }}
+                className="mt-3 px-4 py-2 rounded-xl bg-[#3E2723] text-white text-xs font-bold hover:bg-[#2c1c19] transition-colors cursor-pointer"
+              >
+                Show All {allDatesCount} Records →
+              </button>
+            )}
             {activeTab === "local" && !search && (
               <p className="text-muted-foreground text-xs mt-1 text-center px-8">
                 Only active orders (NEW → READY FOR PICKUP) appear here

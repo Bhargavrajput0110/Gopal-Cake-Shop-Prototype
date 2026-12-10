@@ -132,10 +132,10 @@ export default function POSPage() {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background text-foreground relative">
+    <div className="flex flex-col min-h-screen lg:h-screen overflow-x-hidden lg:overflow-hidden bg-background text-foreground relative w-full max-w-full">
       
       {/* POS Header */}
-      <header className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 px-4 sm:px-6 py-4 border-b border-border bg-white shrink-0 z-20 shadow-sm">
+      <header className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 sm:gap-4 px-3 sm:px-6 py-3 sm:py-4 border-b border-border bg-white shrink-0 z-20 shadow-sm w-full max-w-full">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 w-full md:w-auto">
           <div className="flex items-center gap-4">
             <Link href="/sales" className="p-3 bg-muted hover:bg-muted/80 border border-border rounded-full text-foreground transition-colors shadow-sm shrink-0">
@@ -161,11 +161,11 @@ export default function POSPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 relative z-50">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto relative z-30">
           {/* CAMERA BARCODE SCANNER BUTTON */}
           <button
             onClick={() => setIsBarcodeScannerOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[var(--brand-deep-rose)]/25 transition-all active:scale-95 shrink-0"
+            className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[var(--brand-deep-rose)]/25 transition-all active:scale-95 shrink-0"
           >
             <ScanBarcode color="currentColor" size={18} variant="Bold" />
             <span className="hidden sm:inline">Scan Cake Barcode</span>
@@ -180,26 +180,26 @@ export default function POSPage() {
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => setIsBulkModalOpen(true)}
-              className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-600 via-amber-500 to-[var(--brand-deep-rose)] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 flex items-center gap-2 border border-white/20 transition-all cursor-pointer"
+              className="px-3 sm:px-5 py-2 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-600 via-amber-500 to-[var(--brand-deep-rose)] text-white font-black text-[11px] sm:text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 flex items-center gap-1.5 sm:gap-2 border border-white/20 transition-all cursor-pointer shrink-0"
             >
-              <Box color="currentColor" className="w-5 h-5 text-white animate-bounce" variant="Bold" />
-              <span>📦 Retailer Bulk Order</span>
-              <span className="text-[9px] bg-white text-amber-950 px-2 py-0.5 rounded-full font-black uppercase tracking-tight shadow-2xs ml-1">
+              <Box color="currentColor" className="w-4 h-4 sm:w-5 sm:h-5 text-white shrink-0" variant="Bold" />
+              <span>Retailer Bulk</span>
+              <span className="hidden sm:inline text-[9px] bg-white text-amber-950 px-2 py-0.5 rounded-full font-black uppercase tracking-tight shadow-2xs ml-1">
                 WARASIYA B2B
               </span>
             </motion.button>
           )}
 
-          <div className="w-full sm:w-80 mt-2 md:mt-0">
+          <div className="w-full sm:w-72 md:w-80">
             <CustomerSelector />
           </div>
         </div>
       </header>
 
       {/* POS Body */}
-      <main className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden p-2 sm:p-4 lg:p-6 gap-4 lg:gap-6 z-10 relative max-w-[1536px] mx-auto w-full pb-36 md:pb-28 lg:pb-6">
+      <main className="flex-1 flex flex-col lg:flex-row overflow-x-hidden overflow-y-auto lg:overflow-hidden p-2 sm:p-4 lg:p-6 gap-4 lg:gap-6 z-10 relative max-w-[1536px] mx-auto w-full pb-36 md:pb-28 lg:pb-6">
         {/* Left Side: Product Grid / Form */}
-        <div className="flex-1 w-full lg:h-full lg:min-w-[420px]">
+        <div className="flex-1 w-full min-w-0 lg:h-full lg:min-w-[420px]">
           <ProductGrid products={products} categories={categories} designs={designs} isLoading={isLoadingProducts || isLoadingCategories} />
         </div>
 

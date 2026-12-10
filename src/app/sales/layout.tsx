@@ -1,6 +1,6 @@
 "use client"
 
-import { AppSidebar, AppTopbar, SALES_NAV_CONFIG } from "@/components/navigation"
+import { AppSidebar, AppTopbar, SALES_NAV_CONFIG, MANAGER_NAV_CONFIG } from "@/components/navigation"
 import { ClipboardText, Monitor, Location, Convert3DCube, Shop, Routing, Cake, TruckFast, Reserve, Receipt21 } from "iconsax-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -44,13 +44,17 @@ function SalesLayoutInner({ children }: { children: React.ReactNode }) {
     return items
   }, [hasKds, hasDriver, hasVendor])
 
+  const role = ((session?.user as any)?.role || "").toUpperCase()
+  const activeNavConfig = role === "MANAGER" ? MANAGER_NAV_CONFIG : SALES_NAV_CONFIG
+  const isPOSRoute = pathname === "/sales/pos"
+
   return (
-    <div className="min-h-screen mesh-bg pb-16 md:pb-0">
-      <AppSidebar config={SALES_NAV_CONFIG} />
-      <div className="md:pl-64 flex flex-col min-h-screen">
-        <AppTopbar config={SALES_NAV_CONFIG} searchPlaceholder="Global search... (Try order #108922)" />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen mesh-bg pb-16 md:pb-0 overflow-x-hidden">
+      <AppSidebar config={activeNavConfig} />
+      <div className="md:pl-64 flex flex-col min-h-screen min-w-0">
+        <AppTopbar config={activeNavConfig} searchPlaceholder="Global search... (Try order #108922)" />
+        <main className={isPOSRoute ? "flex-1 p-0 sm:p-4 lg:p-6 min-w-0" : "flex-1 p-3 sm:p-6 lg:p-8 min-w-0"}>
+          <div className="max-w-7xl mx-auto min-w-0">
             {children}
           </div>
         </main>
