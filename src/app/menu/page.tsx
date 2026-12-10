@@ -61,7 +61,7 @@ function ProductCard({ product, idx }: { product: any, idx: number }) {
           />
         ) : (
           <Image
-            src="https://images.unsplash.com/photo-1601050690597-df0568a70950?w=600&auto=format&fit=crop&q=80"
+            src="https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&q=80&w=600"
             alt={product.name}
             fill
             priority={idx < 4}

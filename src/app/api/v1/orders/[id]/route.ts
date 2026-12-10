@@ -42,10 +42,27 @@ const handler = async (ctx: HandlerContext) => {
     include: {
       customer: true,
       branch: true,
-      ledgerEntries: true,
+      createdBy: { select: { id: true, name: true } },
+      chef: { select: { id: true, name: true } },
+      driver: { select: { id: true, name: true } },
+      payments: true,
+      ledgerEntries: {
+        include: { actor: { select: { id: true, name: true } } },
+        orderBy: { createdAt: 'desc' },
+      },
+      deliveryAssignments: {
+        where: { status: 'ACTIVE' },
+        orderBy: { assignedAt: 'desc' },
+        take: 1,
+        include: {
+          deliveryPerson: { select: { id: true, name: true } },
+          assignedBy: { select: { id: true, name: true } },
+        },
+      },
       items: {
         include: {
           media: true,
+          assignedChef: { select: { id: true, name: true } },
           product: { include: { category: true } }
         }
       }
@@ -90,9 +107,20 @@ const handler = async (ctx: HandlerContext) => {
   }
 
   const summary = await FinancialService.calculateFinancialSummary(order);
+  const activeAssignment = (order as any).deliveryAssignments?.[0];
   
   const enrichedOrder = {
     ...order,
+    createdByName: (order as any).createdBy?.name || undefined,
+    assignedChefName:
+      (order as any).chef?.name ||
+      order.items.find((i: any) => i.assignedChef?.name)?.assignedChef?.name ||
+      undefined,
+    assignedDriverName:
+      (order as any).driver?.name ||
+      activeAssignment?.deliveryPerson?.name ||
+      undefined,
+    deliveryAssignedByName: activeAssignment?.assignedBy?.name || undefined,
     totalAmount: summary.totalAmount,
     paidAmount: summary.paidAmount,
     pendingBalance: summary.outstandingAmount,

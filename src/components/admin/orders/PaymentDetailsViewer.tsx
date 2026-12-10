@@ -61,8 +61,10 @@ export function PaymentDetailsViewer({ payments }: { payments: any[] }) {
             )}
             
             <div className="col-span-2 flex justify-between text-muted-foreground pt-2 border-t border-border/50">
-              <span>Created: {new Date(payment.createdAt).toLocaleString()}</span>
-              {payment.actorId && <span>Actor: {payment.actorId}</span>}
+              <span>Created: {new Date(payment.createdAt).toLocaleString('en-IN')}</span>
+              {(payment.actor?.name || payment.actorId) && (
+                <span>By: {payment.actor?.name || 'Staff'}</span>
+              )}
             </div>
           </CardContent>
         </Card>
