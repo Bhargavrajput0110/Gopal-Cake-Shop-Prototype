@@ -776,22 +776,15 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
     onMutated();
   };
 
-  const handleCollectPayment = async () => {
-    let selectedMethod: 'CASH' | 'UPI' | 'CARD' = 'CASH';
-    if (typeof window !== 'undefined') {
-      const choice = window.prompt(
-        `Collect ₹${order.pendingBalance} for #${order.orderNumber || order.id}.\nType payment method: CASH, UPI, or CARD`,
-        'UPI'
-      );
-      if (choice === null) return; // Cancelled
-      const norm = choice.trim().toUpperCase();
-      if (norm === 'CASH' || norm === 'UPI' || norm === 'CARD') {
-        selectedMethod = norm;
-      } else {
-        alert("Please enter CASH, UPI, or CARD.");
-        return;
-      }
-    }
+  const [showCollectModal, setShowCollectModal] = useState(false);
+  const [isCollectingPayment, setIsCollectingPayment] = useState(false);
+
+  const handleCollectPayment = () => {
+    setShowCollectModal(true);
+  };
+
+  const confirmCollectPayment = async (selectedMethod: 'CASH' | 'UPI' | 'CARD') => {
+    setIsCollectingPayment(true);
     try {
       const response = await fetch(`/api/v1/orders/${order.id}/payments`, {
         method: 'POST',
@@ -804,13 +797,15 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
         return;
       }
 
-      let handedOver = data.handedOver === true;
-
+      const handedOver = data.handedOver === true;
+      setShowCollectModal(false);
       onWhatsApp(handedOver ? `Thank you! Your ${selectedMethod} payment is received and your order is handed over. 🍰` : `Thank you! Your ${selectedMethod} payment has been received and balance is settled. 🍰`);
       onMutated();
     } catch (e) {
       console.error(e);
       alert("Error recording payment");
+    } finally {
+      setIsCollectingPayment(false);
     }
   };
 
@@ -1728,6 +1723,62 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
           )}
         </AnimatePresence>
       </motion.div>
+
+      {/* Touch-Friendly Balance Collection Modal (CASH / UPI / CARD) */}
+      <AnimatePresence>
+        {showCollectModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => !isCollectingPayment && setShowCollectModal(false)}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[310] flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-amber-200 space-y-4"
+            >
+              <div className="text-center">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-700">Collect Pending Balance</p>
+                <h4 className="text-2xl font-serif font-black text-[#3E2723] mt-1">
+                  ₹{Number(order.pendingBalance || 0).toLocaleString("en-IN")}
+                </h4>
+                <p className="text-xs text-muted-foreground font-semibold mt-0.5">
+                  Order #{order.orderNumber || order.id} · {order.customerName}
+                </p>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: "UPI", label: "UPI", emoji: "📱", cls: "bg-sky-600 hover:bg-sky-700" },
+                    { id: "CASH", label: "Cash", emoji: "💵", cls: "bg-emerald-600 hover:bg-emerald-700" },
+                    { id: "CARD", label: "Card", emoji: "💳", cls: "bg-indigo-600 hover:bg-indigo-700" },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={isCollectingPayment}
+                    onClick={() => confirmCollectPayment(m.id)}
+                    className={`${m.cls} text-white py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider flex flex-col items-center gap-1 shadow-sm active:scale-95 transition-all disabled:opacity-50 cursor-pointer`}
+                  >
+                    <span className="text-xl">{m.emoji}</span>
+                    <span>{m.label}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={isCollectingPayment}
+                onClick={() => setShowCollectModal(false)}
+                className="w-full py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs cursor-pointer"
+              >
+                {isCollectingPayment ? "Recording Payment…" : "Cancel"}
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Fullscreen Cake Image Zoom Modal */}
       <AnimatePresence>

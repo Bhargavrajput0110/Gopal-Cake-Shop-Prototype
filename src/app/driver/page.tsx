@@ -221,15 +221,12 @@ export default function DriverDashboard() {
             body: JSON.stringify(payload)
           })
         } else {
-          // Use real context method to trigger state machine & WhatsApp outbox events
-          if (['OUT_FOR_DELIVERY', 'ON_THE_WAY', 'PICKED_UP', 'DELIVERED'].includes(newStatus)) {
-            await updateOrderStatus(realId, newStatus as any, false, undefined, payload);
-          } else {
-            await fetchClient(`/driver/deliveries/${realId}/status`, {
-              method: 'PATCH',
-              body: JSON.stringify(payload)
-            })
-          }
+          // Route all driver delivery actions through /driver/deliveries/[orderId]/status
+          // so COD/UPI paymentMethod, cashCollected, proofUrl, and state machine transitions are persisted atomically.
+          await fetchClient(`/driver/deliveries/${realId}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload)
+          })
         }
         queryClient.invalidateQueries({ queryKey: ['driver-tasks', activeDriver?.id] })
         setToastMessage(`Task successfully updated!`);
@@ -443,7 +440,14 @@ export default function DriverDashboard() {
           expectedAmount={activeTask.pendingBalance || 0}
           paymentStatus={activeTask.pendingBalance && activeTask.pendingBalance > 0 ? 'COD' : 'PAID'}
           onClose={() => setModalType(null)}
-          onConfirm={(cash, notes) => processAction(activeTask, 'DELIVERED', { cashCollected: cash, notes })}
+          onConfirm={(cash, notes, paymentMethod, proofUrl) =>
+            processAction(activeTask, 'DELIVERED', {
+              cashCollected: cash,
+              notes,
+              paymentMethod: paymentMethod || 'CASH',
+              proofUrl,
+            })
+          }
         />
       )}
 

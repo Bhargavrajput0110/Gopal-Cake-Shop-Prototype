@@ -4,6 +4,11 @@ import { prisma } from "./lib/prisma";
 import { authConfig } from "./auth.config";
 import bcrypt from "bcryptjs";
 
+// Per-account PIN brute-force lockout: 5 failed tries -> 15 minute cooldown
+const PIN_LOCKOUT_MAX_ATTEMPTS = 5;
+const PIN_LOCKOUT_MS = 15 * 60 * 1000;
+const pinAttemptTracker = new Map<string, { failures: number; lockedUntil: number }>();
+
 export const {
   handlers: { GET, POST },
   auth,
@@ -80,8 +85,16 @@ export const {
       async authorize(credentials) {
         if (!credentials?.id || !credentials?.pin) return null;
 
+        const userId = String(credentials.id);
+        const now = Date.now();
+        const tracked = pinAttemptTracker.get(userId);
+        if (tracked && tracked.lockedUntil > now) {
+          console.warn(`[Auth] PIN login temporarily locked for user ${userId} after ${PIN_LOCKOUT_MAX_ATTEMPTS} failed attempts.`);
+          return null;
+        }
+
         const user = await prisma.user.findUnique({
-          where: { id: credentials.id as string }
+          where: { id: userId }
         });
 
         // Block SUSPENDED, DEACTIVATED, and LOCKED accounts from signing in
@@ -91,6 +104,7 @@ export const {
         const isValid = await bcrypt.compare(credentials.pin as string, user.passwordHash);
         
         if (isValid) {
+          pinAttemptTracker.delete(userId);
           // Record successful login timestamp in DB asynchronously (non-blocking for instant login response)
           prisma.user.update({
             where: { id: user.id },
@@ -112,6 +126,12 @@ export const {
             customPermissions: user.customPermissions,
           } as any;
         }
+
+        const nextFailures = (tracked?.failures || 0) + 1;
+        pinAttemptTracker.set(userId, {
+          failures: nextFailures,
+          lockedUntil: nextFailures >= PIN_LOCKOUT_MAX_ATTEMPTS ? now + PIN_LOCKOUT_MS : 0,
+        });
 
         return null;
       },

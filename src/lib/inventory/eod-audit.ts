@@ -280,10 +280,25 @@ export async function executeEodClosing(
       }
     }
 
-    // 3. Cash Reconciliation & Ledger Entry
+    // 3. Cash Reconciliation & Ledger Entry — compute authoritative systemCash strictly on the server for this branch & IST day
+    let authoritativeSystemCash = params.cashReconciliation?.systemCash ?? 0;
+    if (params.cashReconciliation && typeof tx.ledgerEntry?.aggregate === 'function') {
+      const cashAgg = await tx.ledgerEntry.aggregate({
+        where: {
+          branchId: params.branchId,
+          type: LedgerEntryType.PAYMENT,
+          method: PaymentMethod.CASH,
+          status: PaymentStatus.SUCCESS,
+          createdAt: { gte: startOfDay, lte: endOfDay },
+        },
+        _sum: { amount: true },
+      });
+      authoritativeSystemCash = Number(cashAgg?._sum?.amount ?? 0);
+    }
+
     const { physicalCash, systemCash, variance } = calculateCashVariance(
       params.cashReconciliation?.physicalCash ?? 0,
-      params.cashReconciliation?.systemCash ?? 0
+      authoritativeSystemCash
     );
 
     let ledgerEntryId: string | null = null;

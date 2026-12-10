@@ -18,6 +18,9 @@ export interface InvoiceData {
   deliveryCharge?: number;
   discount?: number;
   grandTotal: number;
+  advancePaid?: number;
+  balanceDue?: number;
+  gstin?: string;
   createdAt?: string;
   branchName?: string;
   status?: string;
@@ -51,13 +54,19 @@ export function generateInvoicePDF(data: InvoiceData): jsPDF {
   doc.setFontSize(9);
   doc.setTextColor(100, 100, 100);
   doc.text(`${data.branchName || 'Uma Char Rasta Branch'} • Vadodara, Gujarat`, 20, 34);
-  doc.text('Ph: +91 9898616894 | GSTIN: 24AAAFG0000A1Z2', 20, 39);
+  doc.text(
+    data.gstin
+      ? `Ph: +91 97126 32132 | GSTIN: ${data.gstin}`
+      : 'Ph: +91 97126 32132 | gopalcakeshop.com',
+    20,
+    39
+  );
 
   // Title Box
   doc.setFontSize(16);
   doc.setFont('Helvetica', 'bold');
   doc.setTextColor(62, 39, 35);
-  doc.text('TAX INVOICE', 145, 24);
+  doc.text(data.gstin ? 'TAX INVOICE' : 'ORDER RECEIPT', 145, 24);
 
   doc.setFontSize(9);
   doc.setFont('Helvetica', 'normal');
@@ -170,6 +179,10 @@ export function generateInvoicePDF(data: InvoiceData): jsPDF {
   }
 
   // Grand Total Box
+  if (y > 235) {
+    doc.addPage();
+    y = 25;
+  }
   y += 8;
   doc.setFillColor(247, 241, 230);
   doc.rect(125, y - 5, 65, 9, 'F');
@@ -181,6 +194,23 @@ export function generateInvoicePDF(data: InvoiceData): jsPDF {
   doc.setTextColor(62, 39, 35);
   doc.text('Grand Total:', 128, y + 1);
   doc.text(`Rs.${data.grandTotal.toFixed(2)}`, 170, y + 1);
+
+  if (data.advancePaid !== undefined && data.advancePaid > 0) {
+    y += 9;
+    doc.setFont('Helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(21, 128, 61);
+    doc.text('Paid:', 130, y);
+    doc.text(`Rs.${data.advancePaid.toFixed(2)}`, 170, y);
+  }
+  if (data.balanceDue !== undefined && data.balanceDue > 0) {
+    y += 6;
+    doc.setFont('Helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(180, 83, 9);
+    doc.text('Balance Due:', 130, y);
+    doc.text(`Rs.${data.balanceDue.toFixed(2)}`, 170, y);
+  }
 
   // Footer & Terms
   doc.setFont('Helvetica', 'bold');

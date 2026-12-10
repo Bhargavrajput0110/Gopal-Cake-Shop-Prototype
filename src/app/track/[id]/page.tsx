@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Location, TickCircle, Reserve, Clock, Warning2, Home2, Receipt21, Whatsapp } from "iconsax-react";
 import Link from 'next/link';
+import { generateInvoicePDF } from '@/lib/invoice';
 import { BackButton } from '@/components/ui/BackButton';
 import { motion } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
@@ -107,12 +108,18 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
   const isDelivered = currentStage === 4;
 
   const isQuote = order.status?.includes('Quote');
+  const isPickup = order.deliveryType === 'PICKUP';
 
   const stages = isQuote ? [
     { title: "Requested",  subtitle: "We've received your design",  icon: Clock },
     { title: "Reviewing",  subtitle: "Chef is checking feasibility", icon: Reserve },
     { title: "Quote Ready", subtitle: "Awaiting your approval",  icon: Receipt21 },
     { title: "Confirmed",  subtitle: "Order placed",   icon: TickCircle },
+  ] : isPickup ? [
+    { title: "Confirmed",  subtitle: "We've received it",  icon: Clock },
+    { title: "Preparing",  subtitle: "Chef is baking",     icon: Reserve },
+    { title: "Ready for Pickup", subtitle: "Collect from branch counter", icon: Box },
+    { title: "Picked Up",  subtitle: "Enjoy your cake!",   icon: TickCircle },
   ] : [
     { title: "Confirmed",  subtitle: "We've received it",  icon: Clock },
     { title: "Preparing",  subtitle: "Chef is baking",     icon: Reserve },
@@ -120,6 +127,38 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
     { title: "On The Way", subtitle: "Out for delivery",   icon: Location },
     { title: "Delivered",  subtitle: "Enjoy your cake!",   icon: TickCircle },
   ];
+
+  const effectiveStage = isCancelled
+    ? -1
+    : isPickup
+    ? Math.min(currentStage === 4 ? 3 : currentStage, stages.length - 1)
+    : Math.min(currentStage, stages.length - 1);
+
+  const handleDownloadInvoice = () => {
+    const doc = generateInvoicePDF({
+      orderId: order.orderNumber || order.trackingId || order.id || 'receipt',
+      customerName: order.customerName || 'Valued Customer',
+      customerPhone: order.customerPhone || undefined,
+      deliveryAddress: order.deliveryType === 'DELIVERY' ? order.deliveryAddress : undefined,
+      items: (order.items || []).map((i: any) => ({
+        name: i.productName || i.name || 'Cake',
+        qty: Number(i.quantity || 1),
+        weight: i.variant || (i.weight ? `${i.weight}kg` : undefined),
+        flavor: i.flavor || undefined,
+        price: Number(i.price || 0),
+      })),
+      subtotal: Number(order.subtotal ?? order.totalAmount ?? 0),
+      deliveryCharge: Number(order.deliveryCharge || 0),
+      discount: Number(order.discount || 0),
+      grandTotal: Number(order.totalAmount || 0),
+      advancePaid: Number(order.totalPaid || 0),
+      balanceDue: Number(order.balanceDue || 0),
+      createdAt: order.createdAt,
+      branchName: order.branchName || undefined,
+      status: order.status,
+    });
+    doc.save(`GopalCakeShop_${order.orderNumber || order.id || 'receipt'}.pdf`);
+  };
 
   const getStageTimestamp = (stageIndex: number) => {
     if (!order.timeline || !Array.isArray(order.timeline)) return null;
@@ -191,19 +230,28 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
               animate={{ scale: [1, 1.05, 1], rotate: isDelivered ? [0, 5, -5, 0] : 0 }} 
               transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
               className={`w-24 h-24 rounded-[2rem] flex items-center justify-center mb-6 shadow-2xl ${
-                isDelivered ? 'bg-emerald-500 text-white' : 'bg-gradient-to-tr from-amber-500 to-amber-300 text-amber-950'
+                isCancelled
+                  ? 'bg-rose-600 text-white'
+                  : isDelivered
+                  ? 'bg-emerald-500 text-white'
+                  : 'bg-gradient-to-tr from-amber-500 to-amber-300 text-amber-950'
               }`}
             >
-              {React.createElement(stages[currentStage]?.icon || Warning2, { className: "w-12 h-12", variant: "Bold" })}
+              {React.createElement(isCancelled ? Warning2 : (stages[effectiveStage]?.icon || Warning2), { className: "w-12 h-12", variant: "Bold" })}
             </motion.div>
-            <h2 className="font-display font-black text-3xl mb-2">{order.status}</h2>
+            <h2 className="font-display font-black text-3xl mb-2">{isCancelled ? 'Order Cancelled' : order.status}</h2>
             <p className="font-ui text-[10px] uppercase tracking-[0.2em] font-bold text-gray-400">
-              {isDelivered ? 'Delivered successfully' : 'Live updates active'}
+              {isCancelled
+                ? 'This order was cancelled. Contact our store for help or refunds.'
+                : isDelivered
+                ? (isPickup ? 'Picked up successfully' : 'Delivered successfully')
+                : 'Live updates active'}
             </p>
           </div>
         </motion.div>
 
-        {/* Progress Stepper */}
+        {/* Progress Stepper (Hidden for cancelled orders) */}
+        {!isCancelled && (
         <motion.div 
           initial={{ opacity: 0, y: 20 }} 
           animate={{ opacity: 1, y: 0 }} 
@@ -214,12 +262,12 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
             <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-white/10" />
             <div 
               className="absolute left-6 top-0 w-0.5 bg-gradient-to-b from-amber-400 to-emerald-400 transition-all duration-1000"
-              style={{ height: `${(currentStage / (stages.length - 1)) * 100}%` }}
+              style={{ height: `${Math.max(0, (effectiveStage / Math.max(1, stages.length - 1)) * 100)}%` }}
             />
             <div className="space-y-10">
               {stages.map((stage, idx) => {
-                const isActive = idx === currentStage;
-                const isPast = idx < currentStage;
+                const isActive = idx === effectiveStage;
+                const isPast = idx < effectiveStage;
                 const timestamp = getStageTimestamp(idx);
                 return (
                   <div key={idx} className="relative flex items-center gap-6 z-10">
@@ -247,6 +295,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
             </div>
           </div>
         </motion.div>
+        )}
 
         {/* ── CUSTOMER BILL ──────────────────────────────────────────── */}
         <motion.div 
@@ -266,13 +315,22 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
                 </p>
               </div>
             </div>
-            <button
-              onClick={handleShareWhatsApp}
-              className="flex items-center gap-2 px-4 py-2 bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/30 rounded-full text-[#25D366] font-ui text-[9px] uppercase tracking-[0.15em] font-black transition-colors"
-            >
-              <Whatsapp color="currentColor" className="w-4 h-4" />
-              Share
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleDownloadInvoice}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 rounded-full text-amber-300 font-ui text-[9px] uppercase tracking-[0.15em] font-black transition-colors cursor-pointer"
+              >
+                <Receipt21 color="currentColor" className="w-3.5 h-3.5" />
+                PDF Bill
+              </button>
+              <button
+                onClick={handleShareWhatsApp}
+                className="flex items-center gap-2 px-4 py-2 bg-[#25D366]/10 hover:bg-[#25D366]/20 border border-[#25D366]/30 rounded-full text-[#25D366] font-ui text-[9px] uppercase tracking-[0.15em] font-black transition-colors cursor-pointer"
+              >
+                <Whatsapp color="currentColor" className="w-4 h-4" />
+                Share
+              </button>
+            </div>
           </div>
 
           {/* Line items */}

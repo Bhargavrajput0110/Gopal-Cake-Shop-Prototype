@@ -1,10 +1,11 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
-import { Camera, CloseSquare, TickSquare, Mobile, Money } from "iconsax-react"
+import { CloseSquare, Mobile, Money } from "iconsax-react"
+import CloudinaryUploader from '@/components/ui/CloudinaryUploader'
 
 interface ProofOfDeliveryModalProps {
   onClose: () => void
-  onConfirm: (cashCollected: number, notes: string, paymentMethod?: 'CASH' | 'UPI') => void
+  onConfirm: (cashCollected: number, notes: string, paymentMethod?: 'CASH' | 'UPI', proofUrl?: string) => void
   expectedAmount: number
   paymentStatus: string
 }
@@ -14,14 +15,8 @@ export function ProofOfDeliveryModal({ onClose, onConfirm, expectedAmount, payme
   const [paymentMode, setPaymentMode] = React.useState<'CASH' | 'UPI'>('UPI')
   const [cashCollected, setCashCollected] = React.useState<number>(expectedAmount)
   const [notes, setNotes] = React.useState('')
-  const [hasPhoto, setHasPhoto] = React.useState(false)
-  const fileInputRef = React.useRef<HTMLInputElement>(null)
-
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setHasPhoto(true)
-    }
-  }
+  const [proofUrls, setProofUrls] = React.useState<string[]>([])
+  const hasPhoto = proofUrls.length > 0
 
   return (
     <div className="fixed inset-0 z-50 bg-background/90 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
@@ -113,20 +108,20 @@ export function ProofOfDeliveryModal({ onClose, onConfirm, expectedAmount, payme
             </div>
           )}
 
-          {/* Photo Capture */}
+          {/* Photo Capture (Uploaded to Cloudinary) */}
           <div>
             <label className="text-xs font-bold block mb-2 text-foreground">Delivery Photo (Required)</label>
-            <button 
-              type="button"
-              className={`w-full h-28 border-2 border-dashed rounded-xl flex flex-col items-center justify-center gap-2 transition-all ${
-                hasPhoto ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-border hover:border-primary/50 text-muted-foreground'
-              }`}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {hasPhoto ? <TickSquare color="currentColor" className="w-7 h-7 text-emerald-600" /> : <Camera color="currentColor" className="w-7 h-7" />}
-              <span className="font-bold text-xs">{hasPhoto ? 'Photo Attached ✅' : 'Tap to Take Photo'}</span>
-            </button>
-            <input type="file" accept="image/*" capture="environment" className="hidden" ref={fileInputRef} onChange={handlePhotoUpload} />
+            <div className="rounded-xl border border-border/80 bg-muted/20 p-3">
+              <CloudinaryUploader
+                maxFiles={1}
+                folder="delivery_proofs"
+                existingImages={proofUrls}
+                onUploadSuccess={(urls) => setProofUrls(urls)}
+              />
+              {hasPhoto && (
+                <p className="text-[11px] font-bold text-emerald-600 mt-1.5">✓ Delivery proof photo uploaded</p>
+              )}
+            </div>
           </div>
 
           {/* Notes */}
@@ -153,7 +148,7 @@ export function ProofOfDeliveryModal({ onClose, onConfirm, expectedAmount, payme
           <Button 
             className="flex-1 h-12 text-xs sm:text-sm font-black uppercase tracking-widest rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg disabled:opacity-50" 
             disabled={!hasPhoto}
-            onClick={() => onConfirm(paymentMode === 'CASH' ? cashCollected : expectedAmount, notes, paymentMode)}
+            onClick={() => onConfirm(paymentMode === 'CASH' ? cashCollected : expectedAmount, notes, paymentMode, proofUrls[0])}
           >
             Confirm & Complete
           </Button>

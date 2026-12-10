@@ -65,17 +65,37 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: `Invalid order status: ${status}` }, { status: 400 });
     }
 
-    // Validate 50% minimum advance requirement & positive bounds on customer orders
+    // Prevent non-ADMIN from reopening or modifying terminal states
+    const terminalStates: OrderStatus[] = [OrderStatus.CANCELLED, OrderStatus.COMPLETED, OrderStatus.DELIVERED];
+    if (terminalStates.includes(order.status) && role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: `Cannot modify an order already in ${order.status} status.` },
+        { status: 409 }
+      );
+    }
+
+    // Validate 50% minimum advance requirement & positive bounds on customer orders, preventing duplicate overpayment
+    const alreadyPaid = (order.payments || [])
+      .filter((p) => p.status === PaymentStatus.SUCCESS)
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const remainingCollectible = Math.max(0, orderTotal - alreadyPaid);
+
     let validatedAdvance: number | null = null;
     if (advancePaid !== undefined && advancePaid !== null) {
       const advanceNum = Number(advancePaid);
-      if (!Number.isFinite(advanceNum) || advanceNum <= 0 || advanceNum > orderTotal + 1) {
+      if (remainingCollectible <= 0.01) {
         return NextResponse.json({
           success: false,
-          error: `Advance payment must be a valid positive amount up to ₹${orderTotal}.`
+          error: 'This order is already fully paid.'
+        }, { status: 409 });
+      }
+      if (!Number.isFinite(advanceNum) || advanceNum <= 0 || advanceNum > remainingCollectible + 1) {
+        return NextResponse.json({
+          success: false,
+          error: `Payment must be a valid positive amount up to remaining balance ₹${remainingCollectible.toFixed(2)}.`
         }, { status: 400 });
       }
-      if (orderTotal > 0 && advanceNum < minAdvance - 1) {
+      if (orderTotal > 0 && (alreadyPaid + advanceNum) < minAdvance - 1) {
         return NextResponse.json({
           success: false,
           error: `Minimum 50% advance payment (₹${minAdvance}) is required to confirm this order.`
@@ -189,10 +209,16 @@ export async function PATCH(
     }, { status: 200 });
 
   } catch (error: any) {
+    if (error?.message === 'CONCURRENCY_ERROR') {
+      return NextResponse.json({
+        success: false,
+        error: "Order was updated concurrently. Please refresh and try again."
+      }, { status: 409 });
+    }
     console.error("Order status update API error:", error);
     return NextResponse.json({
       success: false,
-      error: error?.message || "Internal server error"
+      error: "Internal server error"
     }, { status: 500 });
   }
 }

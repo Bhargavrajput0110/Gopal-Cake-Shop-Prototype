@@ -3,7 +3,7 @@ import { withApiHandler } from '@/lib/withApiHandler';
 import { prisma } from '@/lib/prisma';
 import { startOfDay, endOfDay, subDays, format } from 'date-fns';
 import { toBranchId, BRANCHES } from '@/lib/branches';
-import { getISTDayBounds } from '@/lib/formatTime';
+import { getISTDateKey, getISTDayBounds, shiftISTDateKey } from '@/lib/formatTime';
 import { FinancialService } from '@/services/FinancialService';
 
 export const GET = withApiHandler(async (ctx) => {
@@ -54,38 +54,35 @@ export const GET = withApiHandler(async (ctx) => {
     };
   }
 
-  // Date filter condition (optional)
+  // Date filter condition (optional) — filter strictly by targetDate (delivery/pickup day) so advance orders are never double-counted
   let dateCondition: any = null;
   let targetDate: Date | null = null;
+  let targetDateKey: string | null = null;
   if (dateParam && dateParam.trim() !== '') {
     const cleanDate = dateParam.trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
       const { start: todayStart, end: todayEnd } = getISTDayBounds(cleanDate);
       targetDate = todayStart;
+      targetDateKey = cleanDate;
       dateCondition = {
-        OR: [
-          { createdAt: { gte: todayStart, lte: todayEnd } },
-          { targetDate: { gte: todayStart, lte: todayEnd } }
-        ]
+        targetDate: { gte: todayStart, lte: todayEnd }
       };
     } else {
       targetDate = new Date(cleanDate);
       if (isNaN(targetDate.getTime())) {
         return NextResponse.json({ success: false, error: 'Invalid date parameter' }, { status: 400 });
       }
-      const todayStart = startOfDay(targetDate);
-      const todayEnd = endOfDay(targetDate);
+      const key = getISTDateKey(targetDate);
+      const { start: todayStart, end: todayEnd } = getISTDayBounds(key);
+      targetDateKey = key;
       dateCondition = {
-        OR: [
-          { createdAt: { gte: todayStart, lte: todayEnd } },
-          { targetDate: { gte: todayStart, lte: todayEnd } }
-        ]
+        targetDate: { gte: todayStart, lte: todayEnd }
       };
     }
   }
 
   const baseWhereConditions: any[] = [
-    { status: { notIn: ['CANCELLED', 'DRAFT'] as any } }
+    { status: { notIn: ['CANCELLED', 'DRAFT', 'QUOTE_DRAFT', 'QUOTE_SENT'] as any } }
   ];
 
   if (branchCondition) {
@@ -162,12 +159,19 @@ export const GET = withApiHandler(async (ctx) => {
                                (ordersByStatus.MAKING || 0) + 
                                (ordersByStatus.DECORATING || 0);
 
-    // 2. Compute Balance Due & Outstanding Orders List under exact same scope
+    const nowMs = Date.now();
+    const lateOrdersCount = ordersList.filter((o) => {
+      if (['COMPLETED', 'DELIVERED', 'CANCELLED'].includes(o.status)) return false;
+      const due = o.targetDate ? new Date(o.targetDate).getTime() : NaN;
+      return !Number.isNaN(due) && due < nowMs;
+    }).length;
+
+    // 2. Compute Balance Due & Outstanding Orders List under exact same scope (including COMPLETED orders with unpaid dues)
     let balanceDue = 0;
     const pendingBalancesList: any[] = [];
 
     for (const o of ordersList) {
-      if (o.status !== 'COMPLETED' && o.status !== 'CANCELLED') {
+      if (o.status !== 'CANCELLED') {
         const finSummary = await FinancialService.calculateFinancialSummary(o);
         if (finSummary.outstandingAmount > 0) {
           balanceDue += finSummary.outstandingAmount;
@@ -184,22 +188,16 @@ export const GET = withApiHandler(async (ctx) => {
       }
     }
 
-    // 3. 7-Day Revenue Trend
-    const endDate = targetDate ? endOfDay(targetDate) : endOfDay(new Date());
+    // 3. 7-Day Revenue Trend (IST-aligned, excludes unconfirmed quotes & avoids double-counting)
+    const anchorKey = targetDateKey || getISTDateKey(new Date());
     const revenueTrend: { date: string; revenue: number }[] = [];
     for (let i = 6; i >= 0; i--) {
-      const d = subDays(endDate, i);
-      const dStart = startOfDay(d);
-      const dEnd = endOfDay(d);
+      const dayKey = shiftISTDateKey(anchorKey, -i);
+      const { start: dStart, end: dEnd } = getISTDayBounds(dayKey);
       
       const dayWhereConditions: any[] = [
-        { status: { notIn: ['CANCELLED', 'DRAFT'] as any } },
-        {
-          OR: [
-            { createdAt: { gte: dStart, lte: dEnd } },
-            { targetDate: { gte: dStart, lte: dEnd } }
-          ]
-        }
+        { status: { notIn: ['CANCELLED', 'DRAFT', 'QUOTE_DRAFT', 'QUOTE_SENT'] as any } },
+        { targetDate: { gte: dStart, lte: dEnd } }
       ];
       if (branchCondition) dayWhereConditions.push(branchCondition);
 
@@ -209,7 +207,7 @@ export const GET = withApiHandler(async (ctx) => {
       });
       
       revenueTrend.push({
-        date: format(d, 'yyyy-MM-dd'),
+        date: dayKey,
         revenue: Number(dayAgg._sum.totalAmount || 0)
       });
     }
@@ -261,7 +259,7 @@ export const GET = withApiHandler(async (ctx) => {
       activeDeliveries,
       ordersByStatus,
       averageQueueLength,
-      lateOrdersCount: 0,
+      lateOrdersCount,
       balanceDue,
       pendingBalances: pendingBalancesList,
       revenueTrend,

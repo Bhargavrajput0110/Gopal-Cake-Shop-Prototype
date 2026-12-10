@@ -13,6 +13,7 @@ interface DriverState {
   tasks: DriverOrderDTO[]
   offlineQueue: SyncDriverActionDTO[]
   isOnline: boolean
+  isSyncing: boolean
   lastSyncAt: number | null
   activeDriver: { id: string, name: string } | null
   
@@ -54,6 +55,7 @@ export const useDriverStore = create<DriverState>()(
       tasks: [],
       offlineQueue: [],
       isOnline: typeof window !== 'undefined' ? navigator.onLine : true,
+      isSyncing: false,
       lastSyncAt: null,
       activeDriver: null,
       
@@ -84,7 +86,16 @@ export const useDriverStore = create<DriverState>()(
       
       setOnlineStatus: (isOnline) => set({ isOnline }),
       
-      setActiveDriver: (driver) => set({ activeDriver: driver }),
+      setActiveDriver: (driver) =>
+        set((state) => {
+          const switchedDriver =
+            state.activeDriver?.id && driver?.id && state.activeDriver.id !== driver.id;
+          return {
+            activeDriver: driver,
+            // Isolate offline queue & cached tasks when a different driver signs in on a shared phone
+            ...(switchedDriver ? { offlineQueue: [], tasks: [] } : {}),
+          };
+        }),
 
       queueAction: (action) => {
         set((state) => ({ offlineQueue: [...state.offlineQueue, action] }))
@@ -102,8 +113,8 @@ export const useDriverStore = create<DriverState>()(
       
       syncQueue: async () => {
         const state = get()
-        if (state.offlineQueue.length === 0 || !state.isOnline) return
-        
+        if (state.offlineQueue.length === 0 || !state.isOnline || state.isSyncing) return
+        set({ isSyncing: true })
         try {
           const res = await fetchClient<{synced: any[]}>('/driver/deliveries/sync', {
             method: 'POST',
@@ -126,12 +137,14 @@ export const useDriverStore = create<DriverState>()(
           }
         } catch (error) {
           console.error("Failed to sync queue:", error)
+        } finally {
+          set({ isSyncing: false })
         }
       }
     }),
     {
       name: 'bakery-driver-storage',
-      partialize: (state) => ({ offlineQueue: state.offlineQueue, tasks: state.tasks })
+      partialize: (state) => ({ offlineQueue: state.offlineQueue, tasks: state.tasks, activeDriver: state.activeDriver })
     }
   )
 )

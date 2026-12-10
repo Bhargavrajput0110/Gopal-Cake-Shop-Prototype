@@ -3387,31 +3387,6 @@ export default function InventoryPage() {
             </div>
 
             <form onSubmit={handleSavePrepItem} className="space-y-3">
-              {catalogProducts.some((p) => p.categoryId === "cmuts899k0000ygu3pigymkyy" || p.category?.slug === "hot-bakes") && (
-                <div>
-                  <label className="font-bold text-foreground mb-1 block">Pick Catalog Hot Bake (Links Batch)</label>
-                  <select
-                    value={catalogProducts.find((p) => p.name.toLowerCase() === hotBakeName.toLowerCase())?.id || ""}
-                    onChange={(e) => {
-                      const picked = catalogProducts.find((p) => p.id === e.target.value);
-                      if (picked) {
-                        setHotBakeName(picked.name);
-                        if (Number(picked.basePrice) > 0) setHotBakePrice(Number(picked.basePrice));
-                      }
-                    }}
-                    className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-semibold"
-                  >
-                    <option value="">-- Custom name or pick Hot Bake --</option>
-                    {catalogProducts
-                      .filter((p) => p.categoryId === "cmuts899k0000ygu3pigymkyy" || p.category?.slug === "hot-bakes")
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} (₹{Number(p.basePrice || 0)})
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              )}
 
               <div>
                 <label className="font-bold text-foreground mb-1 block">Item Name</label>
