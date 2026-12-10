@@ -19,7 +19,7 @@ type Branch = {
 
 const ROLES = [
   { id: "admin", name: "Admin", icon: ShieldTick, color: "text-purple-600", bg: "bg-purple-100" },
-  { id: "manager", name: "Manager", icon: Buildings2, color: "text-blue-600", bg: "bg-blue-100" },
+  { id: "manager", name: "Inventory Manager", icon: Buildings2, color: "text-blue-600", bg: "bg-blue-100" },
   { id: "sales", name: "Sales", icon: Headphone, color: "text-amber-600", bg: "bg-amber-100" },
   { id: "chef", name: "Chef", icon: Reserve, color: "text-rose-600", bg: "bg-rose-100" },
   { id: "driver", name: "Driver", icon: TruckFast, color: "text-emerald-600", bg: "bg-emerald-100" },
@@ -77,7 +77,8 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
     try {
       const targetUrl = selectedStaff.role === "driver" ? "/driver" 
         : selectedStaff.role === "chef" ? "/chef"
-        : selectedStaff.role === "sales" || selectedStaff.role === "manager" ? "/sales"
+        : selectedStaff.role === "manager" ? "/admin/inventory"
+        : selectedStaff.role === "sales" ? "/sales"
         : selectedStaff.role === "vendor" ? "/vendor"
         : "/admin";
 

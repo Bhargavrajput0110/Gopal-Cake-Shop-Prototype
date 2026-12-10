@@ -72,8 +72,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Branch Isolation: strictly lock SALESPERSON and MANAGER to their assigned branch
-    if (role === 'SALESPERSON' || role === 'MANAGER') {
+    // Branch Isolation: lock SALESPERSON to their assigned branch; ADMIN & Inventory Manager (MANAGER) can close any branch
+    if (role === 'SALESPERSON') {
       const userBranchId = (session.user as any)?.branchId;
       if (!userBranchId) {
         return NextResponse.json({ success: false, error: "Forbidden: No branch is assigned to your account." }, { status: 403 });

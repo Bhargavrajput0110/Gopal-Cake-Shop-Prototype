@@ -65,12 +65,12 @@ export const ROLE_DETAILS: Record<
     scopeType: "Global",
   },
   MANAGER: {
-    title: "Branch Manager",
+    title: "Inventory Manager",
     badgeCls: "bg-violet-500/10 text-violet-600 border-violet-500/30",
-    portalRoute: "/manager",
-    portalName: "Branch Manager Portal",
-    summary: "Supervises branch operations, local kitchen queue, inventory, and branch delivery riders.",
-    scopeType: "Branch",
+    portalRoute: "/admin/inventory",
+    portalName: "Inventory Manager Portal",
+    summary: "Full inventory management across Central Warehouse & branches: inward stock, GST purchase bills, stock transfers, spoilage & EOD closing.",
+    scopeType: "Global",
   },
   SALESPERSON: {
     title: "Salesperson",

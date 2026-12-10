@@ -126,7 +126,8 @@ export default function InventoryPage() {
   const isAdmin = role === "ADMIN" || Boolean(session?.user?.name?.toLowerCase().includes("rishi"));
   const isSales = role === "SALESPERSON";
   const isManager = role === "MANAGER";
-  const isBranchLocked = isSales || isManager;
+  // Inventory Manager (MANAGER) has full multi-branch & Central Warehouse inventory management access
+  const isBranchLocked = isSales;
   const userBranchId = (session?.user as any)?.branchId;
 
   // Granular Permission Evaluation (Customizable by Rishi Bhai in User Management)
@@ -162,8 +163,8 @@ export default function InventoryPage() {
   const canReportDamage = hasPerm("inv_spoilage_damage", ["ADMIN", "MANAGER", "CHEF"]);
   const canEditDelete = isAdmin || hasPerm("inv_edit_delete", ["ADMIN", "MANAGER", "CHEF"]);
   const canDeadStock = hasPerm("inv_dead_stock", ["ADMIN", "MANAGER"]);
-  const canFinancials = hasPerm("inv_financials", ["ADMIN"]);
-  const canCaReport = hasPerm("inv_ca_monthly_report", ["ADMIN"]);
+  const canFinancials = hasPerm("inv_financials", ["ADMIN", "MANAGER"]);
+  const canCaReport = hasPerm("inv_ca_monthly_report", ["ADMIN", "MANAGER"]);
 
   type InventoryMainTab =
     | "FINISHED_GOODS"

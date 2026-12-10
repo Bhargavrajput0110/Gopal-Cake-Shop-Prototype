@@ -151,7 +151,7 @@ function roleHomePath(role?: string): string {
   if (role?.toUpperCase().startsWith('VENDOR')) return '/vendor';
   switch (role?.toUpperCase()) {
     case 'ADMIN':       return '/admin';
-    case 'MANAGER':     return '/manager';
+    case 'MANAGER':     return '/admin/inventory';
     case 'CHEF':        return '/chef';
     case 'SALESPERSON': return '/sales';
     case 'DELIVERY':    return '/driver';

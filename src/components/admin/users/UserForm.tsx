@@ -282,7 +282,7 @@ export function UserForm({
           >
             <optgroup label="Management">
               <option value="ADMIN">Administrator — Global Access (all branches)</option>
-              <option value="MANAGER">Manager — Branch Operations</option>
+              <option value="MANAGER">Inventory Manager — Full Inventory &amp; Stock Control</option>
             </optgroup>
             <optgroup label="Branch Staff">
               <option value="SALESPERSON">Salesperson — Order Entry & Sales</option>

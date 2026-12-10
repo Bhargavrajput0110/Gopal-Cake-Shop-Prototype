@@ -7,7 +7,7 @@ import { ShieldSecurity, More, PauseCircle, PlayCircle, Trash } from "iconsax-re
 
 const ROLE_STYLES: Record<Role, { label: string; cls: string }> = {
   ADMIN:          { label: "Admin",           cls: "bg-rose-500/10 text-rose-600 border border-rose-500/30" },
-  MANAGER:        { label: "Manager",         cls: "bg-violet-500/10 text-violet-600 border border-violet-500/30" },
+  MANAGER:        { label: "Inventory Manager", cls: "bg-violet-500/10 text-violet-600 border border-violet-500/30" },
   SALESPERSON:    { label: "Salesperson",     cls: "bg-blue-500/10 text-blue-600 border border-blue-500/30" },
   CHEF:           { label: "Chef",            cls: "bg-orange-500/10 text-orange-600 border border-orange-500/30" },
   DELIVERY:       { label: "Delivery",        cls: "bg-green-500/10 text-green-600 border border-green-500/30" },

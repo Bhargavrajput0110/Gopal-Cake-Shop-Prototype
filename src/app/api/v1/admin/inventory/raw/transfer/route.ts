@@ -58,7 +58,7 @@ export async function GET() {
     }
 
     let where: any = {};
-    if (ctx.role !== 'ADMIN') {
+    if (ctx.role !== 'ADMIN' && ctx.role !== 'MANAGER') {
       if (!ctx.branchId) {
         return NextResponse.json(
           { success: false, error: 'Forbidden: No branch assigned to your account.' },
@@ -170,8 +170,8 @@ export async function POST(req: NextRequest) {
     const fromBranchId = fromBranch ? fromBranch.id : null;
     const toBranchId = toBranch ? toBranch.id : null;
 
-    // Branch isolation: non-ADMIN (MANAGER, SALESPERSON, etc.) can only transfer OUT of their own assigned branch
-    if (ctx.role !== 'ADMIN') {
+    // Branch isolation: non-ADMIN/MANAGER (SALESPERSON, etc.) can only transfer OUT of their own assigned branch
+    if (ctx.role !== 'ADMIN' && ctx.role !== 'MANAGER') {
       if (!ctx.branchId) {
         return NextResponse.json(
           { success: false, error: 'Forbidden: No branch assigned to your account.' },
