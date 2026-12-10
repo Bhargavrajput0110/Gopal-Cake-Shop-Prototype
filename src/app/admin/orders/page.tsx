@@ -36,6 +36,8 @@ import { cn } from "@/lib/utils"
 import { OrderDetailsDialog } from "@/components/admin/orders/OrderDetailsDialog"
 import { ReassignDriverDialog } from "@/components/admin/orders/ReassignDriverDialog"
 import { AdminQuoteDialog } from "@/components/admin/orders/AdminQuoteDialog"
+import { AdminOrderActionModal } from "@/components/admin/orders/AdminOrderActionModal"
+import { OrderEditModal } from "@/components/sales/OrderEditModal"
 import { BRANCHES, toBranchId, type BranchId } from "@/lib/branches"
 import { matchesDayFilter } from "@/lib/formatTime"
 import Link from "next/link"
@@ -235,6 +237,8 @@ export default function LiveOrdersPage() {
   const [selectedBranch, setSelectedBranch] = useState<BranchId | "all">("all")
   const [dateFilter, setDateFilter] = useState<'TODAY' | 'TOMORROW' | 'YESTERDAY' | 'ALL'>('TODAY')
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
+  const [actionMenuOrder, setActionMenuOrder] = useState<Order | null>(null)
+  const [editOrder, setEditOrder] = useState<Order | null>(null)
   const [quoteDialogOrderId, setQuoteDialogOrderId] = useState<string | null>(null)
   const [reassignOrderId, setReassignOrderId] = useState<string | null>(null)
   const [receiptOrderId, setReceiptOrderId] = useState<string | null>(null)
@@ -1018,9 +1022,9 @@ export default function LiveOrdersPage() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  setSelectedOrderId(order.id)
+                                  setActionMenuOrder(order)
                                 }}
-                                title="View Production Recipe & QC"
+                                title="More Actions (Transfer Branch, Assign Vendor, Edit, Bill, Cancel)"
                                 className="p-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl border border-slate-200 transition-colors cursor-pointer shrink-0 flex items-center justify-center shadow-2xs"
                               >
                                 <MoreVertical className="w-4 h-4 text-slate-700" />
@@ -1529,14 +1533,14 @@ export default function LiveOrdersPage() {
                               <Receipt21 className="w-4 h-4 text-slate-700" color="currentColor" />
                             </button>
 
-                            {/* More / Details Button */}
+                            {/* More / Actions Menu Button */}
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation()
-                                setSelectedOrderId(order.id)
+                                setActionMenuOrder(order)
                               }}
-                              title="Order Details"
+                              title="More Actions (Transfer Branch, Assign Vendor, Edit, Bill, Cancel)"
                               className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl border border-slate-200 transition-colors cursor-pointer shrink-0 flex items-center justify-center shadow-2xs"
                             >
                               <MoreVertical className="w-4 h-4 text-slate-600" />
@@ -1750,6 +1754,33 @@ export default function LiveOrdersPage() {
         onClose={() => setSelectedOrderId(null)} 
         onOpenQuote={(id) => setQuoteDialogOrderId(id)}
       />
+
+      <AdminOrderActionModal
+        order={actionMenuOrder}
+        onClose={() => setActionMenuOrder(null)}
+        onViewDetails={(id) => setSelectedOrderId(id)}
+        onEditOrder={(order) => setEditOrder(order)}
+        onCollectPayment={(order) => {
+          const fakeEvent = { stopPropagation: () => {} } as React.MouseEvent
+          handleCollectPayment(fakeEvent, order)
+        }}
+        onPrintBill={(id) => setReceiptOrderId(id)}
+        onCancelOrder={async (order) => {
+          await transitionOrderAction(order.id, "cancel", "Cancelled by Admin")
+        }}
+        onRefresh={refetchOrders}
+      />
+
+      {editOrder && (
+        <OrderEditModal
+          order={editOrder}
+          onClose={() => setEditOrder(null)}
+          onSuccess={() => {
+            setEditOrder(null)
+            refetchOrders()
+          }}
+        />
+      )}
 
       {/* Fullscreen Photo Lightbox */}
       {zoomImageUrl && (
