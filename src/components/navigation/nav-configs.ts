@@ -75,18 +75,18 @@ export const SALES_NAV_CONFIG: AppConfig = {
   ],
 }
 
-// ─── Manager ─────────────────────────────────────────────────────────────────
+// ─── Inventory Manager ───────────────────────────────────────────────────────
 export const MANAGER_NAV_CONFIG: AppConfig = {
-  appName: "Gopal Bakery",
-  appSubtitle: "Branch Manager",
-  rootHref: "/manager",
-  user: { name: "Branch Manager", role: "Manager", initials: "BM" },
+  appName: "Gopal Cake Shop",
+  appSubtitle: "Inventory Manager",
+  rootHref: "/admin/inventory",
+  user: { name: "Inventory Manager", role: "Inventory Manager", initials: "IM" },
   
   nav: [
     {
+      label: "Inventory",
       items: [
-        { name: "Branch Dashboard", href: "/manager",            icon: Category },
-        { name: "Bakery Inventory", href: "/admin/inventory",    icon: ScanBarcode },
+        { name: "Bakery Inventory", href: "/admin/inventory", icon: ScanBarcode },
       ],
     },
   ],
