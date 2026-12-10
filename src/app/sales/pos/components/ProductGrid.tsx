@@ -239,22 +239,22 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                 )}
               </div>
               
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                 {quickCounterItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleQuickAdd(item)}
-                    className="flex items-center justify-between p-3 bg-white border border-amber-200 hover:border-amber-500 hover:shadow-md rounded-xl transition-all active:scale-95 group text-left"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 sm:p-3 bg-white border border-amber-200 hover:border-amber-500 hover:shadow-md rounded-xl transition-all active:scale-95 group text-left"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-2xl group-hover:scale-110 transition-transform">{item.icon}</span>
-                      <div className="min-w-0">
-                        <p className="font-bold text-xs text-foreground truncate">{item.name}</p>
-                        <p className="text-[11px] text-amber-700 font-black">₹{item.price}</p>
+                    <div className="flex items-center gap-2 min-w-0 w-full">
+                      <span className="text-xl sm:text-2xl shrink-0 group-hover:scale-110 transition-transform">{item.icon}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-xs text-foreground leading-tight line-clamp-2 sm:truncate">{item.name}</p>
+                        <p className="text-[11px] text-amber-700 font-black mt-0.5">₹{item.price}</p>
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 group-hover:bg-amber-500 text-amber-900 group-hover:text-white font-black text-[10px] transition-colors shadow-xs">
+                    <span className="self-end sm:self-center shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/15 group-hover:bg-amber-500 text-amber-900 group-hover:text-white font-black text-[10px] transition-colors shadow-xs">
                       + Add
                     </span>
                   </button>

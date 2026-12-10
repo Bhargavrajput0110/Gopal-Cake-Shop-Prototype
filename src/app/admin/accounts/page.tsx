@@ -1093,7 +1093,7 @@ export default function AdminAccountsPage() {
             <div className="p-3 sm:p-4 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between">
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
-                  {isSupplierMode ? "Supplier Transactions on" : "Retailer Transactions on"}{" "}
+                  {isSupplierMode ? "Supplier Transactions on " : "Retailer Transactions on "}
                   {safeFormatDate(selectedDate, "dd MMMM yyyy")}
                 </h2>
                 <p className="text-[11px] sm:text-xs text-zinc-500">

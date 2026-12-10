@@ -154,11 +154,11 @@ export function WarningSiren() {
   if (!audioUnlocked) {
     return (
       <div
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9999] bg-amber-500 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 cursor-pointer animate-bounce"
+        className="fixed top-16 right-3 z-30 bg-amber-500 text-white px-3.5 py-2 rounded-full shadow-lg flex items-center gap-2 cursor-pointer border border-amber-300/60"
         title="Tap anywhere to enable siren & audio alerts"
       >
-        <span className="text-xl">🔔</span>
-        <span className="font-black text-xs uppercase tracking-widest">Tap anywhere to enable alerts</span>
+        <span className="text-sm">🔔</span>
+        <span className="font-black text-[10px] uppercase tracking-wider">Tap to enable alerts</span>
       </div>
     );
   }

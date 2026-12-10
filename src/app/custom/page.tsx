@@ -74,7 +74,7 @@ function CustomPageContent() {
       : true;
 
   return (
-    <div className="min-h-screen bg-background pb-32 pt-24 md:pt-32">
+    <div className="min-h-screen bg-background pb-32 pt-28 md:pt-32">
       <div className="max-w-[1200px] mx-auto px-4 md:px-8">
         <BackButton fallback="/menu" label="Back to Catalogue" variant="link" className="mb-6 text-foreground/80 hover:text-primary uppercase tracking-widest text-xs font-bold" />
         

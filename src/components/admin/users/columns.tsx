@@ -155,7 +155,15 @@ export function getUserColumns({
       cell: ({ row }) => {
         const user = row.original
         const style = ROLE_STYLES[user.role as Role] ?? { label: user.role, cls: "bg-muted/50 text-foreground border border-border" }
-        const initials = user.name.split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2)
+        const initials = user.name
+          .replace(/[^a-zA-Z0-9\s]/g, " ")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(w => w[0])
+          .join("")
+          .toUpperCase()
+          .slice(0, 2) || "U"
         return (
           <div className="flex items-center gap-3">
             <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${style.cls}`}>

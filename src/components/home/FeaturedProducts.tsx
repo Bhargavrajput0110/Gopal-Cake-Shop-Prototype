@@ -274,7 +274,7 @@ export function FeaturedProducts() {
       fetch("/api/v1/public/products?limit=500")
         .then((res) => (res.ok ? res.json() : []))
         .catch(() => []),
-      fetch("/api/v1/categories")
+      fetch("/api/v1/public/categories")
         .then((res) => (res.ok ? res.json() : []))
         .catch(() => []),
     ])

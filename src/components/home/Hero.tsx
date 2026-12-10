@@ -222,7 +222,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 1.0 }}
-          className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 mt-4 w-full"
+          className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 mt-4 w-full pb-24 md:pb-0"
         >
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-8 sm:gap-12">
             {/* Description */}

@@ -55,6 +55,8 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
     enabled: activeTab === 'design'
   })
 
+  const [flavorError, setFlavorError] = React.useState(false)
+
   if (!item) return null
 
   // When weight changes → auto-recalculate price based on price-per-kg
@@ -72,8 +74,6 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
     const w = parseFloat(weight) || 1
     if (w > 0) basePricePerKg.current = val / w
   }
-
-  const [flavorError, setFlavorError] = React.useState(false)
 
   const handleSave = () => {
     if (isCake && !flavor) {

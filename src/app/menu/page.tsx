@@ -392,7 +392,7 @@ function MenuPageContent() {
   }, [products, activeCategory, debouncedSearch, sort]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground pt-[90px] md:pt-[116px] pb-32">
+    <div className="min-h-screen bg-background text-foreground pt-28 md:pt-[116px] pb-32">
       <div className="max-w-[1500px] mx-auto px-6 md:px-12 lg:px-16 mb-4">
         <BackButton fallback="/" label="Back to Home" variant="ghost" />
       </div>
