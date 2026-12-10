@@ -135,6 +135,14 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   const [toast, setToast] = useState<{ id: string; title: string; message: string; variant: 'info' | 'success' | 'warning' } | null>(null);
   const [referenceImages, setReferenceImages] = useState<string[]>(() => getInitialState('referenceImages', []));
   const [printImage, setPrintImage] = useState<string>(() => getInitialState('printImage', ''));
+  // Safely parse stored printImage list without splitting Cloudinary transform commas (e.g. f_auto,q_auto,w_1200)
+  const parsedPrintImages = React.useMemo(() => {
+    if (!printImage) return [];
+    return printImage
+      .split(/\||,(?=https?:\/\/|\/)/)
+      .map((u) => u.trim())
+      .filter(Boolean);
+  }, [printImage]);
   const [isPhotoCakeOption, setIsPhotoCakeOption] = useState<boolean>(() => Boolean(isPhotoCake || editingCartItem?.isPhotoCake || getInitialState('isPhotoCakeOption', false)));
   const [tierConfig, setTierConfig] = useState<string>("");
   const [overridePrice, setOverridePrice] = useState<string>("");
@@ -351,8 +359,8 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                   <CloudinaryUploader
                     maxFiles={10}
                     folder="edible_prints"
-                    existingImages={printImage ? printImage.split(',') : []}
-                    onUploadSuccess={(urls) => setPrintImage(urls.join(','))}
+                    existingImages={parsedPrintImages}
+                    onUploadSuccess={(urls) => setPrintImage(urls.join('|'))}
                   />
                 </div>
               </div>
@@ -567,8 +575,8 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                     <CloudinaryUploader
                       maxFiles={3}
                       folder="edible_prints"
-                      existingImages={printImage ? printImage.split(',') : []}
-                      onUploadSuccess={(urls) => setPrintImage(urls.join(','))}
+                      existingImages={parsedPrintImages}
+                      onUploadSuccess={(urls) => setPrintImage(urls.join('|'))}
                     />
                     {printImage && (
                       <p className="text-xs text-purple-700 font-bold mt-2">✓ Photo attached for sugar sheet print</p>

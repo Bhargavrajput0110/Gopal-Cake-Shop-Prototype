@@ -509,10 +509,10 @@ export class StorefrontEngine {
         media: {
           create: [
             ...(item.referenceImages || []).map(url => ({ type: MediaType.REFERENCE, url })),
-            // printImage may be a comma-joined list of URLs (from QuickBuyForm photo cake upload)
-            // Stored as PRODUCTION media so Photo Vendors can see it separated from the Chef's Reference image
+            // printImage may be a pipe-joined (or legacy comma-joined) list of URLs (from QuickBuyForm photo cake upload)
+            // Split safely without breaking Cloudinary transform commas (e.g. f_auto,q_auto,w_1200)
             ...(item.printImage
-              ? item.printImage.split(',').filter(Boolean).map(url => ({ type: MediaType.PRODUCTION, url: url.trim() }))
+              ? item.printImage.split(/\||,(?=https?:\/\/|\/)/).map(u => u.trim()).filter(Boolean).map(url => ({ type: MediaType.PRODUCTION, url }))
               : []
             )
           ]
