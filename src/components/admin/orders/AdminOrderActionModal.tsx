@@ -323,7 +323,7 @@ export function AdminOrderActionModal({
           {mode === "TRANSFER" && (
             <div className="space-y-4">
               <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-900">
-                Current Branch: <span className="uppercase">{order.branch}</span>
+                Current Branch: <span className="uppercase">{toBranchShortName(order.branch)}</span>
               </div>
 
               <div className="space-y-1.5">

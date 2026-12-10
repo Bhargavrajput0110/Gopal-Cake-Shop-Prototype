@@ -38,7 +38,7 @@ import { ReassignDriverDialog } from "@/components/admin/orders/ReassignDriverDi
 import { AdminQuoteDialog } from "@/components/admin/orders/AdminQuoteDialog"
 import { AdminOrderActionModal } from "@/components/admin/orders/AdminOrderActionModal"
 import { OrderEditModal } from "@/components/sales/OrderEditModal"
-import { BRANCHES, toBranchId, type BranchId } from "@/lib/branches"
+import { BRANCHES, toBranchId, toBranchShortName, type BranchId } from "@/lib/branches"
 import { matchesDayFilter } from "@/lib/formatTime"
 import Link from "next/link"
 
@@ -933,7 +933,7 @@ export default function LiveOrdersPage() {
                               </div>
                               <div className="flex flex-col items-end shrink-0">
                                 <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100/90 text-emerald-900">
-                                  {order.branch}
+                                  {toBranchShortName(order.branch)}
                                 </span>
                                 <span className="text-[9px] text-emerald-700 font-semibold mt-0.5">
                                   {formatTimeAgo(order.createdAt)}
@@ -1286,7 +1286,7 @@ export default function LiveOrdersPage() {
                             </div>
                             <div className="flex flex-col items-end shrink-0">
                               <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100/80 text-emerald-900">
-                                {order.branch}
+                                {toBranchShortName(order.branch)}
                               </span>
                               <span className="text-[9px] text-emerald-700 font-semibold mt-0.5">
                                 {formatTimeAgo(order.createdAt)}
@@ -1593,7 +1593,7 @@ export default function LiveOrdersPage() {
                       </div>
                       <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                         <span className="truncate max-w-[160px]">{itemSummary}</span>
-                        <span className="uppercase font-semibold tracking-wider">{order.branch}</span>
+                        <span className="uppercase font-semibold tracking-wider">{toBranchShortName(order.branch)}</span>
                       </div>
                     </div>
                   )

@@ -6,6 +6,7 @@ import { useOrders, type Order } from "@/context/OrderContext"
 import { MoneyArchive, Send, CloseCircle, Image as ImageIcon, TickCircle, Call, Clock, Bag } from "iconsax-react"
 import { ChefHat } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import { toBranchShortName } from "@/lib/branches"
 import Link from "next/link"
 
 interface AdminQuoteDialogProps {
@@ -148,7 +149,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
             </div>
             <div className="text-right">
               <span className="px-2 py-0.5 bg-background border border-border rounded font-bold text-[11px] text-foreground">
-                {order.branch}
+                {toBranchShortName(order.branch)}
               </span>
               <p className="text-[10px] text-muted-foreground mt-0.5 font-medium flex items-center justify-end gap-1">
                 <Clock color="currentColor" className="w-3 h-3" /> Target: {order.timeTarget ? new Date(order.timeTarget).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : "Standard"}

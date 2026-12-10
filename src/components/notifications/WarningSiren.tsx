@@ -151,6 +151,9 @@ export function WarningSiren() {
     return () => clearInterval(intervalId);
   }, [sirenActive, isMuted]);
 
+  // Delivery drivers use their own delivery task chime, not kitchen 1-hour cake SLA siren
+  if (userRole === "DELIVERY") return null;
+
   if (!audioUnlocked) {
     return (
       <div

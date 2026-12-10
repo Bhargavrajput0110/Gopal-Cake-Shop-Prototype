@@ -28,19 +28,23 @@ export function AppTopbar({
   const session = sessionObj?.data
   const displayName = session?.user?.name || config.user?.name || 'Staff'
   const rawRole = (session?.user as any)?.role || config.user?.role || 'Staff'
-  const displayRole = String(rawRole).toUpperCase() === 'MANAGER' ? 'Inventory Manager' : rawRole
+  const isInvMgr = String(rawRole).toUpperCase() === 'MANAGER'
+  const displayRole = isInvMgr ? 'Inventory Manager' : rawRole
+  const mobileDisplayRole = isInvMgr ? 'Inv. Mgr' : rawRole
   const displayInitials = displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
 
   return (
     <header
       className={cn(
-        "h-16 glass-panel border-b-0 border-l-0 border-r-0 sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 shrink-0",
+        "h-16 glass-panel border-b-0 border-l-0 border-r-0 sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-6 shrink-0 max-w-full overflow-x-clip",
         className
       )}
     >
-      <div className="flex items-center gap-4 flex-1 min-w-0">
+      <div className="flex items-center gap-3 sm:gap-4 shrink-0 sm:flex-1 min-w-0">
         {/* Mobile hamburger */}
-        <MobileNav config={config} />
+        <div className="shrink-0">
+          <MobileNav config={config} />
+        </div>
 
         {/* Search */}
         {showSearch && (
@@ -55,23 +59,26 @@ export function AppTopbar({
         )}
       </div>
 
-      <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {/* Live Notification Bell */}
-        <NotificationBell />
+        <div className="shrink-0">
+          <NotificationBell />
+        </div>
 
         {/* User avatar and Auth Info */}
-        <div className="flex items-center gap-3 border-l border-border pl-4">
+        <div className="flex items-center gap-2 sm:gap-3 border-l border-border pl-2.5 sm:pl-4 min-w-0">
           <div
-            className="h-8 w-8 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center text-primary font-bold text-sm shrink-0"
+            className="hidden sm:flex h-8 w-8 rounded-full bg-primary/20 border border-primary/30 items-center justify-center text-primary font-bold text-sm shrink-0"
             title={displayName}
           >
             {displayInitials}
           </div>
-          <div className="flex flex-col">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-foreground flex items-center gap-2">
-              {displayName}
-              <span className="bg-[var(--brand-champagne)]/10 text-[var(--brand-champagne)] border border-[var(--brand-champagne)]/20 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-widest flex items-center gap-1 shadow-sm">
-                {displayRole}
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-foreground flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <span className="truncate max-w-[115px] sm:max-w-[200px]">{displayName}</span>
+              <span className="bg-[var(--brand-champagne)]/10 text-[var(--brand-champagne)] border border-[var(--brand-champagne)]/20 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider sm:tracking-widest shrink-0 shadow-sm whitespace-nowrap">
+                <span className="sm:hidden">{mobileDisplayRole}</span>
+                <span className="hidden sm:inline">{displayRole}</span>
               </span>
             </span>
             <button onClick={() => { authSignOut("/login") }} className="text-[9px] font-bold text-muted-foreground hover:text-rose-600 transition-colors uppercase tracking-[0.2em] cursor-pointer text-left w-max">
