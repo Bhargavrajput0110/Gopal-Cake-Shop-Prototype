@@ -398,7 +398,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                   <button onClick={() => setOrderType('DELIVERY')} className={`flex-1 py-3 text-xs font-bold uppercase tracking-widest rounded-full transition-all ${orderType === 'DELIVERY' ? 'bg-foreground text-background' : 'bg-secondary/5 text-foreground/50 hover:bg-secondary/10'}`}>Home Delivery</button>
                 </div>
                 
-                <div className="grid grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div className="space-y-2">
                     <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Calendar2 color="currentColor" className="w-3 h-3"/> Target Date</label>
                     <input type="date" min={todayStr} value={targetDate} onChange={e => setTargetDate(e.target.value)} className="w-full bg-secondary/5 border-0 border-b-2 border-border/40 focus:border-primary focus:ring-0 px-3 py-3 font-serif text-lg transition-colors rounded-t-lg" />

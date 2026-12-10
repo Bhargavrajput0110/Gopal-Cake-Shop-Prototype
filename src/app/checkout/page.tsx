@@ -42,6 +42,14 @@ export default function CheckoutPage() {
   const router = useRouter();
 
   const [currentStep, setCurrentStep] = useState(1);
+  const wizardStepRef = React.useRef<HTMLDivElement>(null);
+  const scrollToWizardStep = React.useCallback(() => {
+    if (wizardStepRef.current) {
+      wizardStepRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => uuidv4());
   const idempotencyKeyRef = React.useRef<string>(idempotencyKey);
@@ -672,14 +680,14 @@ export default function CheckoutPage() {
   const handleNextStep = () => {
     if (currentStep === 1 && validateStep1()) {
       setCurrentStep(2);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      requestAnimationFrame(() => scrollToWizardStep());
     }
     else if (currentStep === 2 && validateStep2()) {
       if (isQuoteRequest) {
         handlePlaceOrder();
       } else {
         setCurrentStep(3);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        requestAnimationFrame(() => scrollToWizardStep());
         // 🚀 Fire checkout API immediately in the background
         const payType = paymentMethod === "ADVANCE_50" ? "ADVANCE" : "FULL";
         firePreCreateOrder(payType);
@@ -690,7 +698,7 @@ export default function CheckoutPage() {
   const handlePrevStep = () => {
     if (currentStep > 1) {
       setCurrentStep(currentStep - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      requestAnimationFrame(() => scrollToWizardStep());
     }
   };
 
@@ -955,8 +963,8 @@ export default function CheckoutPage() {
   return (
     <>
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
-      <div className="min-h-screen bg-background pb-32 lg:pb-16 relative">
-        <div className="max-w-[1000px] mx-auto px-4 md:px-8 pt-8">
+      <div className="min-h-screen bg-background pb-32 lg:pb-16 relative overflow-x-clip">
+        <div className="max-w-[1000px] mx-auto px-4 md:px-8 pt-28 md:pt-32">
           
           {/* Header & Steps Indicator */}
           <div className="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-border/40">
@@ -997,19 +1005,19 @@ export default function CheckoutPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
             
             {/* Left Column: Wizard Forms */}
-                        <div className="lg:col-span-7">
+            <div className="lg:col-span-7 min-w-0">
               {/* RESTORED INLINE EDITING */}
-              <div className="mb-10 bg-card border border-[var(--brand-deep-rose)]/20 rounded-3xl p-6 md:p-8 shadow-sm">
-                <h2 className="font-serif text-2xl font-bold text-foreground mb-6 flex items-center gap-3">
-                  <span className="font-sans text-[10px] uppercase tracking-widest text-[var(--brand-deep-rose)] font-bold px-2.5 py-1 bg-[var(--brand-deep-rose)]/10 rounded-full">
+              <div className="mb-10 bg-card border border-[var(--brand-deep-rose)]/20 rounded-3xl p-4 sm:p-6 md:p-8 shadow-sm overflow-hidden">
+                <h2 className="font-serif text-xl sm:text-2xl font-bold text-foreground mb-5 flex items-center gap-3">
+                  <span className="font-sans text-[10px] uppercase tracking-widest text-[var(--brand-deep-rose)] font-bold px-2.5 py-1 bg-[var(--brand-deep-rose)]/10 rounded-full shrink-0">
                     EDIT
                   </span>
-                  Cake Message & Customization
+                  <span className="min-w-0">Cake Message & Customization</span>
                 </h2>
                 <div className="space-y-5">
                   {items.map((item) => (
-                    <div key={item.cartItemId} className="p-4 bg-muted/20 border border-border/50 rounded-2xl space-y-4">
-                      <div className="flex items-center gap-4">
+                    <div key={item.cartItemId} className="p-3.5 sm:p-4 bg-muted/20 border border-border/50 rounded-2xl space-y-4 overflow-hidden">
+                      <div className="flex items-start gap-3 sm:gap-4 min-w-0">
                         <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted relative shrink-0 border border-primary/10">
                           {item.image ? (
                             <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
@@ -1017,21 +1025,30 @@ export default function CheckoutPage() {
                             <Bag color="currentColor" className="w-5 h-5 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" />
                           )}
                         </div>
-                        <div className="flex-1">
-                          <h4 className="font-serif font-bold text-sm line-clamp-1 pr-4 mb-2">{item.name}</h4>
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
+                            <h4 className="font-serif font-bold text-sm leading-snug line-clamp-2 min-w-0">{item.name}</h4>
+                            <button
+                              type="button"
+                              onClick={() => removeItem(item.cartItemId)}
+                              className="flex items-center gap-1 text-[10px] font-sans font-bold text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 px-2 py-1 rounded border border-red-200 transition-colors uppercase tracking-wider shrink-0"
+                            >
+                              <Trash color="currentColor" className="w-3.5 h-3.5 shrink-0" variant="Bold" /> Remove
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
                             {item.availableWeights && item.availableWeights.length > 0 && !isNonCakeItem(item) ? (
                               <select
                                 value={item.variant || "500g"}
                                 onChange={(e) => handleUpdateItem(item, "variant", e.target.value)}
-                                className="text-[10px] font-sans font-bold bg-background border border-primary/20 rounded px-2 py-1 focus:outline-none focus:border-primary text-muted-foreground uppercase tracking-wider cursor-pointer"
+                                className="max-w-full min-w-0 text-[10px] font-sans font-bold bg-background border border-primary/20 rounded px-2 py-1.5 focus:outline-none focus:border-primary text-muted-foreground uppercase tracking-wider cursor-pointer"
                               >
                                 {item.availableWeights.map((w: any) => (
                                   <option key={w.value} value={w.value}>{w.label}</option>
                                 ))}
                               </select>
                             ) : (
-                              <div className="text-[10px] font-sans font-bold bg-muted/50 border border-primary/10 rounded px-2 py-1 text-muted-foreground uppercase tracking-wider">
+                              <div className="text-[10px] font-sans font-bold bg-muted/50 border border-primary/10 rounded px-2 py-1.5 text-muted-foreground uppercase tracking-wider">
                                 {item.variant || (isNonCakeItem(item) ? "Standard" : "500g")}
                               </div>
                             )}
@@ -1039,7 +1056,7 @@ export default function CheckoutPage() {
                               <select
                                 value={item.flavor || "Classic"}
                                 onChange={(e) => handleUpdateItem(item, "flavor", e.target.value)}
-                                className="text-[10px] font-sans font-bold bg-background border border-primary/20 rounded px-2 py-1 focus:outline-none focus:border-primary text-muted-foreground uppercase tracking-wider cursor-pointer"
+                                className="w-full sm:w-auto max-w-full min-w-0 truncate text-[10px] font-sans font-bold bg-background border border-primary/20 rounded px-2 py-1.5 focus:outline-none focus:border-primary text-muted-foreground uppercase tracking-wider cursor-pointer"
                               >
                                 <option value="Classic">Classic Flavour</option>
                                 {flavours.map((f) => (
@@ -1047,13 +1064,6 @@ export default function CheckoutPage() {
                                 ))}
                               </select>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => removeItem(item.cartItemId)}
-                              className="flex items-center gap-1 text-[10px] font-sans font-bold text-red-500 hover:text-red-600 bg-red-50 hover:bg-red-100 px-2 py-1 rounded border border-red-200 transition-colors uppercase tracking-widest ml-auto"
-                            >
-                              <Trash color="currentColor" className="w-3.5 h-3.5" variant="Bold" /> Remove
-                            </button>
                           </div>
                         </div>
                       </div>
@@ -1100,6 +1110,7 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
+              <div ref={wizardStepRef} className="scroll-mt-28">
               <AnimatePresence mode="wait">
                 
                 {/* STEP 1: LOGISTICS */}
@@ -1161,7 +1172,7 @@ export default function CheckoutPage() {
                             className="w-full bg-background border-2 border-primary/30 rounded-xl px-4 py-3.5 text-base font-serif text-foreground focus:border-[var(--brand-deep-rose)] focus:ring-0 focus:outline-none"
                           >
                             {branches.map((b) => (
-                              <option key={b.id} value={b.id}>{b.name} - {b.city}</option>
+                              <option key={b.id} value={b.id}>{b.city ? `${b.name} - ${b.city}` : b.name}</option>
                             ))}
                           </select>
                         </div>
@@ -1455,6 +1466,7 @@ export default function CheckoutPage() {
                   </motion.div>
                 )}
               </AnimatePresence>
+              </div>
             </div>
 
             {/* Right Column: Read-Only Cart Summary */}

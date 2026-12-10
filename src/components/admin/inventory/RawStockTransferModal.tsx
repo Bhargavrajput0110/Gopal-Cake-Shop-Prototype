@@ -630,22 +630,22 @@ export default function RawStockTransferModal({
             </div>
 
             {/* Submit Actions */}
-            <div className="flex gap-3 pt-2">
+            <div className="flex gap-2.5 pt-2 pb-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 py-3 rounded-2xl border border-[#E8D5C4] dark:border-zinc-700 font-bold text-foreground hover:bg-[#FAF5EE] text-xs"
+                className="flex-1 py-3 px-3 rounded-2xl border border-[#E8D5C4] dark:border-zinc-700 font-bold text-foreground hover:bg-[#FAF5EE] text-xs shrink-0"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-[2] py-3 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg transition-all active:scale-95 disabled:opacity-50"
+                className="flex-[2] min-w-0 py-3 px-3 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[#882450] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg transition-all active:scale-95 disabled:opacity-50 truncate"
               >
                 {submitting
-                  ? "Transferring Stock..."
-                  : `🚚 Move Stock to ${toLabel.split(" (")[0]}`}
+                  ? "Transferring..."
+                  : `🚚 Send to ${toLabel.split(" (")[0]}`}
               </button>
             </div>
           </form>

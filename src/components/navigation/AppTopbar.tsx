@@ -27,7 +27,8 @@ export function AppTopbar({
   const sessionObj = useSession ? useSession() : null
   const session = sessionObj?.data
   const displayName = session?.user?.name || config.user?.name || 'Staff'
-  const displayRole = (session?.user as any)?.role || config.user?.role || 'Staff'
+  const rawRole = (session?.user as any)?.role || config.user?.role || 'Staff'
+  const displayRole = String(rawRole).toUpperCase() === 'MANAGER' ? 'Inventory Manager' : rawRole
   const displayInitials = displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
 
   return (

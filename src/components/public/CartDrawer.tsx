@@ -46,10 +46,10 @@ export function CartDrawer() {
                     <div className="w-full h-full bg-secondary" />
                   )}
                 </div>
-                <div className="flex-1">
-                  <div className="flex justify-between items-start">
-                    <h3 className="font-bold text-sm leading-tight">{item.name}</h3>
-                    <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex justify-between items-start gap-2">
+                    <h3 className="font-bold text-sm leading-tight truncate">{item.name}</h3>
+                    <div className="flex items-center gap-2 shrink-0">
                       <button 
                         onClick={() => {
                           setIsCartOpen(false);
@@ -64,7 +64,11 @@ export function CartDrawer() {
                       </button>
                     </div>
                   </div>
-                  {item.variant && <p className="text-xs text-muted-foreground mt-0.5">{item.variant}</p>}
+                  {(item.variant || item.flavor) && (
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                      {[item.variant, item.flavor].filter(Boolean).join(" • ")}
+                    </p>
+                  )}
                   {item.messageOnCake && <p className="text-xs text-primary mt-0.5 italic truncate">"{item.messageOnCake}"</p>}
                   
                   <div className="flex items-center justify-between mt-3">

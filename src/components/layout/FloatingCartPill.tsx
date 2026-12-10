@@ -21,7 +21,7 @@ export function FloatingCartPill() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
           transition={{ type: "spring", stiffness: 400, damping: 30 }}
-          className="fixed bottom-[84px] md:bottom-6 left-1/2 -translate-x-1/2 z-[90] pointer-events-auto"
+          className="fixed bottom-[104px] md:bottom-6 left-1/2 -translate-x-1/2 z-[90] pointer-events-auto"
         >
           <div className="flex items-stretch bg-[var(--brand-chocolate)] rounded-full shadow-[0_8px_32px_rgba(28,15,10,0.35)] hover:shadow-[0_12px_40px_rgba(28,15,10,0.5)] transition-all duration-300 group overflow-hidden border border-white/5">
             

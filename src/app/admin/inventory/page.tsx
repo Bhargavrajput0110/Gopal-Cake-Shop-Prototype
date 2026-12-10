@@ -1397,12 +1397,12 @@ export default function InventoryPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Link
-              href={isSales ? "/sales" : "/admin"}
+              href={isAdmin ? "/admin" : "/sales"}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FAF5EE] dark:bg-zinc-900 border border-[#E8D5C4] dark:border-zinc-800 hover:border-[var(--brand-deep-rose)] text-foreground font-bold transition-all"
-              title={isSales ? "Go back to Sales Desk" : "Go back to Admin Dashboard"}
+              title={isAdmin ? "Go back to Admin Dashboard" : "Go back to Sales Overview"}
             >
               <span>←</span>
-              <span>{isSales ? "Sales Desk" : "Dashboard"}</span>
+              <span>{isAdmin ? "Dashboard" : "Sales Overview"}</span>
             </Link>
             <span>/</span>
             <Link
@@ -1558,16 +1558,16 @@ export default function InventoryPage() {
           {canViewFinished && (
             <button
               onClick={() => setActiveTab("FINISHED_GOODS")}
-              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-bold text-xs transition-all border ${activeTab === "FINISHED_GOODS"
+              className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs transition-all border ${activeTab === "FINISHED_GOODS"
                   ? "bg-[var(--brand-deep-rose)] text-white border-[var(--brand-deep-rose)] shadow-xs"
                   : "bg-card text-foreground border-[#E8D5C4]/70 dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]/50"
                 }`}
             >
-              <span className="flex items-center gap-1.5 truncate">
+              <span className="flex items-center gap-1 sm:gap-1.5 truncate">
                 <span>🎂</span>
                 <span className="truncate">Display Cakes</span>
               </span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${activeTab === "FINISHED_GOODS" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
+              <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${activeTab === "FINISHED_GOODS" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
                 {stats.totalInStock}
               </span>
             </button>
@@ -1576,16 +1576,16 @@ export default function InventoryPage() {
           {canHotBakes && (
             <button
               onClick={() => setActiveTab("HOT_BAKES")}
-              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-bold text-xs transition-all border ${activeTab === "HOT_BAKES"
+              className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs transition-all border ${activeTab === "HOT_BAKES"
                   ? "bg-amber-600 text-white border-amber-600 shadow-xs"
                   : "bg-card text-foreground border-[#E8D5C4]/70 dark:border-zinc-800 hover:border-amber-500/50"
                 }`}
             >
-              <span className="flex items-center gap-1.5 truncate">
+              <span className="flex items-center gap-1 sm:gap-1.5 truncate">
                 <span>🥐</span>
                 <span className="truncate">Fresh Puffs</span>
               </span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${activeTab === "HOT_BAKES" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
+              <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${activeTab === "HOT_BAKES" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
                 {batches.filter((b) => b.category === "HOT_BAKES").length}
               </span>
             </button>
@@ -1594,16 +1594,16 @@ export default function InventoryPage() {
           {canBrownies && (
             <button
               onClick={() => setActiveTab("BROWNIE_TRAYS")}
-              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-bold text-xs transition-all border ${activeTab === "BROWNIE_TRAYS"
+              className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs transition-all border ${activeTab === "BROWNIE_TRAYS"
                   ? "bg-orange-700 text-white border-orange-700 shadow-xs"
                   : "bg-card text-foreground border-[#E8D5C4]/70 dark:border-zinc-800 hover:border-orange-500/50"
                 }`}
             >
-              <span className="flex items-center gap-1.5 truncate">
+              <span className="flex items-center gap-1 sm:gap-1.5 truncate">
                 <span>🍫</span>
                 <span className="truncate">Brownies</span>
               </span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${activeTab === "BROWNIE_TRAYS" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
+              <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${activeTab === "BROWNIE_TRAYS" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
                 {brownieStats.totalPiecesAvailable}
               </span>
             </button>
@@ -1612,12 +1612,12 @@ export default function InventoryPage() {
           {canPrep && (
             <button
               onClick={() => setActiveTab("PREP_STOCKS")}
-              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-bold text-xs transition-all border ${activeTab === "PREP_STOCKS"
+              className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs transition-all border ${activeTab === "PREP_STOCKS"
                   ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                   : "bg-card text-foreground border-[#E8D5C4]/70 dark:border-zinc-800 hover:border-indigo-500/50"
                 }`}
             >
-              <span className="flex items-center gap-1.5 truncate">
+              <span className="flex items-center gap-1 sm:gap-1.5 truncate">
                 <span>🥣</span>
                 <span className="truncate">Sponges &amp; Creams</span>
               </span>
@@ -1627,7 +1627,7 @@ export default function InventoryPage() {
                     {prepStats.lowStockAlerts} low
                   </span>
                 )}
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${activeTab === "PREP_STOCKS" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
+                <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-black ${activeTab === "PREP_STOCKS" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
                   {prepItems.length}
                 </span>
               </span>
@@ -1644,17 +1644,17 @@ export default function InventoryPage() {
                 <button
                   key={sec.id}
                   onClick={() => setActiveTab(sec.id)}
-                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl font-bold text-xs transition-all border ${
+                  className={`flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-2.5 rounded-xl font-bold text-[11px] sm:text-xs transition-all border ${
                     isActive
                       ? `${sec.activeTabClass} border-transparent shadow-xs`
                       : "bg-white dark:bg-zinc-950 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]/60"
                   }`}
                 >
-                  <span className="flex items-center gap-1.5 truncate">
+                  <span className="flex items-center gap-1 sm:gap-1.5 truncate">
                     <span>{sec.emoji}</span>
                     <span className="truncate">{sec.tabLabel}</span>
                   </span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${isActive ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
+                  <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${isActive ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
                     {sectionCounts[sec.id] ?? 0}
                   </span>
                 </button>
@@ -2799,8 +2799,8 @@ export default function InventoryPage() {
         }}
         catalogItems={rawIngredients}
         branches={branches}
-        defaultFromBranchId={!isAdmin && userBranchId ? userBranchId : (selectedBranch === "ALL" ? "CENTRAL" : selectedBranch)}
-        lockedFromBranchId={!isAdmin && userBranchId ? userBranchId : undefined}
+        defaultFromBranchId={isBranchLocked && userBranchId ? userBranchId : (selectedBranch === "ALL" ? "CENTRAL" : selectedBranch)}
+        lockedFromBranchId={isBranchLocked && userBranchId ? userBranchId : undefined}
       />
 
       {/* MODAL 1: Finished Cakes Inward (Barcodes & Best Before) */}

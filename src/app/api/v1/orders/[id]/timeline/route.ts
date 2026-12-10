@@ -41,6 +41,9 @@ const handler = async (ctx: HandlerContext) => {
       id: true,
       branchId: true,
       driverId: true,
+      createdBy: {
+        select: { id: true, name: true, role: true }
+      },
       items: {
         select: {
           productName: true,
@@ -103,7 +106,17 @@ const handler = async (ctx: HandlerContext) => {
     }
   })
 
-  return NextResponse.json({ success: true, data: timelineEvents })
+  const enrichedTimeline = timelineEvents.map((ev) => {
+    if (!ev.actor && !ev.systemGenerated && order.createdBy) {
+      return {
+        ...ev,
+        actor: order.createdBy,
+      }
+    }
+    return ev
+  })
+
+  return NextResponse.json({ success: true, data: enrichedTimeline })
 }
 
 export const GET = withApiHandler(handler, false)

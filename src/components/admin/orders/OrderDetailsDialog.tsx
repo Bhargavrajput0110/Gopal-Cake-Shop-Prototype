@@ -85,15 +85,15 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-w-3xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-card border border-border shadow-2xl rounded-2xl">
+        <DialogContent className="w-[95vw] sm:max-w-3xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-card border border-border shadow-2xl rounded-2xl">
           {/* Header */}
-          <DialogHeader className="p-5 pb-4 shrink-0 border-b border-border bg-secondary/15 flex flex-row items-center justify-between">
-            <div className="flex items-center gap-3">
+          <DialogHeader className="p-4 sm:p-5 pr-12 pb-4 shrink-0 border-b border-border bg-secondary/15 flex flex-row flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <span className="p-2.5 bg-amber-500 text-white rounded-xl text-lg shrink-0 shadow-xs">
                 🎂
               </span>
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <DialogTitle className="text-lg font-black text-foreground">
                     Order #{order?.orderNumber || orderId.slice(-6)}
                   </DialogTitle>

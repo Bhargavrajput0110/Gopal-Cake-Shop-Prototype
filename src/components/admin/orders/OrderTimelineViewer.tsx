@@ -85,7 +85,7 @@ export function OrderTimelineViewer({ orderId }: { orderId: string }) {
                 <div className="flex items-center gap-3 mt-3 pt-3 border-t text-[10px] text-muted-foreground font-medium">
                   <div className="flex items-center gap-1">
                     <User color="currentColor" className="w-3 h-3" />
-                    {event.systemGenerated ? 'System' : (event.actor?.name || 'Unknown')}
+                    {event.systemGenerated ? 'System' : (event.actor?.name || 'Staff')}
                   </div>
                   {event.actor?.role && (
                     <span className="uppercase bg-secondary px-1.5 py-0.5 rounded text-[9px] tracking-wider">

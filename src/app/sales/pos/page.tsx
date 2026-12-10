@@ -225,7 +225,7 @@ export default function POSPage() {
                 <p className="font-black text-xs text-white tracking-wider mt-0.5">REVIEW & CHECKOUT</p>
               </div>
             </div>
-            <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl border border-white/20">
+            <div className="flex items-center gap-2 bg-black/25 px-3 py-1.5 rounded-xl border border-white/25">
               <span className="font-display font-black text-sm text-white">₹{subtotal.toFixed(2)}</span>
               <span className="text-amber-200 text-sm font-bold">→</span>
             </div>

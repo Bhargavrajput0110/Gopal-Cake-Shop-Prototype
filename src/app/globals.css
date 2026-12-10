@@ -335,10 +335,7 @@
     -webkit-backdrop-filter: none !important;
   }
   
-  /* For highly transparent backgrounds that relied on blur for readability, boost their opacity slightly on mobile */
-  .bg-white\/10, .bg-white\/20, .bg-white\/40, .bg-white\/5 {
-    background-color: rgba(255, 255, 255, 0.95) !important;
-  }
+  /* Note: Do NOT override .bg-white/5, .bg-white/10, .bg-white/20 — those are used for translucent badges on colored/dark buttons with white text. */
   .bg-black\/40, .bg-black\/50, .bg-black\/60 {
     background-color: rgba(0, 0, 0, 0.85) !important;
   }

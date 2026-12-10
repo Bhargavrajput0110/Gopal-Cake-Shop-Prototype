@@ -115,7 +115,7 @@ export function AdminQuoteDialog({ orderId, isOpen, onClose, onSuccess }: AdminQ
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg p-0 overflow-hidden rounded-2xl bg-card border border-border shadow-2xl">
+      <DialogContent className="w-[95vw] sm:max-w-lg p-0 overflow-hidden rounded-2xl bg-card border border-border shadow-2xl">
         {/* Header */}
         <DialogHeader className="p-5 pb-4 border-b border-border bg-secondary/20">
           <div className="flex items-center justify-between">

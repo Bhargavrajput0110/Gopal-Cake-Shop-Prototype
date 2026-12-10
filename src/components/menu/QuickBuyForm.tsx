@@ -93,7 +93,26 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
         initialDefaultWeight = initialAvailableWeights[0].value;
       }
     } catch(e) {}
+  } else if (Array.isArray(product?.availableWeights) && product.availableWeights.length > 0 && isCake) {
+    initialAvailableWeights = product.availableWeights;
+    initialDefaultWeight = initialAvailableWeights[0].value;
+  } else if (Array.isArray(editingCartItem?.availableWeights) && editingCartItem.availableWeights.length > 0 && isCake) {
+    initialAvailableWeights = editingCartItem.availableWeights;
+    initialDefaultWeight = initialAvailableWeights[0].value;
   }
+
+  const normalizeWeightOption = (raw: string | undefined, opts: any[]) => {
+    if (!raw) return undefined;
+    const direct = opts.find((w: any) => w.value === raw);
+    if (direct) return direct.value;
+    const norm = String(raw).toLowerCase().replace(/\s+/g, '');
+    const fuzzy = opts.find(
+      (w: any) =>
+        String(w.value || '').toLowerCase().replace(/\s+/g, '') === norm ||
+        String(w.label || '').toLowerCase().replace(/\s+/g, '') === norm
+    );
+    return fuzzy ? fuzzy.value : raw;
+  };
     
   // Apply minimum weight filtering for products with minWeight (like Design Cakes)
   const effectiveMinWeight = product?.minWeight || product?.recommendedWeight;
@@ -108,18 +127,30 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   }
 
   const getInitialState = (key: string, fallback: any) => {
-    if (editingCartItem && editingCartItem[key] !== undefined) {
-      // Map variant to selectedWeight for backward compatibility if needed, but our cart saves variant
-      if (key === 'selectedWeight' && editingCartItem.variant) return editingCartItem.variant;
-      if (key === 'selectedFlavour' && editingCartItem.flavor) return editingCartItem.flavor;
-      return editingCartItem[key];
+    if (editingCartItem) {
+      if (key === 'selectedWeight' && editingCartItem.variant) {
+        return normalizeWeightOption(editingCartItem.variant, initialAvailableWeights) || editingCartItem.variant;
+      }
+      if (key === 'selectedFlavour' && editingCartItem.flavor) {
+        return editingCartItem.flavor;
+      }
+      if (key === 'isPhotoCakeOption' && editingCartItem.isPhotoCake !== undefined) {
+        return Boolean(editingCartItem.isPhotoCake);
+      }
+      if (editingCartItem[key] !== undefined) {
+        return editingCartItem[key];
+      }
     }
     if (isCustom && typeof window !== 'undefined') {
       try {
         const saved = sessionStorage.getItem('gcs_custom_cake_draft');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed[key] !== undefined) return parsed[key];
+          if (parsed[key] !== undefined) {
+            return key === 'selectedWeight'
+              ? (normalizeWeightOption(parsed[key], initialAvailableWeights) || parsed[key])
+              : parsed[key];
+          }
         }
       } catch(e) {}
     }
@@ -128,7 +159,9 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   };
 
   const [availableWeights, setAvailableWeights] = useState<any[]>(initialAvailableWeights);
-  const [selectedWeight, setSelectedWeight] = useState(() => initialWeight || getInitialState('selectedWeight', initialDefaultWeight));
+  const [selectedWeight, setSelectedWeight] = useState(() =>
+    normalizeWeightOption(initialWeight, initialAvailableWeights) || getInitialState('selectedWeight', initialDefaultWeight)
+  );
   const [selectedFlavour, setSelectedFlavour] = useState(() => initialFlavour || getInitialState('selectedFlavour', ''));
   const [messageOnCake, setMessageOnCake] = useState(() => getInitialState('messageOnCake', ''));
   const [notes, setNotes] = useState(() => getInitialState('notes', ''));
@@ -184,23 +217,21 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   let currentPrice = Number(product?.basePrice || product?.price || 600);
   
   if (isCake) {
-    if (wc && typeof wc === 'object' && Object.keys(wc).length > 0) {
-        const selectedOption = availableWeights.find((w: any) => w.value === selectedWeight);
-        if (selectedOption && selectedOption.price) {
-            currentPrice = selectedOption.price;
-        }
-    } else {
-        const basePrices: Record<string, number> = {
-          "250g": 350, "500g": 600, "750g": 850, "1kg": 1100,
-          "1.5kg": 1600, "2kg": 2100, "2.5kg": 2600, "3kg": 3000,
-          "3.5kg": 3500, "4kg": 4000, "4.5kg": 4400, "5kg": 4800,
-          "5.5kg": 5250, "6kg": 5700, "6.5kg": 6150, "7kg": 6600,
-          "7.5kg": 7000, "8kg": 7450, "8.5kg": 7900, "9kg": 8300, "9.5kg": 8750, "10kg": 9200,
-        };
-        if (selectedWeight && basePrices[selectedWeight]) {
-            const scale = basePrices[selectedWeight] / basePrices["500g"];
-            currentPrice = Math.round(currentPrice * scale);
-        }
+    const selectedOption = availableWeights.find((w: any) => w.value === selectedWeight);
+    if (selectedOption && Number(selectedOption.price) > 0) {
+      currentPrice = Number(selectedOption.price);
+    } else if (!(wc && typeof wc === 'object' && Object.keys(wc).length > 0)) {
+      const basePrices: Record<string, number> = {
+        "250g": 350, "500g": 600, "750g": 850, "1kg": 1100,
+        "1.5kg": 1600, "2kg": 2100, "2.5kg": 2600, "3kg": 3000,
+        "3.5kg": 3500, "4kg": 4000, "4.5kg": 4400, "5kg": 4800,
+        "5.5kg": 5250, "6kg": 5700, "6.5kg": 6150, "7kg": 6600,
+        "7.5kg": 7000, "8kg": 7450, "8.5kg": 7900, "9kg": 8300, "9.5kg": 8750, "10kg": 9200,
+      };
+      if (selectedWeight && basePrices[selectedWeight]) {
+        const scale = basePrices[selectedWeight] / basePrices["500g"];
+        currentPrice = Math.round(currentPrice * scale);
+      }
     }
   }
 
@@ -286,35 +317,37 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
       data-lenis-prevent-wheel="true"
       data-lenis-prevent-touch="true"
     >
-      {/* 1. FIXED TOP HEADER CAKE PHOTO (Static at top, never scrolls away) */}
-      <div className="relative w-full h-[120px] md:h-[180px] shrink-0 bg-black/95 flex items-center justify-center overflow-hidden">
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute top-3 left-3 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-xs font-bold border border-white/20 transition-all shadow-lg active:scale-95"
-            aria-label="Back / Close"
-          >
-            <ArrowLeft color="currentColor" size={16} />
-            <span>Back</span>
-          </button>
-        )}
-        {(product.thumbnail || product.imageUrl || product.image) ? (
-          <>
-            <Image src={product.thumbnail || product.imageUrl || product.image} alt={product.name} fill className="object-cover opacity-25 blur-md scale-110" />
-            <Image src={product.thumbnail || product.imageUrl || product.image} alt={product.name} fill className="object-contain p-2 z-10" />
-          </>
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-muted-foreground font-editorial italic">No Image</div>
-        )}
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-10 pointer-events-none" />
-        <div className="absolute bottom-3 left-4 right-4 z-20">
-          <h2 className="text-xl font-display font-bold text-white leading-tight drop-shadow-md">{product.name}</h2>
-          <p className="text-[var(--brand-champagne)] font-editorial italic text-xs drop-shadow-md">
-            {isFlowerOrBouquet ? 'Bouquets' : isHotBake ? 'Hot Bakes' : (product.category?.name || 'Cake')}
-          </p>
+      {/* 1. FIXED TOP HEADER CAKE PHOTO (Hidden on embedded /custom page when there is no image) */}
+      {(isModal || Boolean(product.thumbnail || product.imageUrl || product.image)) && (
+        <div className="relative w-full h-[120px] md:h-[180px] shrink-0 bg-black/95 flex items-center justify-center overflow-hidden">
+          {isModal && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute top-3 left-3 z-30 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-xs font-bold border border-white/20 transition-all shadow-lg active:scale-95"
+              aria-label="Back / Close"
+            >
+              <ArrowLeft color="currentColor" size={16} />
+              <span>Back</span>
+            </button>
+          )}
+          {(product.thumbnail || product.imageUrl || product.image) ? (
+            <>
+              <Image src={product.thumbnail || product.imageUrl || product.image} alt={product.name} fill className="object-cover opacity-25 blur-md scale-110" />
+              <Image src={product.thumbnail || product.imageUrl || product.image} alt={product.name} fill className="object-contain p-2 z-10" />
+            </>
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-muted-foreground font-editorial italic">No Image</div>
+          )}
+          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/90 via-black/50 to-transparent z-10 pointer-events-none" />
+          <div className="absolute bottom-3 left-4 right-4 z-20">
+            <h2 className="text-xl font-display font-bold text-white leading-tight drop-shadow-md">{product.name}</h2>
+            <p className="text-[var(--brand-champagne)] font-editorial italic text-xs drop-shadow-md">
+              {isFlowerOrBouquet ? 'Bouquets' : isHotBake ? 'Hot Bakes' : (product.category?.name || 'Cake')}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 2. ONLY MIDDLE RED SECTION SCROLLS UP AND DOWN */}
       <div 
@@ -618,7 +651,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
           className="w-full h-13 py-3 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-ui font-bold text-sm tracking-widest uppercase shadow-lg shadow-[var(--brand-deep-rose)]/20 hover:-translate-y-1 transition-all"
         >
           {editingCartItem ? (
-            "Update Custom Request"
+            isCustom ? "Update Custom Request" : `Update Cart — ₹${finalPrice}`
           ) : isCustom ? (
             overridePrice && !isNaN(Number(overridePrice)) && Number(overridePrice) > 0 ? (
               `Add Custom Cake to Cart — ₹${Number(overridePrice)}`

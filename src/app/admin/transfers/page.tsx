@@ -278,27 +278,31 @@ export default function AdminBranchTransferPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 shrink-0 border-b border-[#C5A059]/20 pb-2 overflow-x-auto hide-scrollbar">
+      <div className="grid grid-cols-3 sm:flex gap-1.5 sm:gap-2 shrink-0 border-b border-[#C5A059]/20 pb-2">
         <button
           onClick={() => setActiveTab("local")}
-          className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "local" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
+          className={`flex items-center justify-center sm:justify-start gap-1 sm:gap-2 px-2 sm:px-5 py-2 sm:py-2.5 rounded-t-xl font-bold text-[11px] sm:text-sm transition-all min-w-0 ${activeTab === "local" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
-          <Send color="currentColor" className="w-4 h-4" /> Transfer an Order
-          {dateFilteredOrders.length > 0 && <span className="bg-[#3E2723] text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{dateFilteredOrders.length}</span>}
+          <Send color="currentColor" className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="sm:hidden truncate">Transfer</span>
+          <span className="hidden sm:inline">Transfer an Order</span>
+          {dateFilteredOrders.length > 0 && <span className="bg-[#3E2723] text-white px-1.5 py-0.5 rounded-full text-[10px] shrink-0">{dateFilteredOrders.length}</span>}
         </button>
         <button
           onClick={() => setActiveTab("outgoing")}
-          className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "outgoing" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
+          className={`flex items-center justify-center sm:justify-start gap-1 sm:gap-2 px-2 sm:px-5 py-2 sm:py-2.5 rounded-t-xl font-bold text-[11px] sm:text-sm transition-all min-w-0 ${activeTab === "outgoing" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
-          <TruckFast color="currentColor" className="w-4 h-4" /> Outgoing
-          {dateFilteredOutgoing.length > 0 && <span className="bg-orange-500 text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{dateFilteredOutgoing.length}</span>}
+          <TruckFast color="currentColor" className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">Outgoing</span>
+          {dateFilteredOutgoing.length > 0 && <span className="bg-orange-500 text-white px-1.5 py-0.5 rounded-full text-[10px] shrink-0">{dateFilteredOutgoing.length}</span>}
         </button>
         <button
           onClick={() => setActiveTab("incoming")}
-          className={`flex shrink-0 items-center gap-2 px-5 py-2.5 rounded-t-xl font-bold transition-all ${activeTab === "incoming" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
+          className={`flex items-center justify-center sm:justify-start gap-1 sm:gap-2 px-2 sm:px-5 py-2 sm:py-2.5 rounded-t-xl font-bold text-[11px] sm:text-sm transition-all min-w-0 ${activeTab === "incoming" ? "bg-white border border-b-0 border-[#C5A059]/30 text-[#3E2723] shadow-[0_-2px_10px_rgba(0,0,0,0.02)] relative after:absolute after:-bottom-[1px] after:left-0 after:right-0 after:h-[2px] after:bg-white z-10" : "bg-secondary/50 text-muted-foreground hover:bg-secondary"}`}
         >
-          <ArchiveBook color="currentColor" className="w-4 h-4" /> Incoming
-          {dateFilteredIncoming.length > 0 && <span className="bg-[#C5A059] text-white px-1.5 py-0.5 rounded-full text-[10px] ml-1">{dateFilteredIncoming.length}</span>}
+          <ArchiveBook color="currentColor" className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">Incoming</span>
+          {dateFilteredIncoming.length > 0 && <span className="bg-[#C5A059] text-white px-1.5 py-0.5 rounded-full text-[10px] shrink-0">{dateFilteredIncoming.length}</span>}
         </button>
       </div>
 

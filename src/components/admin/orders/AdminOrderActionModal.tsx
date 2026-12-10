@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { BRANCHES, toBranchId } from "@/lib/branches"
+import { BRANCHES, toBranchId, toBranchShortName } from "@/lib/branches"
 import { type Order } from "@/context/OrderContext"
 import { fetchClient } from "@/lib/api/client"
 import {
@@ -217,7 +217,7 @@ export function AdminOrderActionModal({
                   </span>
                   <div>
                     <div className="text-sm font-black text-indigo-950">Transfer to Another Branch</div>
-                    <div className="text-[11px] text-indigo-700">Currently at {order.branch} → move to another outlet</div>
+                    <div className="text-[11px] text-indigo-700">Currently at {toBranchShortName(order.branch)} → move to another outlet</div>
                   </div>
                 </button>
               )}

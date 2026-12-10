@@ -62,6 +62,7 @@ function CustomPageContent() {
     isCustom: Boolean(editingCartItem.isCustom) || editingCartItem.name.toLowerCase().includes("custom"),
     isPhotoCake: Boolean(editingCartItem.isPhotoCake) || editingCartItem.name.toLowerCase().includes("photo"),
     requiredVendors: editingCartItem.requiredVendors,
+    availableWeights: editingCartItem.availableWeights,
   } : selectedProduct ? {
     ...selectedProduct,
     basePrice: Number(selectedProduct.basePrice || selectedProduct.price || 600),
@@ -105,7 +106,7 @@ function CustomPageContent() {
           className="max-w-md mx-auto border-2 border-border/40 rounded-3xl overflow-hidden shadow-2xl bg-card"
         >
           <QuickBuyForm 
-            key={`${product.id}-${weightParam || ''}-${flavourParam || ''}`}
+            key={`${product.id}-${editingCartItem?.cartItemId || ''}-${weightParam || ''}-${flavourParam || ''}`}
             product={product} 
             isCustom={isActuallyCustom}
             isPhotoCake={(product as any).isPhotoCake}
@@ -113,9 +114,6 @@ function CustomPageContent() {
             initialWeight={weightParam}
             initialFlavour={flavourParam}
             isModal={false}
-            onClose={() => {
-              // Scroll to top or show success toast (handled by QuickBuyForm inherently pushing to cart)
-            }} 
           />
         </motion.div>
       </div>
