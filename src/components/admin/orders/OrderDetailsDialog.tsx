@@ -35,9 +35,25 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
     enabled: !!orderId && isOpen
   })
 
-  if (!orderId) return null
-
   const order = response?.data
+
+  // Extract all media and reference photos (must run before any early return to satisfy Rules of Hooks)
+  const allImages = React.useMemo(() => {
+    if (!order?.items) return []
+    const list: string[] = []
+    order.items.forEach((item: any) => {
+      if (item.image) list.push(item.image)
+      if (item.designImageUrl) list.push(item.designImageUrl)
+      if (item.media && Array.isArray(item.media)) {
+        item.media.forEach((m: any) => {
+          if (m.url && !list.includes(m.url)) list.push(m.url)
+        })
+      }
+    })
+    return list
+  }, [order])
+
+  if (!orderId) return null
 
   const handleChefAction = async (actionVerb: string, feedbackText: string) => {
     if (!orderId) return
@@ -55,22 +71,6 @@ export function OrderDetailsDialog({ orderId, isOpen, onClose, onOpenQuote }: Or
       setIsActionLoading(false)
     }
   }
-
-  // Extract all media and reference photos
-  const allImages = React.useMemo(() => {
-    if (!order?.items) return []
-    const list: string[] = []
-    order.items.forEach((item: any) => {
-      if (item.image) list.push(item.image)
-      if (item.designImageUrl) list.push(item.designImageUrl)
-      if (item.media && Array.isArray(item.media)) {
-        item.media.forEach((m: any) => {
-          if (m.url && !list.includes(m.url)) list.push(m.url)
-        })
-      }
-    })
-    return list
-  }, [order])
 
   const formatTargetTime = (dateStr?: string) => {
     if (!dateStr) return "Standard SLA"
