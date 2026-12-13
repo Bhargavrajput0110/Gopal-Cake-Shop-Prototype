@@ -39,7 +39,7 @@ import { AdminQuoteDialog } from "@/components/admin/orders/AdminQuoteDialog"
 import { AdminOrderActionModal } from "@/components/admin/orders/AdminOrderActionModal"
 import { OrderEditModal } from "@/components/sales/OrderEditModal"
 import { BRANCHES, toBranchId, toBranchShortName, type BranchId } from "@/lib/branches"
-import { matchesDayFilter } from "@/lib/formatTime"
+import { matchesDayFilter, getISTDateKey } from "@/lib/formatTime"
 import Link from "next/link"
 
 // ─── Status Config ────────────────────────────────────────────────────────────
@@ -235,7 +235,8 @@ export default function LiveOrdersPage() {
   const { orders, transitionOrderAction, refetchOrders } = useOrders()
   const [view, setView] = useState<"board" | "list">("board")
   const [selectedBranch, setSelectedBranch] = useState<BranchId | "all">("all")
-  const [dateFilter, setDateFilter] = useState<'TODAY' | 'TOMORROW' | 'YESTERDAY' | 'ALL'>('TODAY')
+  const [dateFilter, setDateFilter] = useState<'TODAY' | 'TOMORROW' | 'YESTERDAY' | 'ALL' | 'PICK_DATE'>('TODAY')
+  const [pickedDate, setPickedDate] = useState<string>(() => getISTDateKey(new Date()))
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
   const [actionMenuOrder, setActionMenuOrder] = useState<Order | null>(null)
   const [editOrder, setEditOrder] = useState<Order | null>(null)
@@ -369,20 +370,24 @@ export default function LiveOrdersPage() {
       TODAY: branchFiltered.filter((o) => matchesDayFilter(o.timeTarget, "TODAY")).length,
       TOMORROW: branchFiltered.filter((o) => matchesDayFilter(o.timeTarget, "TOMORROW")).length,
       YESTERDAY: branchFiltered.filter((o) => matchesDayFilter(o.timeTarget, "YESTERDAY")).length,
+      PICK_DATE: branchFiltered.filter((o) => o.timeTarget && getISTDateKey(o.timeTarget) === pickedDate).length,
       ALL: branchFiltered.length,
     }
-  }, [orders, selectedBranch])
+  }, [orders, selectedBranch, pickedDate])
 
   // Filtered orders respecting BOTH branch & date selection
   const filteredOrders = useMemo(() => {
     return [...orders]
       .filter((o) => {
         if (selectedBranch !== "all" && toBranchId(o.branch) !== selectedBranch) return false
+        if (dateFilter === "PICK_DATE") {
+          return Boolean(o.timeTarget && getISTDateKey(o.timeTarget) === pickedDate)
+        }
         if (dateFilter !== "ALL" && !matchesDayFilter(o.timeTarget, dateFilter)) return false
         return true
       })
       .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime())
-  }, [orders, selectedBranch, dateFilter])
+  }, [orders, selectedBranch, dateFilter, pickedDate])
 
   const activeOrders = useMemo(() => {
     return filteredOrders.filter(
@@ -589,6 +594,48 @@ export default function LiveOrdersPage() {
                 </button>
               )
             })}
+
+            <div
+              className={cn(
+                "flex items-center gap-1.5 px-2.5 py-1 rounded-xl border transition-all",
+                dateFilter === "PICK_DATE"
+                  ? "bg-[#3E2723] text-white border-[#3E2723] shadow-xs"
+                  : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-[var(--brand-deep-rose)]/50"
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => setDateFilter("PICK_DATE")}
+                className="text-xs font-bold cursor-pointer"
+              >
+                Pick:
+              </button>
+              <input
+                type="date"
+                value={pickedDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setPickedDate(e.target.value)
+                    setDateFilter("PICK_DATE")
+                  }
+                }}
+                aria-label="Pick specific date"
+                className={cn(
+                  "text-xs font-bold bg-transparent outline-none cursor-pointer",
+                  dateFilter === "PICK_DATE" ? "text-white [color-scheme:dark]" : "text-foreground"
+                )}
+              />
+              <span
+                className={cn(
+                  "px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                  dateFilter === "PICK_DATE"
+                    ? "bg-white text-[#3E2723]"
+                    : "bg-white dark:bg-zinc-800 text-muted-foreground"
+                )}
+              >
+                {dateCounts.PICK_DATE}
+              </span>
+            </div>
           </div>
 
           {view === "board" && filteredOrders.length > 0 && selectedStage === "ALL" && (
@@ -684,7 +731,7 @@ export default function LiveOrdersPage() {
           <div className="text-4xl">🎂</div>
           <div>
             <h3 className="font-black text-base sm:text-lg text-foreground">
-              No orders for {selectedBranch === "all" ? "All Branches" : selectedBranch} ({dateFilter === "TODAY" ? "Today" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "YESTERDAY" ? "Yesterday" : "All Dates"})
+              No orders for {selectedBranch === "all" ? "All Branches" : selectedBranch} ({dateFilter === "TODAY" ? "Today" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "YESTERDAY" ? "Yesterday" : dateFilter === "PICK_DATE" ? pickedDate : "All Dates"})
             </h3>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">
               {dateCounts.ALL > 0
