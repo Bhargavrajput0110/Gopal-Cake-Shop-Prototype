@@ -58,7 +58,8 @@ export class OrderTransitionService {
           if (
             actor?.phone === '9054090380' || 
             actor?.name?.toLowerCase().includes('santosh') || 
-            actor?.name?.toLowerCase().includes('hot bake')
+            actor?.name?.toLowerCase().includes('hot bake') ||
+            actor?.name?.toLowerCase().includes('hotbake')
           ) {
             isAllowed = true;
           }

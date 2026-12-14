@@ -25,7 +25,8 @@ const handler = async (ctx: HandlerContext) => {
       ctx.user &&
         (ctx.user.phone === '9054090380' ||
           ctx.user.name?.toLowerCase().includes('santosh') ||
-          ctx.user.name?.toLowerCase().includes('hot bake'))
+          ctx.user.name?.toLowerCase().includes('hot bake') ||
+          ctx.user.name?.toLowerCase().includes('hotbake'))
     )
 
   if (!isAdmin && !isDelivery && !isHotBakesChef && !ctx.branchId) {

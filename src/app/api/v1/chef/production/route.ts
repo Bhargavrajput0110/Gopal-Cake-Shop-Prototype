@@ -35,7 +35,14 @@ export async function GET(req: Request) {
     const takeLimit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 150, 1), 300)
 
     const userBranchId = (session.user as any)?.branchId as string | undefined
-    const isHotBakesChef = role === 'CHEF' && session.user.name?.toLowerCase().includes('santosh')
+    const isHotBakesChef =
+      role === 'CHEF' &&
+      Boolean(
+        (session.user as any).phone === '9054090380' ||
+          session.user.name?.toLowerCase().includes('santosh') ||
+          session.user.name?.toLowerCase().includes('hot bake') ||
+          session.user.name?.toLowerCase().includes('hotbake')
+      )
 
     // Base Where
     const whereClause: any = {

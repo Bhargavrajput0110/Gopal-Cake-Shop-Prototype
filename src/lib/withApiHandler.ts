@@ -83,7 +83,9 @@ export function withApiHandler(handler: ApiHandler, isPublic: boolean = false, r
       if (session?.user) {
         user = { 
           id: session.user.id, 
+          name: session.user.name || null,
           email: session.user.email || null,
+          phone: (session.user as any).phone || null,
           deliveryScope: (session.user as any).deliveryScope || null,
           customPermissions: (session.user as any).customPermissions || null
         }

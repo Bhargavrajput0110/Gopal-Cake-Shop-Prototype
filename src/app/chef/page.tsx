@@ -159,7 +159,10 @@ export default function ChefDashboardPage() {
   ]), []);
 
   // Filtering orders for the active branch
-  const isHotBakeChef = session?.user?.name?.toLowerCase().includes('santosh') || session?.user?.name?.toLowerCase().includes('hot bake');
+  const isHotBakeChef =
+    session?.user?.name?.toLowerCase().includes('santosh') ||
+    session?.user?.name?.toLowerCase().includes('hot bake') ||
+    session?.user?.name?.toLowerCase().includes('hotbake');
   const branchOrders = orders.filter(o => 
     KITCHEN_ALLOWED_STATUSES.has(o.status) &&
     (isHotBakeChef || effectiveBranch === "all" || toBranchId(o.branch) === effectiveBranch)

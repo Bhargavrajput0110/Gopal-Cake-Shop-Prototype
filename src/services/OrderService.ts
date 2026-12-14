@@ -30,7 +30,8 @@ export class OrderService {
         filters?.user &&
           (filters.user.phone === '9054090380' ||
             filters.user.name?.toLowerCase().includes('santosh') ||
-            filters.user.name?.toLowerCase().includes('hot bake'))
+            filters.user.name?.toLowerCase().includes('hot bake') ||
+            filters.user.name?.toLowerCase().includes('hotbake'))
       );
 
     // Fail closed: non-ADMIN, non-DELIVERY staff (except Hot Bakes chef) with no assigned branch get zero orders

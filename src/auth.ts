@@ -22,6 +22,7 @@ export const {
       if (user) {
         token.id = user.id;
         token.name = user.name;
+        token.phone = (user as any).phone ?? token.phone;
         token.role = (user as any).role ? String((user as any).role).toUpperCase() : token.role;
         token.branchId = (user as any).branchId ?? token.branchId;
         token.deliveryScope = (user as any).deliveryScope ?? token.deliveryScope;
@@ -33,10 +34,11 @@ export const {
         try {
           const fresh = await prisma.user.findUnique({
             where: { id: token.id as string },
-            select: { name: true, role: true, branchId: true, deliveryScope: true, customPermissions: true, status: true },
+            select: { name: true, phone: true, role: true, branchId: true, deliveryScope: true, customPermissions: true, status: true },
           });
           if (fresh && (fresh.status === 'ACTIVE' || fresh.status === 'INVITED')) {
             token.name = fresh.name ?? token.name;
+            token.phone = fresh.phone ?? token.phone;
             token.role = fresh.role ? String(fresh.role).toUpperCase() : token.role;
             token.branchId = fresh.branchId;
             token.deliveryScope = fresh.deliveryScope;
@@ -67,6 +69,7 @@ export const {
         }
         session.user.id = token.id as string;
         session.user.name = (token.name as string) || session.user.name;
+        (session.user as any).phone = token.phone || null;
         (session.user as any).role = token.role ? String(token.role).toUpperCase() : undefined;
         (session.user as any).branchId = token.branchId;
         (session.user as any).deliveryScope = token.deliveryScope;
