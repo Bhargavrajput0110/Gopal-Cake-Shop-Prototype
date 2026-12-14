@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { OrderStatus } from '@prisma/client';
+import { CustomerSearchService } from '@/lib/customers/CustomerSearchService';
 
 export async function POST(
   req: Request,
@@ -9,10 +10,10 @@ export async function POST(
   try {
     const { id: orderNumber } = await params;
     const body = await req.json();
-    const { deliveryAddress, paymentMethod = 'RAZORPAY' } = body;
+    const { deliveryAddress, customerName, customerPhone } = body;
 
     // 1. Fetch the quote
-    const order = await prisma.order.findUnique({
+    let order = await prisma.order.findUnique({
       where: { orderNumber },
       include: { items: true, branch: true, customer: true }
     });
@@ -44,17 +45,39 @@ export async function POST(
       );
     }
 
-    // 2. Update delivery address only for unpaid QUOTE_SENT quotes
+    // 2. Update customer details (if currently walk-in) and/or delivery address for unpaid quotes
+    const orderUpdateData: Record<string, any> = {};
     if (
       deliveryAddress &&
       typeof deliveryAddress === 'string' &&
-      order.status === OrderStatus.QUOTE_SENT &&
+      ['QUOTE_SENT', 'QUOTE_DRAFT'].includes(order.status) &&
       totalPaid <= 0 &&
       deliveryAddress !== order.deliveryAddress
     ) {
-      await prisma.order.update({
+      orderUpdateData.deliveryAddress = deliveryAddress.trim().slice(0, 500);
+    }
+
+    const isCurrentlyWalkIn =
+      !order.customer?.phone ||
+      order.customer.phone === '9999999999' ||
+      order.customer.name === 'Walk-in Customer';
+    if (isCurrentlyWalkIn && customerName && customerPhone) {
+      const cleanPhone = String(customerPhone).replace(/\D/g, '').slice(-10);
+      const cleanName = String(customerName).trim().slice(0, 100);
+      if (cleanPhone.length === 10 && cleanPhone !== '9999999999' && cleanName.length >= 2) {
+        const resolvedCustomer = await CustomerSearchService.resolveCustomer({
+          phone: cleanPhone,
+          name: cleanName,
+        });
+        orderUpdateData.customerId = resolvedCustomer.id;
+      }
+    }
+
+    if (Object.keys(orderUpdateData).length > 0) {
+      order = await prisma.order.update({
         where: { id: order.id },
-        data: { deliveryAddress: deliveryAddress.trim().slice(0, 500) }
+        data: orderUpdateData,
+        include: { items: true, branch: true, customer: true },
       });
     }
 

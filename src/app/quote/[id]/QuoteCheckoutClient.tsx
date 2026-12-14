@@ -7,7 +7,9 @@ import { useRouter } from 'next/navigation';
 export default function QuoteCheckoutClient({ quote }: { quote: any }) {
   const router = useRouter();
   const [isProcessing, setIsProcessing] = useState(false);
-  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState(quote.deliveryAddress || '');
+  const [customerName, setCustomerName] = useState(quote.customerName || '');
+  const [customerPhone, setCustomerPhone] = useState(quote.customerPhone || '');
 
   if (quote.isPaid) {
     return (
@@ -23,7 +25,18 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
   }
 
   const handleCheckout = async () => {
-    if (quote.deliveryType === 'DELIVERY' && !deliveryAddress) {
+    const cleanPhone = customerPhone.replace(/\D/g, '');
+    if (quote.isWalkInCustomer) {
+      if (!customerName.trim() || customerName.trim().length < 2) {
+        alert('Please enter your full name.');
+        return;
+      }
+      if (cleanPhone.length !== 10 || cleanPhone === '9999999999') {
+        alert('Please enter a valid 10-digit mobile number.');
+        return;
+      }
+    }
+    if (quote.deliveryType === 'DELIVERY' && !deliveryAddress.trim()) {
       alert('Please enter a delivery address.');
       return;
     }
@@ -33,7 +46,10 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
       const res = await fetch(`/api/v1/public/quotes/${quote.orderNumber}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ deliveryAddress })
+        body: JSON.stringify({
+          deliveryAddress,
+          ...(quote.isWalkInCustomer ? { customerName: customerName.trim(), customerPhone: cleanPhone } : {}),
+        })
       });
       
       const data = await res.json();
@@ -61,7 +77,11 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
         <div className="bg-[#8B1A4A] p-6 text-white text-center">
           <p className="text-xs font-bold tracking-widest uppercase text-pink-200 mb-1">Quote Reference</p>
           <h2 className="text-2xl font-black">{quote.orderNumber}</h2>
-          <p className="text-sm mt-2 text-pink-100">Prepared for <span className="font-bold text-white">{quote.customerName}</span></p>
+          <p className="text-sm mt-2 text-pink-100">
+            {quote.isWalkInCustomer
+              ? 'Enter your details below to complete payment'
+              : <>Prepared for <span className="font-bold text-white">{quote.customerName}</span></>}
+          </p>
         </div>
 
         {/* Items List */}
@@ -118,8 +138,33 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
             <Location color="currentColor" className="w-4 h-4" /> Delivery Information
           </h3>
           
-          <div className="bg-white p-4 rounded-xl border border-gray-200">
-            <p className="font-bold text-gray-900 mb-2">Method: {quote.deliveryType}</p>
+          <div className="bg-white p-4 rounded-xl border border-gray-200 space-y-4">
+            {quote.isWalkInCustomer && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-gray-100">
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Your Name *</label>
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Full Name"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#8B1A4A] focus:ring-1 focus:ring-[#8B1A4A]"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">WhatsApp / Mobile Number *</label>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="10-digit mobile number"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#8B1A4A] focus:ring-1 focus:ring-[#8B1A4A]"
+                  />
+                </div>
+              </div>
+            )}
+            <p className="font-bold text-gray-900">Method: {quote.deliveryType}</p>
             {quote.deliveryType === 'DELIVERY' && (
               <div>
                 <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Enter Delivery Address</label>

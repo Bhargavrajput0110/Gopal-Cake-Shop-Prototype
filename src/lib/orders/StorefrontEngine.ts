@@ -480,7 +480,7 @@ export class StorefrontEngine {
             notes: vendorNote || null,
             image: itemImg,
             designImageUrl: designImg,
-            status: OrderItemStatus.WAITING_FOR_CHEF,
+            status: payload.type === 'QUOTE' ? OrderItemStatus.PENDING : OrderItemStatus.WAITING_FOR_CHEF,
             assignedVendorId: vendor ? vendor.id : null,
           })
         }
@@ -781,6 +781,11 @@ export class StorefrontEngine {
             create: orderItemsData
           },
           ...(() => {
+            // Quotes must NEVER record an upfront payment or ledger entry before customer pays the quote link.
+            if (isQuote) {
+              return {};
+            }
+
             // Helper to determine if a payment should be instantly marked SUCCESS (and get a ledger entry)
             const getInitialStatus = (method: PaymentMethod): 'SUCCESS' | 'PENDING' => {
               if (context.source === 'POS') {

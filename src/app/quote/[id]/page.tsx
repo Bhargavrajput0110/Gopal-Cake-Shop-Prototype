@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import QuoteCheckoutClient from './QuoteCheckoutClient';
 
+export const dynamic = 'force-dynamic';
+
 export default async function QuotePage({ params }: { params: any }) {
   const { id } = await params; // orderNumber
 
@@ -38,14 +40,22 @@ export default async function QuotePage({ params }: { params: any }) {
   const isPaid = (totalPaid >= totalAmount && totalAmount > 0) || order.status === 'COMPLETED';
 
   // Format data for the client component
+  const isWalkInCustomer =
+    !order.customer?.phone ||
+    order.customer.phone === '9999999999' ||
+    order.customer.name === 'Walk-in Customer';
+
   const quoteData = {
     orderNumber: order.orderNumber,
-    customerName: order.customer?.name || 'Customer',
+    customerName: isWalkInCustomer ? '' : (order.customer?.name || 'Customer'),
+    customerPhone: isWalkInCustomer ? '' : (order.customer?.phone || ''),
+    isWalkInCustomer,
     totalAmount: Number(order.totalAmount),
     deliveryCharge: Number(order.deliveryCharge),
     discount: Number(order.discount),
     subtotal: Number(order.subtotal),
     deliveryType: order.deliveryType,
+    deliveryAddress: order.deliveryAddress || '',
     isPaid,
     items: order.items.map(item => ({
       id: item.id,
