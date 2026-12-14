@@ -6,6 +6,7 @@ import { PosCheckoutSchema } from '@/dtos/OrderSchemas'
 import { withApiHandler, HandlerContext } from '@/lib/withApiHandler'
 import { errorResponse } from '@/lib/apiUtils'
 import { NotificationService } from '@/services/notifications/NotificationService'
+import { prisma } from '@/lib/prisma'
 
 const handler = async (ctx: HandlerContext) => {
   const { req, user, appRole, requestId } = ctx
@@ -49,8 +50,22 @@ const handler = async (ctx: HandlerContext) => {
     }
   }
 
-  const resolved = await CustomerSearchService.resolveCustomer({ phone: cleanPhone, name: customerName })
-  const customerId = resolved.id
+  let customerId: string;
+  if (data.customerId && data.customerId !== 'walk-in' && data.customerId !== 'guest') {
+    const existingCustomer = await prisma.customer.findUnique({
+      where: { id: data.customerId },
+      select: { id: true }
+    });
+    if (existingCustomer) {
+      customerId = existingCustomer.id;
+    } else {
+      const resolved = await CustomerSearchService.resolveCustomer({ phone: cleanPhone, name: customerName });
+      customerId = resolved.id;
+    }
+  } else {
+    const resolved = await CustomerSearchService.resolveCustomer({ phone: cleanPhone, name: customerName });
+    customerId = resolved.id;
+  }
 
   // Convert global POS vendor assignments into item-level required vendors for StorefrontEngine
   if (data.vendorAssignments && data.items.length > 0) {
