@@ -486,6 +486,25 @@ export class StorefrontEngine {
         }
       }
 
+      const itemNotesUpper = (item.notes || '').toUpperCase();
+      const itemIsInstantCounter =
+        context.source === OrderSource.POS &&
+        payload.type !== 'QUOTE' &&
+        (
+          (item.productId || '').startsWith('hot-bake-') ||
+          item.productId === 'brownie-piece' ||
+          (item.productId || '').startsWith('barcode-') ||
+          Boolean((item as any).barcode || (item as any).barcodeText) ||
+          itemNotesUpper.includes('[HOT_BAKE:') ||
+          itemNotesUpper.includes('[BROWNIE_TRAY_PIECE]') ||
+          itemNotesUpper.includes('[BARCODE:')
+        );
+      const itemStatus = payload.type === 'QUOTE'
+        ? OrderItemStatus.PENDING
+        : itemIsInstantCounter
+          ? (payload.deliveryType === DeliveryType.DELIVERY ? OrderItemStatus.READY_FOR_PICKUP : OrderItemStatus.DELIVERED)
+          : OrderItemStatus.WAITING_FOR_CHEF;
+
       return {
         id: parentItemId,
         productId: isRealProduct ? product.id : undefined,
@@ -504,7 +523,7 @@ export class StorefrontEngine {
         shape: item.shape,
         notes: item.notes,
         boxCount: item.boxCount || 1,
-        status: payload.type === 'QUOTE' ? OrderItemStatus.PENDING : OrderItemStatus.WAITING_FOR_CHEF,
+        status: itemStatus,
         estimatedPrepMinutes: item.estimatedPrepMinutes || 0,
         media: {
           create: [
@@ -654,8 +673,26 @@ export class StorefrontEngine {
       }
     }
 
-    // Hot Bakes check for Driver Routing
-    const hasHotBakes = products.some(p => p.categoryId === 'cmuts899k0000ygu3pigymkyy');
+    const allItemsAreInstantCounter =
+      context.source === OrderSource.POS &&
+      payload.type !== 'QUOTE' &&
+      payload.items.length > 0 &&
+      payload.items.every((item) => {
+        const pid = item.productId || '';
+        const notesUpper = (item.notes || '').toUpperCase();
+        return (
+          pid.startsWith('hot-bake-') ||
+          pid === 'brownie-piece' ||
+          pid.startsWith('barcode-') ||
+          Boolean((item as any).barcode || (item as any).barcodeText) ||
+          notesUpper.includes('[HOT_BAKE:') ||
+          notesUpper.includes('[BROWNIE_TRAY_PIECE]') ||
+          notesUpper.includes('[BARCODE:')
+        );
+      });
+
+    // Hot Bakes check for Driver Routing (skip for instant counter sales already in branch stock)
+    const hasHotBakes = !allItemsAreInstantCounter && products.some(p => p.categoryId === 'cmuts899k0000ygu3pigymkyy');
     let finalInternalNotes = payload.internalNotes || '';
     if (hasHotBakes) {
       finalInternalNotes = `[HOT BAKES] PICK UP FROM WARASIYA FACTORY. ${finalInternalNotes}`.trim();
@@ -722,7 +759,11 @@ export class StorefrontEngine {
           customerNotes: payload.customerNotes || (payload.items?.find(i => i.notes)?.notes) || null,
           internalNotes: finalInternalNotes,
           type: payload.type || 'ORDER',
-          status: isQuote ? OrderStatus.QUOTE_DRAFT : (context.source === 'POS' ? OrderStatus.WAITING_FOR_CHEF : (isWebsiteDraft ? OrderStatus.DRAFT : OrderStatus.NEW)),
+          status: isQuote
+            ? OrderStatus.QUOTE_DRAFT
+            : allItemsAreInstantCounter
+              ? (payload.deliveryType === DeliveryType.DELIVERY ? OrderStatus.READY_FOR_PICKUP : OrderStatus.COMPLETED)
+              : (context.source === 'POS' ? OrderStatus.WAITING_FOR_CHEF : (isWebsiteDraft ? OrderStatus.DRAFT : OrderStatus.NEW)),
           deliveryType: payload.deliveryType,
           targetDate: new Date(payload.targetDate),
           deliveryAddress: payload.deliveryAddress,
@@ -1060,7 +1101,11 @@ export class StorefrontEngine {
           action: isQuote ? 'QUOTE_CREATED' : (isWebsiteDraft ? 'DRAFT_CREATED' : 'CREATED_VIA_STOREFRONT'),
           status: newOrder.status,
           nextState: newOrder.status,
-          note: isQuote ? `Quote generated via ${context.source}` : (isWebsiteDraft ? 'Awaiting online payment confirmation' : `Order received via ${context.source}`),
+          note: isQuote
+            ? `Quote generated via ${context.source}`
+            : allItemsAreInstantCounter
+              ? `Instant counter sale completed at ${context.source}`
+              : (isWebsiteDraft ? 'Awaiting online payment confirmation' : `Order received via ${context.source}`),
         }
       })
 
