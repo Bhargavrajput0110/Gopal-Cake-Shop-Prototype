@@ -167,22 +167,24 @@ const handler = async (ctx: HandlerContext) => {
   }
 
   // Fire notifications DIRECTLY & SYNCHRONOUSLY — no Outbox, no cron dependency.
-  // This guarantees: (1) Salesperson gets IN_APP alert, (2) Customer gets WhatsApp.
-  try {
-    await NotificationService.handleTimelineEvent(
-      {
-        action: 'CREATED_VIA_STOREFRONT',
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        branchId: order.branchId,
-        actorId: user.id,
-        nextState: order.status,
-      },
-      `pos-checkout-${order.id}` // deterministic eventId for idempotency
-    )
-  } catch (notifErr) {
-    // NEVER fail the checkout because of a notification error
-    console.error('[POS] Notification dispatch failed (non-fatal):', notifErr)
+  // Skip ORDER_APPROVED WhatsApp for Quotes (quotes are shared via /quote/[id] link).
+  if (data.type !== 'QUOTE') {
+    try {
+      await NotificationService.handleTimelineEvent(
+        {
+          action: 'CREATED_VIA_STOREFRONT',
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          branchId: order.branchId,
+          actorId: user.id,
+          nextState: order.status,
+        },
+        `pos-checkout-${order.id}` // deterministic eventId for idempotency
+      )
+    } catch (notifErr) {
+      // NEVER fail the checkout because of a notification error
+      console.error('[POS] Notification dispatch failed (non-fatal):', notifErr)
+    }
   }
 
   return NextResponse.json({

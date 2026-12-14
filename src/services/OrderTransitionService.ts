@@ -46,7 +46,9 @@ export class OrderTransitionService {
         const isHotBakeOrder = order.items?.some((i: any) => 
           i.product?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
           i.productName?.toLowerCase().includes('puff') ||
-          i.productName?.toLowerCase().includes('bake')
+          i.productName?.toLowerCase().includes('bake') ||
+          i.productName?.toLowerCase().includes('garlic bread') ||
+          i.notes?.toLowerCase().includes('[hot_bake:')
         );
         if (isHotBakeOrder) {
           isAllowed = true;

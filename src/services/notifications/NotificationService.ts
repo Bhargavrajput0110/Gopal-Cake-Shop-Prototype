@@ -111,19 +111,34 @@ export class NotificationService {
       }
     }
 
-    // Suppress customer WhatsApp notification if order is only Hot Bakes / Puffs (counter walk-in quick snack)
+    // Suppress customer WhatsApp notification if order is only Instant Counter Bakes / small counter snacks
     if (orderId && effectiveRules.some((r) => r.recipientRole === 'CUSTOMER' && r.channel === 'WHATSAPP')) {
       const orderItems = await prisma.orderItem.findMany({
         where: { orderId },
-        select: { productName: true }
+        select: { productName: true, notes: true, product: { select: { categoryId: true, category: { select: { slug: true } } } } }
       });
       if (orderItems.length > 0) {
-        const isHotBakeOnly = orderItems.every(i => {
+        const isCounterSnackOnly = orderItems.every(i => {
           const name = (i.productName || '').toLowerCase();
-          return name.includes('puff') || name.includes('pattie') || name.includes('hot bake');
+          const notes = (i.notes || '').toLowerCase();
+          const catSlug = (i.product?.category?.slug || '').toLowerCase();
+          return (
+            i.product?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
+            catSlug === 'hot-bakes' ||
+            notes.includes('[hot_bake:') ||
+            notes.includes('[brownie_tray_piece]') ||
+            name.includes('puff') ||
+            name.includes('pattie') ||
+            name.includes('hot bake') ||
+            name.includes('garlic bread') ||
+            name.includes('brownie slice') ||
+            name.includes('croissant') ||
+            name.includes('ladi pav') ||
+            name.includes('pastry')
+          );
         });
-        if (isHotBakeOnly) {
-          LoggerService.info(`[NotificationService] Suppressing customer WhatsApp for counter Hot Bakes / Puff order ${orderId}`);
+        if (isCounterSnackOnly) {
+          LoggerService.info(`[NotificationService] Suppressing customer WhatsApp for counter Instant Bake / snack order ${orderId}`);
           effectiveRules = effectiveRules.filter((r) => !(r.recipientRole === 'CUSTOMER' && r.channel === 'WHATSAPP'));
         }
       }

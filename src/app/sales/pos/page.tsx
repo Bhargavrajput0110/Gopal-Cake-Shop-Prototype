@@ -12,7 +12,7 @@ import { ReceiptStub } from "./components/ReceiptStub"
 import { RetailerBulkOrderModal } from "./components/RetailerBulkOrderModal"
 import { useCart } from "@/context/CartContext"
 import { BRANCHES, toBranchId, type BranchId } from "@/lib/branches"
-import { TickCircle, ArrowLeft, Reserve, Box, Shop, ScanBarcode } from "iconsax-react"
+import { TickCircle, ArrowLeft, Reserve, Box, Shop, ScanBarcode, DocumentDownload, Copy } from "iconsax-react"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal"
@@ -22,6 +22,7 @@ export default function POSPage() {
   const [isPaymentOpen, setIsPaymentOpen] = React.useState(false)
   const [isMobileCartOpen, setIsMobileCartOpen] = React.useState(false)
   const [successOrder, setSuccessOrder] = React.useState<string | null>(null)
+  const [isQuoteOrder, setIsQuoteOrder] = React.useState<boolean>(false)
   const [isBulkModalOpen, setIsBulkModalOpen] = React.useState(false)
   const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = React.useState(false)
   const [scannedAlert, setScannedAlert] = React.useState<string | null>(null)
@@ -91,15 +92,51 @@ export default function POSPage() {
     }
   })
 
-  const handleCheckoutSuccess = (orderId: string) => {
+  const handleCheckoutSuccess = (orderId: string, isQuote?: boolean) => {
     setIsPaymentOpen(false)
     setIsMobileCartOpen(false)
     setSuccessOrder(orderId)
+    setIsQuoteOrder(!!isQuote)
     clearCart() 
   }
 
   // Success Screen
   if (successOrder) {
+    if (isQuoteOrder) {
+      const quoteUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/quote/${successOrder}`
+      return (
+        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-100px)] animate-in fade-in zoom-in duration-500 p-4 bg-background">
+          <div className="relative w-full max-w-md z-10">
+            <div className="bg-white border border-border shadow-xl rounded-[2.5rem] p-10 text-center relative overflow-hidden flex flex-col items-center">
+              <div className="w-24 h-24 bg-purple-100 rounded-3xl flex items-center justify-center mb-8 border border-purple-200 shadow-sm">
+                <DocumentDownload color="currentColor" className="w-12 h-12 text-purple-600" variant="Bold" />
+              </div>
+              <h1 className="font-display text-4xl font-black text-foreground mb-2">Quote Generated</h1>
+              <p className="font-editorial italic text-muted-foreground mb-8 text-xl">Ready to send to customer!</p>
+              <div className="flex flex-col gap-4 w-full">
+                <div className="flex-1 text-left bg-purple-50 border border-purple-200 rounded-2xl overflow-hidden p-4">
+                  <p className="text-[10px] font-bold text-purple-500 uppercase tracking-widest mb-1">Customer Link</p>
+                  <p className="font-mono text-xs text-purple-900 break-all">{quoteUrl}</p>
+                </div>
+                <button
+                  className="w-full py-5 bg-purple-600 text-white rounded-2xl font-ui text-[11px] uppercase font-black tracking-[0.2em] hover:opacity-90 transition-all active:scale-[0.98] shadow-lg flex items-center justify-center gap-2"
+                  onClick={() => { navigator.clipboard.writeText(quoteUrl); alert('Copied to clipboard!'); }}
+                >
+                  <Copy color="currentColor" className="w-5 h-5" /> Copy Link
+                </button>
+                <button
+                  className="w-full py-4 bg-white text-muted-foreground border border-border rounded-2xl font-ui text-[11px] uppercase font-black tracking-[0.2em] hover:bg-muted transition-all active:scale-[0.98]"
+                  onClick={() => { setSuccessOrder(null); setIsQuoteOrder(false) }}
+                >
+                  Start New Order
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
     return (
       <div className="flex flex-col items-center justify-center min-h-[calc(100vh-100px)] animate-in fade-in zoom-in duration-500 p-4 bg-background">
         <div className="relative w-full max-w-md z-10">
@@ -205,7 +242,7 @@ export default function POSPage() {
 
         {/* Right Side: Cart (Persistent split-screen on landscape tablets and desktop) */}
         <div id="pos-cart-panel" className="hidden lg:block w-full lg:w-[380px] xl:w-[420px] shrink-0 lg:h-full">
-          <CartPanel onCheckout={() => setIsPaymentOpen(true)} />
+          <CartPanel onCheckout={() => setIsPaymentOpen(true)} onSuccess={handleCheckoutSuccess} />
         </div>
       </main>
 
@@ -261,10 +298,13 @@ export default function POSPage() {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-2">
-                <CartPanel onCheckout={() => {
-                  setIsMobileCartOpen(false);
-                  setIsPaymentOpen(true);
-                }} />
+                <CartPanel
+                  onCheckout={() => {
+                    setIsMobileCartOpen(false);
+                    setIsPaymentOpen(true);
+                  }}
+                  onSuccess={handleCheckoutSuccess}
+                />
               </div>
             </motion.div>
           </motion.div>

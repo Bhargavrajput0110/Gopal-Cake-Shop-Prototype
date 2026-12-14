@@ -100,7 +100,9 @@ export class OrderService {
             { productName: { contains: 'puff', mode: 'insensitive' } },
             { productName: { contains: 'bake', mode: 'insensitive' } },
             { productName: { contains: 'hot bake', mode: 'insensitive' } },
-            { productName: { contains: 'patties', mode: 'insensitive' } }
+            { productName: { contains: 'patties', mode: 'insensitive' } },
+            { productName: { contains: 'garlic bread', mode: 'insensitive' } },
+            { notes: { contains: '[HOT_BAKE:', mode: 'insensitive' } }
           ]
         }
       };

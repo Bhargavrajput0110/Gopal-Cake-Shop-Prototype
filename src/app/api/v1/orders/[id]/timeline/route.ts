@@ -85,7 +85,8 @@ const handler = async (ctx: HandlerContext) => {
           name.includes('puff') ||
           name.includes('bake') ||
           name.includes('hot bake') ||
-          name.includes('patties')
+          name.includes('patties') ||
+          name.includes('garlic bread')
         )
       })
       const isSameBranch = Boolean(ctx.branchId && toBranchId(order.branchId) === toBranchId(ctx.branchId))
