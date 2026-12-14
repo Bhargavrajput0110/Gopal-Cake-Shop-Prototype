@@ -123,6 +123,7 @@ export const {
           return {
             id: user.id,
             name: user.name,
+            phone: user.phone,
             role: user.role,
             branchId: user.branchId,
             deliveryScope: user.deliveryScope,

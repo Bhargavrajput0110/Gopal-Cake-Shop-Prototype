@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withApiHandler, HandlerContext } from '@/lib/withApiHandler'
 import { toBranchId } from '@/lib/branches'
+import { isHotBakesChefUser } from '@/lib/staffUtils'
 
 const handler = async (ctx: HandlerContext) => {
   const { id } = ctx.params
@@ -19,13 +20,7 @@ const handler = async (ctx: HandlerContext) => {
   const isDelivery = normalizedRole === 'DELIVERY'
   const isHotBakesChef =
     normalizedRole === 'CHEF' &&
-    Boolean(
-      ctx.user &&
-        (ctx.user.phone === '9054090380' ||
-          ctx.user.name?.toLowerCase().includes('santosh') ||
-          ctx.user.name?.toLowerCase().includes('hot bake') ||
-          ctx.user.name?.toLowerCase().includes('hotbake'))
-    )
+    isHotBakesChefUser({ ...(ctx.user || {}), role: normalizedRole })
 
   if (!isAdmin && !isDelivery && !isHotBakesChef && !ctx.branchId) {
     return NextResponse.json({ error: 'Access denied: No branch assigned' }, { status: 403 })

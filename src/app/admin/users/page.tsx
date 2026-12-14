@@ -42,6 +42,7 @@ export default function AdminUsers() {
     name: "",
     email: "",
     phone: "",
+    pin: "",
     role: "SALESPERSON",
     branchId: "",
   });
@@ -105,6 +106,7 @@ export default function AdminUsers() {
         name: user.name,
         email: user.email || "",
         phone: user.phone || "",
+        pin: "",
         role: user.role,
         branchId: user.branchId || "",
         deliveryScope: initialScope,
@@ -116,6 +118,7 @@ export default function AdminUsers() {
         name: "",
         email: "",
         phone: "",
+        pin: "",
         role: "SALESPERSON",
         branchId: "",
         deliveryScope: "",
@@ -127,6 +130,16 @@ export default function AdminUsers() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editingUser) {
+      if (!formData.name?.trim()) {
+        alert("Please enter the staff member's full name.");
+        return;
+      }
+      if (!/^\d{4}$/.test((formData.pin || "").trim())) {
+        alert("Please enter a valid 4-digit numeric Login PIN.");
+        return;
+      }
+    }
     setIsSaving(true);
     
     try {
@@ -135,9 +148,13 @@ export default function AdminUsers() {
       
       const payload: InviteUserDTO = {
         ...formData,
+        name: formData.name.trim(),
+        email: formData.email?.trim() ? formData.email.trim().toLowerCase() : null,
+        phone: formData.phone?.trim() ? formData.phone.trim() : null,
+        pin: formData.pin?.trim() ? formData.pin.trim() : null,
         branchId: formData.role === 'ADMIN' || isGlobalDelivery ? null : (formData.branchId || null),
         deliveryScope: isDelivery ? (formData.deliveryScope || 'ALL_BRANCHES') : null,
-        customPermissions: formData.customPermissions || null,
+        customPermissions: formData.customPermissions?.trim() ? formData.customPermissions.trim() : null,
       };
 
       if (editingUser) {
@@ -153,7 +170,7 @@ export default function AdminUsers() {
       setIsModalOpen(false);
     } catch (error: any) {
       console.error(error);
-      alert(error.message || "Error saving user.");
+      alert(error?.data?.error?.message || error?.message || "Error saving user.");
     } finally {
       setIsSaving(false);
     }
@@ -210,7 +227,7 @@ export default function AdminUsers() {
           <div className="flex gap-3">
             <BackButton fallback="/admin" label="Back" variant="outline" />
             <Button onClick={() => handleOpenModal()}>
-              <Add className="w-4 h-4 mr-2" color="currentColor" /> Invite User
+              <Add className="w-4 h-4 mr-2" color="currentColor" /> Add User
             </Button>
           </div>
         }
@@ -250,7 +267,7 @@ export default function AdminUsers() {
         <SheetContent className="sm:max-w-2xl w-full overflow-y-auto p-4 sm:p-6 bg-card border-l border-border shadow-2xl">
           <SheetHeader className="mb-6">
             <SheetTitle>
-              {editingUser ? `Edit Role & Access — ${editingUser.name}` : "Invite New User"}
+              {editingUser ? `Edit Role & Access — ${editingUser.name}` : "Add New User"}
             </SheetTitle>
           </SheetHeader>
           <UserForm

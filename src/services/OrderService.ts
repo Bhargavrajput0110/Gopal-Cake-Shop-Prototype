@@ -6,6 +6,7 @@ import { toBranchId, getBranchFilterValues } from '@/lib/branches'
 import { FinancialService } from '@/services/FinancialService'
 import { isPieceOrNonWeightItem } from '@/lib/itemUtils'
 import { getISTDayBounds } from '@/lib/formatTime'
+import { isHotBakesChefUser } from '@/lib/staffUtils'
 
 
 export class OrderService {
@@ -26,13 +27,7 @@ export class OrderService {
     const isDelivery = normalizedRole === 'DELIVERY';
     const isHotBakesChef =
       normalizedRole === 'CHEF' &&
-      Boolean(
-        filters?.user &&
-          (filters.user.phone === '9054090380' ||
-            filters.user.name?.toLowerCase().includes('santosh') ||
-            filters.user.name?.toLowerCase().includes('hot bake') ||
-            filters.user.name?.toLowerCase().includes('hotbake'))
-      );
+      isHotBakesChefUser({ ...(filters?.user || {}), role: normalizedRole });
 
     // Fail closed: non-ADMIN, non-DELIVERY staff (except Hot Bakes chef) with no assigned branch get zero orders
     if (!isAdmin && !isDelivery && !isHotBakesChef && !branchId) {

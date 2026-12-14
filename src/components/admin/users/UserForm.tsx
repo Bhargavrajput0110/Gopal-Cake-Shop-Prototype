@@ -6,6 +6,7 @@ import { Role } from "@prisma/client";
 import { InviteUserDTO } from "@/dtos/UserSchemas";
 import { RoleCapabilities, ROLE_META } from "./RoleCapabilities";
 import { BRANCH_LABELS } from "./columns";
+import { isHotBakesChefUser, setCustomPermissionFlag } from "@/lib/staffUtils";
 
 const ROLES_SINGLE_BRANCH: Role[] = ["MANAGER", "SALESPERSON", "CHEF"];
 
@@ -40,6 +41,15 @@ export function UserForm({
   const isVendor = role?.startsWith("VENDOR_");
   const isDeliveryRole = role === "DELIVERY";
   const needsSingleBranch = ROLES_SINGLE_BRANCH.includes(role);
+  const isHotBakesChef =
+    role === "CHEF" &&
+    isHotBakesChefUser({
+      role,
+      name: formData.name,
+      phone: formData.phone,
+      customPermissions: formData.customPermissions,
+    });
+  const selectedRoleValue = isHotBakesChef ? "CHEF_HOT_BAKE" : formData.role;
 
   // Normalize legacy Market branchId to canonical khanderao
   React.useEffect(() => {
@@ -229,17 +239,20 @@ export function UserForm({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">Email Address *</label>
+            <label className="text-sm font-semibold text-foreground">4-Digit Login PIN *</label>
             <input
               required
-              type="email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-              placeholder="e.g., rajpal@gopalcake.internal"
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              pattern="\d{4}"
+              value={formData.pin || ""}
+              onChange={(e) => setFormData({ ...formData, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })}
+              className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/50"
+              placeholder="e.g., 1234"
             />
             <p className="text-xs text-muted-foreground">
-              An invite link will be sent to set a password.
+              Staff will use this 4-digit PIN to sign in immediately on the login page.
             </p>
           </div>
 
@@ -251,6 +264,17 @@ export function UserForm({
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
               className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
               placeholder="e.g., 9876543210"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-semibold text-foreground">Email Address (Optional)</label>
+            <input
+              type="email"
+              value={formData.email || ""}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+              placeholder="e.g., rajpal@gopalcake.internal"
             />
           </div>
         </div>
@@ -267,15 +291,27 @@ export function UserForm({
           <label className="text-sm font-semibold text-foreground">System Role *</label>
           <select
             required
-            value={formData.role}
+            value={selectedRoleValue}
             onChange={(e) => {
-              const newRole = e.target.value as Role;
+              const rawVal = e.target.value;
+              const pickedHotChef = rawVal === "CHEF_HOT_BAKE";
+              const newRole = (pickedHotChef ? "CHEF" : rawVal) as Role;
               const willBeDelivery = newRole === "DELIVERY";
+              const nextPermissions = setCustomPermissionFlag(
+                formData.customPermissions,
+                "chef_hot_bake",
+                pickedHotChef
+              );
+              const defaultHotBranch =
+                pickedHotChef && !formData.branchId
+                  ? "cmswuiiu000021su3kv1mr41f"
+                  : formData.branchId;
               setFormData({
                 ...formData,
                 role: newRole,
-                branchId: newRole === "ADMIN" ? null : willBeDelivery ? null : formData.branchId,
+                branchId: newRole === "ADMIN" ? null : willBeDelivery ? null : defaultHotBranch,
                 deliveryScope: willBeDelivery ? "ALL_BRANCHES" : null,
+                customPermissions: nextPermissions || "",
               });
             }}
             className="w-full px-3 py-2.5 bg-background border border-input rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none cursor-pointer"
@@ -285,8 +321,9 @@ export function UserForm({
               <option value="MANAGER">Inventory Manager — Full Inventory &amp; Stock Control</option>
             </optgroup>
             <optgroup label="Branch Staff">
-              <option value="SALESPERSON">Salesperson — Order Entry & Sales</option>
-              <option value="CHEF">Chef — Kitchen Display (KDS)</option>
+              <option value="SALESPERSON">Salesperson — Order Entry &amp; Sales</option>
+              <option value="CHEF">Chef — Cake Kitchen Display (KDS)</option>
+              <option value="CHEF_HOT_BAKE">Hot Bakes Chef — Warasiya Hot Bakes (All Branches)</option>
               <option value="DELIVERY">Delivery Driver — Delivery Tasks</option>
             </optgroup>
             <optgroup label="External Vendors">
@@ -296,6 +333,36 @@ export function UserForm({
             </optgroup>
           </select>
         </div>
+
+        {/* ── Hot Bakes Chef Toggle (for Chef role) ─────────────── */}
+        {role === "CHEF" && (
+          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-orange-200 bg-orange-50/70 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={isHotBakesChef}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                const nextPermissions = setCustomPermissionFlag(
+                  formData.customPermissions,
+                  "chef_hot_bake",
+                  checked
+                );
+                setFormData({
+                  ...formData,
+                  customPermissions: nextPermissions || "",
+                  branchId: checked && !formData.branchId ? "cmswuiiu000021su3kv1mr41f" : formData.branchId,
+                });
+              }}
+              className="mt-0.5 w-4 h-4 rounded border-orange-300 text-orange-600 focus:ring-orange-500 cursor-pointer shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-orange-950">🔥 Assign as Hot Bakes Chef (All Branches)</p>
+              <p className="text-xs text-orange-800/90 mt-0.5">
+                Receives Hot Bakes tickets across all branches on the Kitchen Display and auto-triggers Warasiya driver transfers when marked Ready.
+              </p>
+            </div>
+          </label>
+        )}
 
         {/* ── Delivery Multi-Branch Selection ───────────────────── */}
         {isDeliveryRole && (
@@ -469,7 +536,7 @@ export function UserForm({
             </>
           ) : (
             <>
-              <Send color="currentColor" className="w-4 h-4" /> Send Invite
+              <Send color="currentColor" className="w-4 h-4" /> Add User
             </>
           )}
         </button>

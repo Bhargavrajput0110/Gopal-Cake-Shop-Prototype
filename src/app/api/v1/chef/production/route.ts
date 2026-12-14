@@ -3,6 +3,7 @@ import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import { ChefProductionItemDTO } from '@/dtos/OrderSchemas'
 import { toBranchId, BRANCHES } from '@/lib/branches'
+import { isHotBakesChefUser } from '@/lib/staffUtils'
 
 const BRANCH_CUID_MAP: Record<string, string> = {
   elora: 'cmswuiiun00031su3vfrn9eq5',
@@ -36,13 +37,7 @@ export async function GET(req: Request) {
 
     const userBranchId = (session.user as any)?.branchId as string | undefined
     const isHotBakesChef =
-      role === 'CHEF' &&
-      Boolean(
-        (session.user as any).phone === '9054090380' ||
-          session.user.name?.toLowerCase().includes('santosh') ||
-          session.user.name?.toLowerCase().includes('hot bake') ||
-          session.user.name?.toLowerCase().includes('hotbake')
-      )
+      role === 'CHEF' && isHotBakesChefUser({ ...(session.user as any), role })
 
     // Base Where
     const whereClause: any = {

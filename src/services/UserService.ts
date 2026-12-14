@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { InviteUserDTO, UpdateUserRoleDTO, UpdateUserStatusDTO, UserResponseDTO } from '@/dtos/UserSchemas'
 import { Role, AccountStatus } from '@prisma/client'
 import { hasPermission, PERMISSIONS } from '@/lib/rbac/permissions'
+import { toBranchId } from '@/lib/branches'
 
 export class UserService {
   static async listUsers(): Promise<UserResponseDTO[]> {
@@ -26,25 +27,73 @@ export class UserService {
     }))
   }
 
+  private static async resolveBranchId(rawBranchId?: string | null): Promise<string | null> {
+    const trimmed = rawBranchId?.trim() || null
+    if (!trimmed) return null
+
+    const exact = await prisma.branch.findUnique({ where: { id: trimmed }, select: { id: true } })
+    if (exact) return exact.id
+
+    const canonical = toBranchId(trimmed)
+    const allBranches = await prisma.branch.findMany({ select: { id: true, code: true, name: true } })
+    const matched = allBranches.find(
+      (b) =>
+        b.id === canonical ||
+        toBranchId(b.id) === canonical ||
+        (b.code && toBranchId(b.code) === canonical) ||
+        toBranchId(b.name) === canonical
+    )
+    if (matched) return matched.id
+
+    throw this.httpError(`Invalid branch selected (${trimmed}).`, 400, 'VALIDATION_ERROR')
+  }
+
   static async inviteUser(dto: InviteUserDTO, actorId: string): Promise<UserResponseDTO> {
-    // Since migration to NextAuth (auth.ts) with Prisma, we no longer need to sync with Supabase Auth.
-    // We just generate a standard CUID for the new user ID.
+    const cleanName = dto.name.trim()
+    const cleanEmail = dto.email?.trim() ? dto.email.trim().toLowerCase() : null
+    const cleanPhone = dto.phone?.trim() ? dto.phone.trim() : null
+    const cleanPermissions = dto.customPermissions?.trim() ? dto.customPermissions.trim() : null
+    const cleanBranchId = dto.role === 'ADMIN' ? null : await this.resolveBranchId(dto.branchId)
+    const cleanPin = dto.pin?.trim() ? dto.pin.trim() : null
+
+    if (cleanEmail) {
+      const existingEmail = await prisma.user.findUnique({ where: { email: cleanEmail }, select: { id: true } })
+      if (existingEmail) {
+        throw this.httpError('A user with this email address already exists.', 409, 'CONFLICT')
+      }
+    }
+
+    if (cleanPhone) {
+      const existingPhone = await prisma.user.findUnique({ where: { phone: cleanPhone }, select: { id: true } })
+      if (existingPhone) {
+        throw this.httpError('A user with this phone number already exists.', 409, 'CONFLICT')
+      }
+    }
+
+    if (cleanPin && !/^\d{4}$/.test(cleanPin)) {
+      throw this.httpError('Login PIN must be exactly 4 digits (0-9).', 400, 'VALIDATION_ERROR')
+    }
+
+    const passwordHash = cleanPin ? await bcrypt.hash(cleanPin, 10) : 'INVITE_PENDING'
+    const initialStatus: AccountStatus = cleanPin ? 'ACTIVE' : 'INVITED'
+
     const authUserId = `usr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
 
     // 2. Create in Prisma
     const user = await prisma.user.create({
       data: {
         id: authUserId,
-        name: dto.name,
-        email: dto.email,
-        phone: dto.phone,
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
         role: dto.role,
-        branchId: dto.branchId,
-        deliveryScope: dto.deliveryScope || null,
-        customPermissions: dto.customPermissions || null,
-        status: 'INVITED',
-        passwordHash: 'INVITE_PENDING',
+        branchId: cleanBranchId,
+        deliveryScope: dto.deliveryScope?.trim() || null,
+        customPermissions: cleanPermissions,
+        status: initialStatus,
+        passwordHash,
         invitedAt: new Date(),
+        ...(initialStatus === 'ACTIVE' ? { activatedAt: new Date() } : {}),
       }
     })
 
@@ -55,7 +104,7 @@ export class UserService {
         tableName: 'USER',
         recordId: user.id,
         actorId: actorId.startsWith('usr_dummy') || actorId.startsWith('usr_mock') ? null : actorId,
-        newValue: { role: dto.role, email: dto.email },
+        newValue: { role: dto.role, email: cleanEmail, phone: cleanPhone, activeWithPin: !!cleanPin },
       }
     })
 
@@ -99,14 +148,16 @@ export class UserService {
       }
     }
 
+    const resolvedBranchId = dto.role === 'ADMIN' ? null : await this.resolveBranchId(dto.branchId)
+
     // 1. Commit DB transaction
     const user = await prisma.user.update({
       where: { id: userId },
       data: {
         role: dto.role,
-        branchId: dto.branchId,
-        deliveryScope: dto.deliveryScope !== undefined ? dto.deliveryScope : undefined,
-        customPermissions: dto.customPermissions !== undefined ? dto.customPermissions : undefined,
+        branchId: resolvedBranchId,
+        deliveryScope: dto.deliveryScope !== undefined ? (dto.deliveryScope?.trim() || null) : undefined,
+        customPermissions: dto.customPermissions !== undefined ? (dto.customPermissions?.trim() || null) : undefined,
       }
     })
 

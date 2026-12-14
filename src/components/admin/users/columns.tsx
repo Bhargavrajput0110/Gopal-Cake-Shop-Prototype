@@ -4,6 +4,7 @@ import { UserResponseDTO } from "@/dtos/UserSchemas"
 import { StatusBadge } from "@/components/ui/status-badge"
 import { Role } from "@prisma/client"
 import { ShieldSecurity, More, PauseCircle, PlayCircle, Trash } from "iconsax-react"
+import { isHotBakesChefUser } from "@/lib/staffUtils"
 
 const ROLE_STYLES: Record<Role, { label: string; cls: string }> = {
   ADMIN:          { label: "Admin",           cls: "bg-rose-500/10 text-rose-600 border border-rose-500/30" },
@@ -181,7 +182,11 @@ export function getUserColumns({
       accessorKey: "role",
       header: "Role",
       cell: ({ row }) => {
-        const style = ROLE_STYLES[row.original.role as Role] ?? { label: row.original.role, cls: "bg-muted/50 text-foreground border border-border" }
+        const user = row.original
+        const isHotChef = isHotBakesChefUser(user)
+        const style = isHotChef
+          ? { label: "🔥 Hot Bakes Chef", cls: "bg-orange-500/15 text-orange-700 border border-orange-500/40" }
+          : (ROLE_STYLES[user.role as Role] ?? { label: user.role, cls: "bg-muted/50 text-foreground border border-border" })
         return (
           <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold ${style.cls}`}>
             {style.label}

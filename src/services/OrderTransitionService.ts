@@ -5,6 +5,7 @@ import { TimelineService } from '@/services/TimelineService'
 import { OrderNotificationService } from '@/services/notifications/OrderNotificationService'
 import { NotificationService } from '@/services/notifications/NotificationService'
 import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain'
+import { isHotBakesChefUser } from '@/lib/staffUtils'
 
 export class OrderTransitionService {
   static async transitionState(params: {
@@ -55,14 +56,9 @@ export class OrderTransitionService {
         } else {
           const actor = await prisma.user.findUnique({
             where: { id: actorId },
-            select: { phone: true, name: true }
+            select: { phone: true, name: true, role: true, customPermissions: true }
           });
-          if (
-            actor?.phone === '9054090380' || 
-            actor?.name?.toLowerCase().includes('santosh') || 
-            actor?.name?.toLowerCase().includes('hot bake') ||
-            actor?.name?.toLowerCase().includes('hotbake')
-          ) {
+          if (isHotBakesChefUser(actor)) {
             isAllowed = true;
           }
         }

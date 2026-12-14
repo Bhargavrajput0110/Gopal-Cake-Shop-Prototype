@@ -10,6 +10,7 @@ import { ChefHat } from "lucide-react";
 import { toBranchId, BRANCHES, BranchId, toBranchShortName } from "@/lib/branches";
 import { formatTime, formatDate, formatDayLabel, matchesDayFilter } from "@/lib/formatTime";
 import { isPieceOrNonWeightItem } from "@/lib/itemUtils";
+import { isHotBakesChefUser } from "@/lib/staffUtils";
 
 // Standard bakery ingredients for the missing ingredients modal
 const COMMON_INGREDIENTS = [
@@ -159,10 +160,7 @@ export default function ChefDashboardPage() {
   ]), []);
 
   // Filtering orders for the active branch
-  const isHotBakeChef =
-    session?.user?.name?.toLowerCase().includes('santosh') ||
-    session?.user?.name?.toLowerCase().includes('hot bake') ||
-    session?.user?.name?.toLowerCase().includes('hotbake');
+  const isHotBakeChef = isHotBakesChefUser(session?.user as any);
   const branchOrders = orders.filter(o => 
     KITCHEN_ALLOWED_STATUSES.has(o.status) &&
     (isHotBakeChef || effectiveBranch === "all" || toBranchId(o.branch) === effectiveBranch)

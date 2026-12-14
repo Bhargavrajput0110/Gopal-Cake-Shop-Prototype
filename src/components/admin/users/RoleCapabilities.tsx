@@ -539,6 +539,9 @@ export function RoleCapabilities({
   const handleGrantAll = () => {
     if (!onCustomPermissionsChange) return;
     const nextOverrides: Record<string, boolean> = {};
+    if (overrides.chef_hot_bake === true) {
+      nextOverrides.chef_hot_bake = true;
+    }
     PERMISSIONS_LIST.forEach((p) => {
       nextOverrides[p.id] = true;
     });
@@ -548,6 +551,9 @@ export function RoleCapabilities({
   const handleRevokeAll = () => {
     if (!onCustomPermissionsChange) return;
     const nextOverrides: Record<string, boolean> = {};
+    if (overrides.chef_hot_bake === true) {
+      nextOverrides.chef_hot_bake = true;
+    }
     PERMISSIONS_LIST.forEach((p) => {
       nextOverrides[p.id] = false;
     });
@@ -556,6 +562,10 @@ export function RoleCapabilities({
 
   const handleResetDefaults = () => {
     if (!onCustomPermissionsChange) return;
+    if (overrides.chef_hot_bake === true) {
+      onCustomPermissionsChange(JSON.stringify({ chef_hot_bake: true }));
+      return;
+    }
     onCustomPermissionsChange("");
   };
 
