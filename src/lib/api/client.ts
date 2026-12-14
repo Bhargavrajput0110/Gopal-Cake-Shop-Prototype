@@ -44,10 +44,21 @@ export async function fetchClient<T>(endpoint: string, options: RequestInit = {}
   }
 
   if (!response.ok) {
+    const detailMsg = Array.isArray(data?.details) && data.details.length > 0
+      ? data.details.map((d: any) => d?.message).filter(Boolean).join(', ')
+      : '';
+    const baseMsg =
+      data?.error?.message ||
+      (typeof data?.error === 'string' ? data.error : '') ||
+      (typeof data?.message === 'string' ? data.message : '') ||
+      response.statusText ||
+      'Request failed';
+    const fullMsg = detailMsg && baseMsg === 'Validation Failed' ? `${baseMsg}: ${detailMsg}` : (detailMsg || baseMsg);
     throw new ApiClientError(
-      data?.error?.message || data?.error || response.statusText || 'Request failed',
+      fullMsg,
       response.status,
-      data
+      data,
+      data?.code || data?.error?.code
     );
   }
 
