@@ -2,6 +2,8 @@ import React from 'react';
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import QuoteCheckoutClient from './QuoteCheckoutClient';
+import { BranchService } from '@/services/BranchService';
+import { SettingsService } from '@/services/SettingsService';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,13 +47,27 @@ export default async function QuotePage({ params }: { params: any }) {
     order.customer.phone === '9999999999' ||
     order.customer.name === 'Walk-in Customer';
 
+  const [branches, defaultDeliveryStr] = await Promise.all([
+    BranchService.listBranches(false),
+    SettingsService.getSettingValueByKey('DELIVERY_CHARGE', '100'),
+  ]);
+  const defaultDeliveryCharge = Math.max(0, Number(defaultDeliveryStr) || 100);
+
   const quoteData = {
     orderNumber: order.orderNumber,
+    branchId: order.branchId,
+    branches: branches.map((b) => ({
+      id: b.id,
+      name: b.name,
+      address: b.address,
+    })),
     customerName: isWalkInCustomer ? '' : (order.customer?.name || 'Customer'),
     customerPhone: isWalkInCustomer ? '' : (order.customer?.phone || ''),
     isWalkInCustomer,
     totalAmount: Number(order.totalAmount),
     deliveryCharge: Number(order.deliveryCharge),
+    defaultDeliveryCharge,
+    deliveryDistanceKm: order.deliveryDistanceKm ? Number(order.deliveryDistanceKm) : 0,
     discount: Number(order.discount),
     subtotal: Number(order.subtotal),
     deliveryType: order.deliveryType,

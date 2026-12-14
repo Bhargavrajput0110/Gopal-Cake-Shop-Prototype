@@ -1,15 +1,45 @@
 'use client';
 
 import React, { useState } from 'react';
-import { TickCircle, Location, Reserve, Bag, ArrowRight2 } from 'iconsax-react';
+import { TickCircle, Location, Shop, Reserve, Bag, ArrowRight2 } from 'iconsax-react';
 import { useRouter } from 'next/navigation';
+import { GoogleAddressPicker } from '@/components/home/GoogleAddressPicker';
+
+function calculateQuoteDeliveryCharge(dist: number): number {
+  if (dist <= 5) return 100;
+  if (dist <= 10) return 150;
+  return 150 + Math.ceil(dist - 10) * 10;
+}
 
 export default function QuoteCheckoutClient({ quote }: { quote: any }) {
   const router = useRouter();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [deliveryType, setDeliveryType] = useState<'PICKUP' | 'DELIVERY'>(
+    quote.deliveryType === 'DELIVERY' ? 'DELIVERY' : 'PICKUP'
+  );
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(
+    quote.branchId || quote.branches?.[0]?.id || 'uma'
+  );
+  const [houseNo, setHouseNo] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState(quote.deliveryAddress || '');
+  const [deliveryDistanceKm, setDeliveryDistanceKm] = useState<number>(quote.deliveryDistanceKm || 0);
+  const [deliveryCharge, setDeliveryCharge] = useState<number>(
+    quote.deliveryType === 'DELIVERY' ? (quote.deliveryCharge || quote.defaultDeliveryCharge || 100) : 0
+  );
+  const [deliveryLatitude, setDeliveryLatitude] = useState<number | null>(null);
+  const [deliveryLongitude, setDeliveryLongitude] = useState<number | null>(null);
+  const [isCalculatingDistance, setIsCalculatingDistance] = useState(false);
+  const [distanceError, setDistanceError] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState(quote.customerName || '');
   const [customerPhone, setCustomerPhone] = useState(quote.customerPhone || '');
+
+  const effectiveDeliveryCharge = deliveryType === 'DELIVERY'
+    ? (deliveryCharge > 0 ? deliveryCharge : (quote.defaultDeliveryCharge || 100))
+    : 0;
+  const displayTotalAmount = Math.max(
+    0,
+    Number(quote.subtotal || 0) + effectiveDeliveryCharge - Number(quote.discount || 0)
+  );
 
   if (quote.isPaid) {
     return (
@@ -36,9 +66,16 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
         return;
       }
     }
-    if (quote.deliveryType === 'DELIVERY' && !deliveryAddress.trim()) {
-      alert('Please enter a delivery address.');
-      return;
+    const combinedAddress = [houseNo.trim(), deliveryAddress.trim()].filter(Boolean).join(', ');
+    if (deliveryType === 'DELIVERY') {
+      if (!deliveryAddress.trim()) {
+        alert('Please enter or select your delivery location/address.');
+        return;
+      }
+      if (deliveryDistanceKm > 20) {
+        alert('Delivery distance exceeds 20 km. Please select Store Pickup or contact Owner Rishi Bhai at +91 97126 32132.');
+        return;
+      }
     }
 
     setIsProcessing(true);
@@ -47,7 +84,12 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          deliveryAddress,
+          deliveryType,
+          branchId: selectedBranchId,
+          deliveryAddress: deliveryType === 'DELIVERY' ? combinedAddress : undefined,
+          deliveryDistanceKm: deliveryType === 'DELIVERY' ? deliveryDistanceKm : 0,
+          deliveryLatitude: deliveryType === 'DELIVERY' ? deliveryLatitude : null,
+          deliveryLongitude: deliveryType === 'DELIVERY' ? deliveryLongitude : null,
           ...(quote.isWalkInCustomer ? { customerName: customerName.trim(), customerPhone: cleanPhone } : {}),
         })
       });
@@ -164,20 +206,150 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
                 </div>
               </div>
             )}
-            <p className="font-bold text-gray-900">Method: {quote.deliveryType}</p>
-            {quote.deliveryType === 'DELIVERY' && (
-              <div>
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Enter Delivery Address</label>
-                <textarea 
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
-                  placeholder="Full address with landmark..."
-                  className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:border-[#8B1A4A] focus:ring-1 focus:ring-[#8B1A4A] transition-all min-h-[80px]"
-                />
+            {/* Pickup vs Home Delivery Toggle */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
+                Select Order Method *
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeliveryType('PICKUP');
+                    setDistanceError(null);
+                  }}
+                  className={`p-4 rounded-xl border-2 text-left transition-all flex items-start gap-3 ${
+                    deliveryType === 'PICKUP'
+                      ? 'border-[#8B1A4A] bg-[#8B1A4A]/5 shadow-sm'
+                      : 'border-gray-200 hover:border-gray-300 bg-white'
+                  }`}
+                >
+                  <div className={`p-2.5 rounded-full shrink-0 ${deliveryType === 'PICKUP' ? 'bg-[#8B1A4A] text-white' : 'bg-gray-100 text-gray-600'}`}>
+                    <Shop color="currentColor" className="w-5 h-5" variant={deliveryType === 'PICKUP' ? 'Bold' : 'Outline'} />
+                  </div>
+                  <div>
+                    <p className={`font-bold text-sm ${deliveryType === 'PICKUP' ? 'text-[#8B1A4A]' : 'text-gray-900'}`}>Store Pickup</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Pick up from branch (Free)</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeliveryType('DELIVERY');
+                    if (deliveryCharge <= 0) {
+                      setDeliveryCharge(quote.defaultDeliveryCharge || 100);
+                    }
+                  }}
+                  className={`p-4 rounded-xl border-2 text-left transition-all flex items-start gap-3 ${
+                    deliveryType === 'DELIVERY'
+                      ? 'border-[#8B1A4A] bg-[#8B1A4A]/5 shadow-sm'
+                      : 'border-gray-200 hover:border-gray-300 bg-white'
+                  }`}
+                >
+                  <div className={`p-2.5 rounded-full shrink-0 ${deliveryType === 'DELIVERY' ? 'bg-[#8B1A4A] text-white' : 'bg-gray-100 text-gray-600'}`}>
+                    <Location color="currentColor" className="w-5 h-5" variant={deliveryType === 'DELIVERY' ? 'Bold' : 'Outline'} />
+                  </div>
+                  <div>
+                    <p className={`font-bold text-sm ${deliveryType === 'DELIVERY' ? 'text-[#8B1A4A]' : 'text-gray-900'}`}>Home Delivery</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Delivered to your address</p>
+                  </div>
+                </button>
               </div>
-            )}
-            {quote.deliveryType === 'PICKUP' && (
-              <p className="text-sm text-gray-500">You will pick up this order from the designated branch.</p>
+            </div>
+
+            {deliveryType === 'PICKUP' ? (
+              <div className="space-y-2 pt-1">
+                {Array.isArray(quote.branches) && quote.branches.length > 0 && (
+                  <div>
+                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">
+                      Pickup Branch
+                    </label>
+                    <select
+                      value={selectedBranchId}
+                      onChange={(e) => setSelectedBranchId(e.target.value)}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-900 focus:outline-none focus:border-[#8B1A4A] focus:ring-1 focus:ring-[#8B1A4A]"
+                    >
+                      {quote.branches.map((b: any) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}{b.address ? ` — ${b.address}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <p className="text-xs text-gray-500">You will pick up this order directly from the selected Gopal Cake Shop branch.</p>
+              </div>
+            ) : (
+              <div className="space-y-4 pt-1">
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">
+                    House / Flat No. / Building (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={houseNo}
+                    onChange={(e) => setHouseNo(e.target.value)}
+                    placeholder="e.g. Block A, Flat 402"
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#8B1A4A] focus:ring-1 focus:ring-[#8B1A4A]"
+                  />
+                </div>
+
+                <div className="relative z-40">
+                  <GoogleAddressPicker
+                    onAddressChange={(address) => setDeliveryAddress(address)}
+                    onDistancesCalculated={(distances, error) => {
+                      if (error) {
+                        setDistanceError(error);
+                      } else if (distances.length > 0) {
+                        setDistanceError(null);
+                        const mainBranch = distances.find((d) => d.branch.includes('Uma') || (d as any).isMain) || distances[0];
+                        const mainDist = mainBranch.distanceKm;
+                        setDeliveryDistanceKm(mainDist);
+                        setDeliveryCharge(calculateQuoteDeliveryCharge(mainDist));
+                      }
+                    }}
+                    onCalculating={(calculating) => setIsCalculatingDistance(calculating)}
+                    onLocationSelected={(lat, lng) => {
+                      setDeliveryLatitude(lat);
+                      setDeliveryLongitude(lng);
+                    }}
+                  />
+                </div>
+
+                {isCalculatingDistance && (
+                  <p className="text-xs text-gray-500 font-medium">Calculating delivery distance and fee...</p>
+                )}
+
+                {distanceError && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">{distanceError}</p>
+                )}
+
+                {deliveryDistanceKm > 0 && deliveryDistanceKm <= 20 && (
+                  <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 font-medium">
+                    Estimated distance: {deliveryDistanceKm.toFixed(1)} km • Delivery fee: ₹{effectiveDeliveryCharge}
+                  </p>
+                )}
+
+                {deliveryDistanceKm > 20 && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800 space-y-1">
+                    <p className="font-bold">Delivery location is {deliveryDistanceKm.toFixed(1)} km away (beyond 20 km limit).</p>
+                    <p>Please select Store Pickup or contact Owner Rishi Bhai at +91 97126 32132 for outstation delivery.</p>
+                  </div>
+                )}
+
+                <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">
+                    Full Delivery Address & Landmark *
+                  </label>
+                  <textarea
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    placeholder="Full address with landmark..."
+                    className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm focus:outline-none focus:border-[#8B1A4A] focus:ring-1 focus:ring-[#8B1A4A] transition-all min-h-[75px]"
+                  />
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -196,22 +368,22 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
               </div>
             )}
             <div className="flex justify-between">
-              <span>Delivery Charge</span>
-              <span>₹{quote.deliveryCharge.toFixed(2)}</span>
+              <span>{deliveryType === 'PICKUP' ? 'Store Pickup' : 'Delivery Charge'}</span>
+              <span>₹{effectiveDeliveryCharge.toFixed(2)}</span>
             </div>
             <div className="flex justify-between items-center pt-4 border-t border-gray-100 mt-4">
               <span className="text-lg font-black text-gray-900">Total Amount</span>
-              <span className="text-3xl font-black text-[#8B1A4A]">₹{quote.totalAmount.toFixed(2)}</span>
+              <span className="text-3xl font-black text-[#8B1A4A]">₹{displayTotalAmount.toFixed(2)}</span>
             </div>
           </div>
 
           <button
             onClick={handleCheckout}
-            disabled={isProcessing || (quote.deliveryType === 'DELIVERY' && !deliveryAddress)}
+            disabled={isProcessing || isCalculatingDistance || (deliveryType === 'DELIVERY' && (!deliveryAddress.trim() || deliveryDistanceKm > 20))}
             className="w-full py-5 bg-[#8B1A4A] hover:bg-[#6c1439] text-white rounded-2xl font-bold uppercase tracking-widest text-sm shadow-xl hover:shadow-2xl transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group"
           >
             {isProcessing ? 'Processing Secure Payment...' : (
-              <>Pay ₹{quote.totalAmount.toFixed(2)} <ArrowRight2 color="currentColor" className="w-5 h-5 group-hover:translate-x-1 transition-transform" /></>
+              <>Pay ₹{displayTotalAmount.toFixed(2)} <ArrowRight2 color="currentColor" className="w-5 h-5 group-hover:translate-x-1 transition-transform" /></>
             )}
           </button>
           <p className="text-center text-xs text-gray-400 mt-4 uppercase tracking-widest font-bold">Secure Payment Gateway</p>

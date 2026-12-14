@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { OrderStatus } from '@prisma/client';
+import { DeliveryType, OrderStatus } from '@prisma/client';
 import { CustomerSearchService } from '@/lib/customers/CustomerSearchService';
+import { StorefrontEngine } from '@/lib/orders/StorefrontEngine';
+import { DistanceFactory } from '@/services/distance/DistanceFactory';
+import { SettingsService } from '@/services/SettingsService';
+import { computeBranchRoadDistanceKm } from '@/lib/branches';
 
 export async function POST(
   req: Request,
@@ -10,7 +14,16 @@ export async function POST(
   try {
     const { id: orderNumber } = await params;
     const body = await req.json();
-    const { deliveryAddress, customerName, customerPhone } = body;
+    const {
+      deliveryType: requestedDeliveryType,
+      branchId: requestedBranchId,
+      deliveryAddress,
+      deliveryDistanceKm: clientDistanceKm,
+      deliveryLatitude,
+      deliveryLongitude,
+      customerName,
+      customerPhone,
+    } = body;
 
     // 1. Fetch the quote
     let order = await prisma.order.findUnique({
@@ -45,16 +58,94 @@ export async function POST(
       );
     }
 
-    // 2. Update customer details (if currently walk-in) and/or delivery address for unpaid quotes
+    // 2. Update fulfillment choice (PICKUP vs DELIVERY), branch, address, delivery fee, and walk-in customer details
     const orderUpdateData: Record<string, any> = {};
-    if (
-      deliveryAddress &&
-      typeof deliveryAddress === 'string' &&
-      ['QUOTE_SENT', 'QUOTE_DRAFT'].includes(order.status) &&
-      totalPaid <= 0 &&
-      deliveryAddress !== order.deliveryAddress
-    ) {
-      orderUpdateData.deliveryAddress = deliveryAddress.trim().slice(0, 500);
+    const targetDeliveryType: DeliveryType =
+      requestedDeliveryType === 'DELIVERY'
+        ? DeliveryType.DELIVERY
+        : requestedDeliveryType === 'PICKUP'
+          ? DeliveryType.PICKUP
+          : order.deliveryType;
+
+    let finalDeliveryCharge = Number(order.deliveryCharge || 0);
+
+    if (totalPaid <= 0 && ['QUOTE_SENT', 'QUOTE_DRAFT'].includes(order.status)) {
+      orderUpdateData.deliveryType = targetDeliveryType;
+
+      if (targetDeliveryType === 'PICKUP') {
+        finalDeliveryCharge = 0;
+        orderUpdateData.deliveryCharge = 0;
+        orderUpdateData.deliveryDistanceKm = null;
+        orderUpdateData.isFarDistance = false;
+        orderUpdateData.deliveryLatitude = null;
+        orderUpdateData.deliveryLongitude = null;
+        orderUpdateData.deliveryAddress = null;
+
+        if (requestedBranchId && typeof requestedBranchId === 'string' && requestedBranchId !== order.branchId) {
+          const validBranch = await prisma.branch.findUnique({
+            where: { id: requestedBranchId },
+            select: { id: true, isActive: true },
+          });
+          if (validBranch && validBranch.isActive) {
+            orderUpdateData.branchId = validBranch.id;
+          }
+        }
+      } else {
+        const cleanAddress = typeof deliveryAddress === 'string' ? deliveryAddress.trim().slice(0, 500) : (order.deliveryAddress || '');
+        if (!cleanAddress) {
+          return NextResponse.json({ error: 'Please enter a delivery address.' }, { status: 400 });
+        }
+        orderUpdateData.deliveryAddress = cleanAddress;
+
+        // Authoritative server-side distance & delivery fee calculation
+        let serverDistanceKm: number | undefined = undefined;
+        const dispatchBranch = (await prisma.branch.findUnique({ where: { id: 'uma' } })) || order.branch;
+        if (dispatchBranch?.address) {
+          try {
+            const distanceProvider = DistanceFactory.getProvider();
+            const distanceResult = await distanceProvider.calculateDistance(dispatchBranch.address, cleanAddress);
+            serverDistanceKm = distanceResult.distanceKm;
+          } catch {
+            // Fall back to coordinates or default delivery fee setting
+          }
+        }
+        if (
+          serverDistanceKm === undefined &&
+          typeof deliveryLatitude === 'number' &&
+          typeof deliveryLongitude === 'number'
+        ) {
+          serverDistanceKm = computeBranchRoadDistanceKm(dispatchBranch?.id || 'uma', deliveryLatitude, deliveryLongitude);
+        }
+
+        const effectiveDistanceKm =
+          serverDistanceKm !== undefined
+            ? (typeof clientDistanceKm === 'number' && clientDistanceKm > 0 ? Math.max(clientDistanceKm, serverDistanceKm) : serverDistanceKm)
+            : (typeof clientDistanceKm === 'number' && clientDistanceKm > 0 ? clientDistanceKm : undefined);
+
+        if (effectiveDistanceKm !== undefined) {
+          if (effectiveDistanceKm > 20) {
+            return NextResponse.json(
+              { error: `Delivery distance (${effectiveDistanceKm.toFixed(1)} km) exceeds 20 km. Please select Store Pickup or contact Owner Rishi Bhai at +91 97126 32132.` },
+              { status: 400 }
+            );
+          }
+          finalDeliveryCharge = StorefrontEngine.calculateDistanceBasedDeliveryCharge(effectiveDistanceKm);
+          orderUpdateData.deliveryDistanceKm = effectiveDistanceKm;
+          orderUpdateData.isFarDistance = false;
+        } else {
+          const defaultDeliveryStr = await SettingsService.getSettingValueByKey('DELIVERY_CHARGE', '100');
+          finalDeliveryCharge = Math.max(0, Number(defaultDeliveryStr) || 100);
+        }
+
+        if (typeof deliveryLatitude === 'number' && typeof deliveryLongitude === 'number') {
+          orderUpdateData.deliveryLatitude = deliveryLatitude;
+          orderUpdateData.deliveryLongitude = deliveryLongitude;
+        }
+        orderUpdateData.deliveryCharge = finalDeliveryCharge;
+      }
+
+      const recomputedTotal = Math.max(0, Number(order.subtotal) + finalDeliveryCharge - Number(order.discount || 0));
+      orderUpdateData.totalAmount = recomputedTotal;
     }
 
     const isCurrentlyWalkIn =
@@ -81,6 +172,15 @@ export async function POST(
       });
     }
 
+    const updatedTotalAmount = Number(order.totalAmount);
+    const updatedPayableAmount = Math.max(0, updatedTotalAmount - totalPaid);
+    if (updatedTotalAmount <= 0 || updatedPayableAmount <= 0) {
+      return NextResponse.json(
+        { error: updatedTotalAmount <= 0 ? 'Quote price is not finalized yet' : 'Order has already been paid in full' },
+        { status: 400 }
+      );
+    }
+
     // 3. Generate Razorpay Payment Link
     const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -104,7 +204,7 @@ export async function POST(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        amount: Math.round(payableAmount * 100), // paise
+        amount: Math.round(updatedPayableAmount * 100), // paise
         currency: 'INR',
         accept_partial: false,
         description: `Custom Quote #${order.orderNumber} - Gopal Cake Shop`,
