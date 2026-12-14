@@ -83,23 +83,28 @@ export class OrderService {
     }
     // If branchId is null AND no filter.branch → super-admin (or global delivery) with no branch restriction
 
-    // SPECIAL CASE: HOT BAKES CHEF (Santosh)
-    // He should see only Hot Bakes items, but from ALL branches.
+    // SPECIAL CASE: HOT BAKES CHEF (Santosh / Devsaran / Sonu / CHEF_HOT_BAKE)
+    // They see only Hot Bakes orders, across ALL branches.
+    // Regular Cake Chefs at branches only see Cake orders (exclude Hot-Bakes-only orders).
+    const hotBakeItemMatcher: Prisma.OrderItemWhereInput = {
+      OR: [
+        { product: { categoryId: 'cmuts899k0000ygu3pigymkyy' } },
+        { product: { category: { slug: 'hot-bakes' } } },
+        { productName: { contains: 'puff', mode: 'insensitive' } },
+        { productName: { contains: 'bake', mode: 'insensitive' } },
+        { productName: { contains: 'hot bake', mode: 'insensitive' } },
+        { productName: { contains: 'patties', mode: 'insensitive' } },
+        { productName: { contains: 'garlic bread', mode: 'insensitive' } },
+        { notes: { contains: '[HOT_BAKE:', mode: 'insensitive' } }
+      ]
+    };
+
     if (isHotBakesChef) {
       delete whereClause.branchId; // See from all branches
-      whereClause.items = {
-        some: {
-          OR: [
-            { product: { categoryId: 'cmuts899k0000ygu3pigymkyy' } },
-            { product: { category: { slug: 'hot-bakes' } } },
-            { productName: { contains: 'puff', mode: 'insensitive' } },
-            { productName: { contains: 'bake', mode: 'insensitive' } },
-            { productName: { contains: 'hot bake', mode: 'insensitive' } },
-            { productName: { contains: 'patties', mode: 'insensitive' } },
-            { productName: { contains: 'garlic bread', mode: 'insensitive' } },
-            { notes: { contains: '[HOT_BAKE:', mode: 'insensitive' } }
-          ]
-        }
+      whereClause.items = { some: hotBakeItemMatcher };
+    } else if (normalizedRole === 'CHEF') {
+      whereClause.NOT = {
+        items: { every: hotBakeItemMatcher }
       };
     }
 

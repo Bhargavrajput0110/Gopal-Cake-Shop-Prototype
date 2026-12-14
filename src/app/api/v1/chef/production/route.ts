@@ -55,6 +55,8 @@ export async function GET(req: Request) {
         { productName: { contains: 'puff', mode: 'insensitive' } },
         { productName: { contains: 'bake', mode: 'insensitive' } },
         { productName: { contains: 'patties', mode: 'insensitive' } },
+        { productName: { contains: 'garlic bread', mode: 'insensitive' } },
+        { notes: { contains: '[HOT_BAKE:', mode: 'insensitive' } },
       ]
     } else if (role === 'CHEF' && userBranchId) {
       whereClause.order.branchId = { in: getBranchAliases(userBranchId) }

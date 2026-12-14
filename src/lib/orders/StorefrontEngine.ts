@@ -1021,20 +1021,13 @@ export class StorefrontEngine {
           }
         }
 
-        // 3. Hot Bakes / Puffs Deduction (Quantity-based multi-batch FIFO)
-        const matchedCatalogProduct = products.find(p => p.id === item.productId);
-        const isCatalogHotBake = Boolean(
-          matchedCatalogProduct?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
-          matchedCatalogProduct?.category?.slug === 'hot-bakes'
-        );
+        // 3. Hot Bakes / Puffs Counter Deduction (Quantity-based multi-batch FIFO)
+        // Only explicit instant counter sales deduct branch batch stock; catalog Hot Fresh Bakes go to the Hot Bakes Chef kitchen.
         const isExplicitCounterHotBake = Boolean(
           item.productId.startsWith('hot-bake-') ||
-          (item.notes && (item.notes.toLowerCase().includes('puff') || item.notes.toLowerCase().includes('pattie')))
+          (item.notes && item.notes.toUpperCase().includes('[HOT_BAKE:'))
         );
-        const shouldDeductHotBake = !barcodeText && (
-          isExplicitCounterHotBake ||
-          (context.source === OrderSource.POS && isCatalogHotBake)
-        );
+        const shouldDeductHotBake = !barcodeText && isExplicitCounterHotBake;
 
         if (shouldDeductHotBake) {
           if (typeof (tx as any).$executeRaw === 'function') {
@@ -1051,6 +1044,7 @@ export class StorefrontEngine {
             orderBy: { createdAt: 'asc' }
           });
 
+          const matchedCatalogProduct = products.find(p => p.id === item.productId);
           const targetItemName = (matchedCatalogProduct?.name || (item as any).name || '').toLowerCase().trim();
           const sortedBatches = targetItemName
             ? [

@@ -27,7 +27,7 @@ export class OrderTransitionService {
     // but we will still conditionally update inside the transaction to prevent races.
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      include: { branch: true, items: { include: { product: true } } }
+      include: { branch: true, items: { include: { product: { include: { category: true } } } } }
     })
 
     if (!order) {
@@ -46,8 +46,10 @@ export class OrderTransitionService {
       } else if (role === 'CHEF') {
         const isHotBakeOrder = order.items?.some((i: any) => 
           i.product?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
+          i.product?.category?.slug === 'hot-bakes' ||
           i.productName?.toLowerCase().includes('puff') ||
           i.productName?.toLowerCase().includes('bake') ||
+          i.productName?.toLowerCase().includes('patties') ||
           i.productName?.toLowerCase().includes('garlic bread') ||
           i.notes?.toLowerCase().includes('[hot_bake:')
         );
@@ -353,8 +355,12 @@ export class OrderTransitionService {
         if ((nextState === 'READY_FOR_PICKUP' || action === 'ready') && normOrderBranch !== 'varasiya') {
           const isHotBakeOrder = order.items?.some((i: any) => 
             i.product?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
+            i.product?.category?.slug === 'hot-bakes' ||
             i.productName?.toLowerCase().includes('puff') ||
-            i.productName?.toLowerCase().includes('bake')
+            i.productName?.toLowerCase().includes('bake') ||
+            i.productName?.toLowerCase().includes('patties') ||
+            i.productName?.toLowerCase().includes('garlic bread') ||
+            i.notes?.toLowerCase().includes('[hot_bake:')
           );
 
           if (isHotBakeOrder) {
