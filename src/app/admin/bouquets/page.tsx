@@ -32,7 +32,7 @@ import { motion, AnimatePresence } from "framer-motion";
 const BOUQUETS_CATEGORY_ID = "cmv9h4efd0000a0u3u8yom3qt";
 
 // Common flower varieties for bouquets
-export const FLOWER_VARIETIES = [
+const FLOWER_VARIETIES = [
   "Red Roses",
   "Pink Roses",
   "Lilies",

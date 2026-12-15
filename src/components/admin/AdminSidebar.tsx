@@ -9,7 +9,7 @@ import { authSignOut } from "@/lib/authUtils";
 
 export function AdminSidebar() {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const session = useSession()?.data ?? null;
   const displayName = session?.user?.name || "Rishi Bhai";
   const displayRole = (session?.user as any)?.role || "Admin";
   const displayInitials = displayName.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase() || "R";

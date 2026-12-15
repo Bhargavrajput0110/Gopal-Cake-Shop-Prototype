@@ -8,7 +8,7 @@ import { isHotBakesChefUser } from "@/lib/staffUtils";
 import { VolumeHigh, VolumeSlash } from "iconsax-react";
 
 export function WarningSiren() {
-  const { data: session } = useSession();
+  const session = useSession()?.data ?? null;
   const { orders } = useOrders();
   const [sirenActive, setSirenActive] = useState(false);
   const [isMuted, setIsMuted] = useState(false);

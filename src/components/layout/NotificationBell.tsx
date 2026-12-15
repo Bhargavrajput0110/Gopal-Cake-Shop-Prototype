@@ -27,7 +27,7 @@ const priorityIcon = (p: InAppNotification['priority']) => {
 }
 
 export function NotificationBell() {
-  const { data: session } = useSession()
+  const session = useSession()?.data ?? null
   const userId = (session?.user as any)?.id as string | undefined
   const inboxQueryKey = userId ? ['notifications-inbox', userId] : ['notifications-inbox']
   const [open, setOpen] = useState(false)
