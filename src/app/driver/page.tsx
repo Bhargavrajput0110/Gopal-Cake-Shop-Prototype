@@ -16,6 +16,7 @@ import { useOrders } from '@/context/OrderContext'
 
 import { BackButton } from '@/components/ui/BackButton'
 import { getISTDateKey, shiftISTDateKey } from '@/lib/formatTime'
+import { supabase } from '@/lib/supabase'
 
 export default function DriverDashboard() {
   const { updateOrderStatus } = useOrders()
@@ -41,7 +42,9 @@ export default function DriverDashboard() {
 
   const queryClient = useQueryClient()
   const [activeTab, setActiveTab] = React.useState<'AVAILABLE' | 'PENDING' | 'COMPLETED'>('PENDING')
+  const hasAutoSelectedTab = React.useRef(false)
   const [toastMessage, setToastMessage] = React.useState<string | null>(null)
+  const [isManualRefreshing, setIsManualRefreshing] = React.useState(false)
   
   const [selectedDate, setSelectedDate] = React.useState<string>(() => getISTDateKey())
   React.useEffect(() => {
@@ -69,12 +72,48 @@ export default function DriverDashboard() {
   }, [setOnlineStatus, syncQueue, queryClient])
 
   // Fetch initial data
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['driver-tasks', activeDriver?.id, selectedDate],
-    queryFn: () => fetchClient<{ success: boolean, data: DriverOrderDTO[] }>(`/driver/deliveries?driverId=${activeDriver?.id}&date=${selectedDate}`),
-    refetchInterval: isOnline ? 30000 : false,
+    queryFn: () => fetchClient<{ success: boolean, data: DriverOrderDTO[] }>(`/driver/deliveries?driverId=${activeDriver?.id}&date=${selectedDate}&_t=${Date.now()}`),
+    refetchInterval: isOnline ? 20000 : false,
+    refetchOnWindowFocus: true,
     enabled: isOnline && !!activeDriver
   })
+
+  // Live Supabase Realtime updates so new ready orders / driver assignments appear within ~1 second
+  React.useEffect(() => {
+    if (!activeDriver?.id || !isOnline) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const triggerRefresh = () => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ['driver-tasks', activeDriver.id] })
+      }, 600)
+    }
+
+    const channel = supabase
+      .channel(`driver-live-${activeDriver.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'Order' }, triggerRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'BranchTransfer' }, triggerRefresh)
+      .subscribe()
+
+    return () => {
+      if (timer) clearTimeout(timer)
+      supabase.removeChannel(channel)
+    }
+  }, [activeDriver?.id, isOnline, queryClient])
+
+  const handleManualRefresh = async () => {
+    setIsManualRefreshing(true)
+    try {
+      await refetch()
+      setToastMessage('Tasks refreshed!')
+      setTimeout(() => setToastMessage(null), 2000)
+    } finally {
+      setIsManualRefreshing(false)
+    }
+  }
 
   const previousTaskIds = React.useRef<Set<string>>(new Set())
 
@@ -264,6 +303,17 @@ export default function DriverDashboard() {
   const pendingTasks = myTasks.filter(d => !DONE_STATUSES.includes(d.status))
   // Completed = ALL done tasks (including vendor pickups which have no assignedDriverId)
   const completedTasks = tasks.filter(d => DONE_STATUSES.includes(d.status))
+
+  // On initial load, if the driver has no assigned tasks yet but there are open-pool tasks waiting,
+  // auto-switch to Available so they immediately see orders instead of an empty "Standby" screen.
+  React.useEffect(() => {
+    if (!hasAutoSelectedTab.current && data) {
+      hasAutoSelectedTab.current = true
+      if (pendingTasks.length === 0 && availableTasks.length > 0) {
+        setActiveTab('AVAILABLE')
+      }
+    }
+  }, [data, pendingTasks.length, availableTasks.length])
   
   // TODAY'S TASK COUNTS: from ALL tasks (not just mine) to show full day workload
   const allActiveTasks = tasks.filter(t => !['DELIVERED', 'FAILED_DELIVERY', 'COMPLETED'].includes(t.status))
@@ -305,6 +355,16 @@ export default function DriverDashboard() {
           <p className="text-[9px] sm:text-[10px] font-sans font-bold text-primary uppercase tracking-[0.2em] mt-0.5 sm:mt-1">Driving as {activeDriver.name}</p>
         </div>
         <div className="flex items-center gap-2 sm:gap-4">
+          <button
+            type="button"
+            onClick={handleManualRefresh}
+            disabled={isManualRefreshing}
+            className="bg-muted/80 hover:bg-muted text-foreground px-2.5 py-1.5 rounded-full border border-border flex items-center gap-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider shadow-xs active:scale-95 transition-transform"
+            title="Refresh Tasks"
+          >
+            <Refresh color="currentColor" className={`w-3 h-3 ${isManualRefreshing ? 'animate-spin text-primary' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
           {offlineQueue.length > 0 && (
             <span className="bg-amber-100 text-amber-700 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[8px] sm:text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 shadow-xs border border-amber-200">
               <Refresh color="currentColor" className="w-2.5 h-2.5 sm:w-3 sm:h-3 animate-spin" /> {offlineQueue.length} Pending
@@ -417,6 +477,15 @@ export default function DriverDashboard() {
               <Car color="currentColor" className="w-16 h-16 text-emerald-500/30 mb-3" />
               <p className="font-serif font-black text-2xl text-emerald-900">Standby</p>
               <p className="text-xs font-bold uppercase tracking-widest text-emerald-700/70 mt-1">No pending tasks right now.</p>
+              {availableTasks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('AVAILABLE')}
+                  className="mt-4 px-5 py-2.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-transform"
+                >
+                  View {availableTasks.length} Available {availableTasks.length === 1 ? 'Order' : 'Orders'} →
+                </button>
+              )}
             </motion.div>
           )
         ) : (
