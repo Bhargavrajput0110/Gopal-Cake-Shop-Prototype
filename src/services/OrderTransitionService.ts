@@ -193,6 +193,16 @@ export class OrderTransitionService {
 
     const config = OrderStateMachine.validate(action, currentState, effectiveRole, order.deliveryType as any)
 
+    // Prevent another chef from working on or marking ready an order already accepted by a different chef
+    if (
+      role === 'CHEF' &&
+      ['start-making', 'start-decorating', 'ready'].includes(action) &&
+      order.chefId &&
+      order.chefId !== actorId
+    ) {
+      throw new Error('CONCURRENCY_ERROR: This order is already accepted by another chef.')
+    }
+
     if (config.requireReason && !note) {
       throw new Error('REASON_REQUIRED')
     }

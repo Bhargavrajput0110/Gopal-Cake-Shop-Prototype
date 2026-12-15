@@ -43,3 +43,31 @@ export const POST = withApiHandler(async ({ req, user }) => {
 
   return NextResponse.json({ success: true });
 });
+
+export const DELETE = withApiHandler(async ({ req, user }) => {
+  if (!user?.id) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  let endpoint: string | undefined;
+  try {
+    const body = await req.json();
+    if (body && typeof body.endpoint === 'string') {
+      endpoint = body.endpoint;
+    }
+  } catch {
+    // Allow empty body
+  }
+
+  if (endpoint) {
+    await prisma.pushSubscription.deleteMany({
+      where: { endpoint },
+    });
+  } else {
+    await prisma.pushSubscription.deleteMany({
+      where: { userId: user.id },
+    });
+  }
+
+  return NextResponse.json({ success: true });
+});

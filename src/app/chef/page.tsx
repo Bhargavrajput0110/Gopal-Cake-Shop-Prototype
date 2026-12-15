@@ -89,6 +89,7 @@ export default function ChefDashboardPage() {
   const { orders, updateOrderFields, transitionOrderAction, addIngredientRequest, refetchOrders } = useOrders();
   
   const userRole = ((session?.user as any)?.role || "").toUpperCase();
+  const currentUserId = (session?.user as any)?.id as string | undefined;
   const isAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
   const userBranchId = (session?.user as any)?.branchId || (session?.user as any)?.branch;
   const canonicalUserBranch = userBranchId ? toBranchId(userBranchId) : null;
@@ -175,18 +176,27 @@ export default function ChefDashboardPage() {
     })
     .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime());
   
-  // My Tasks: active in-progress tasks for the selected day (strict)
+  // My Tasks (Ongoing): ONLY orders accepted by THIS chef (admins see all ongoing kitchen orders)
   const myTasksOrders = branchOrders
     .filter(o => {
       if (!["CHEF_ACCEPTED", "MAKING", "DECORATING"].includes(o.status)) return false;
+      if (!isAdmin && o.assignedChefId && currentUserId && o.assignedChefId !== currentUserId) {
+        return false;
+      }
       if (dayFilter === 'ALL') return true;
       return matchesDayFilter(o.timeTarget, dayFilter);
     })
     .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime());
     
-  // Ready
+  // Ready: for non-admin chefs, show orders they prepared (or unassigned legacy orders)
   const readyOrders = branchOrders
-    .filter(o => ["READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER"].includes(o.status) && matchesDayFilter(o.timeTarget, dayFilter))
+    .filter(o => {
+      if (!["READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER"].includes(o.status)) return false;
+      if (!isAdmin && o.assignedChefId && currentUserId && o.assignedChefId !== currentUserId) {
+        return false;
+      }
+      return matchesDayFilter(o.timeTarget, dayFilter);
+    })
     .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime());
 
   // Total Orders & Header Stats
