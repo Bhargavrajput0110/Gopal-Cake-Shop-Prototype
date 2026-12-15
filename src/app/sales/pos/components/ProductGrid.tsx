@@ -1,8 +1,10 @@
 // POS ProductGrid - Verified Custom Cake & No Fixed Price Tag
 import * as React from "react"
 import { SearchNormal1, Flash } from "iconsax-react"
+import { useSession } from "next-auth/react"
 import { QuickBuyForm } from "@/components/menu/QuickBuyForm"
 import { useCart } from "@/context/CartContext"
+import { toBranchId } from "@/lib/branches"
 import { getOptimizedImageUrl } from "@/lib/media/optimizeMedia"
 
 type Product = {
@@ -37,12 +39,16 @@ interface ProductGridProps {
 }
 
 export function ProductGrid({ products, categories = [], designs = [], isLoading }: ProductGridProps) {
+  const { data: session } = useSession()
   const { addItem } = useCart()
   const [search, setSearch] = React.useState("")
   const [selectedCategory, setSelectedCategory] = React.useState<string | null>(null)
   const [selectedProduct, setSelectedProduct] = React.useState<any>(null)
   const [addedNotice, setAddedNotice] = React.useState<string | null>(null)
-  const [hotBakeStockMap, setHotBakeStockMap] = React.useState<Record<string, number>>({})
+  const [hotBakeStockMap, setHotBakeStockMap] = React.useState<Record<string, { total: number; byBranch: Record<string, number> }>>({})
+
+  const activeUserBranchId = (session?.user as any)?.branchId as string | undefined
+  const activeCanonBranch = activeUserBranchId ? toBranchId(activeUserBranchId) : null
 
   React.useEffect(() => {
     let active = true
@@ -52,9 +58,19 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
         if (!res.ok) return
         const data = await res.json()
         if (!active || !data?.success || !data?.productStock) return
-        const nextMap: Record<string, number> = {}
+        const nextMap: Record<string, { total: number; byBranch: Record<string, number> }> = {}
         for (const [pId, info] of Object.entries<any>(data.productStock)) {
-          nextMap[pId] = Number(info?.totalInStock || 0)
+          const byBranch: Record<string, number> = {}
+          if (info?.byBranch && typeof info.byBranch === 'object') {
+            for (const [bId, bEntry] of Object.entries<any>(info.byBranch)) {
+              const canon = toBranchId(bId)
+              byBranch[canon] = (byBranch[canon] || 0) + Number(bEntry?.count || 0)
+            }
+          }
+          nextMap[pId] = {
+            total: Number(info?.totalInStock || 0),
+            byBranch,
+          }
         }
         setHotBakeStockMap(nextMap)
       } catch {}
@@ -70,26 +86,84 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
     }
   }, [])
 
-  const quickCounterItems = [
-    {
-      id: "hot-bake-veg-puff",
-      name: "Veg Puff",
-      price: 30,
-      icon: "🥐",
-      category: "Hot Bakes",
-      variant: "Piece",
-      notes: "[HOT_BAKE:Veg Puff]"
-    },
-    {
-      id: "hot-bake-paneer-puff",
-      name: "Paneer Puff",
-      price: 45,
-      icon: "🥐",
-      category: "Hot Bakes",
-      variant: "Piece",
-      notes: "[HOT_BAKE:Paneer Puff]"
-    },
-    {
+  // Extract Hot Bakes products from catalog (/admin/hot-bakes)
+  const hotBakeProducts = React.useMemo(() => {
+    return products.filter(p => p.categoryId === 'cmuts899k0000ygu3pigymkyy' || (p.category?.name && p.category.name.toLowerCase().includes('hot bakes')))
+  }, [products])
+
+  // Instant Counter Bakes: dynamically includes all catalog Hot Bakes items + default puffs/brownie
+  // Always uses `hot-bake-*` / `[HOT_BAKE:<Name>]` so checkout deducts ONLY local branch counter inventory & auto-completes (never goes to Warasiya Chef).
+  const quickCounterItems = React.useMemo(() => {
+    type QuickCounterItem = {
+      id: string
+      catalogProductId?: string
+      name: string
+      price: number
+      icon: string
+      category: string
+      variant: string
+      notes: string
+    }
+
+    const list: QuickCounterItem[] = []
+    const seenKeys = new Set<string>()
+    const toKey = (n: string) => n.toLowerCase().replace(/\bfreshly\s*baked\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+
+    for (const p of hotBakeProducts) {
+      const k = toKey(p.name)
+      seenKeys.add(k)
+      const slug = k.replace(/\s+/g, '-') || p.id
+      list.push({
+        id: `hot-bake-${slug}`,
+        catalogProductId: p.id,
+        name: p.name,
+        price: Number(p.basePrice ?? p.price ?? 30),
+        icon: k.includes('bread') ? '🥖' : k.includes('brownie') ? '🍫' : '🥐',
+        category: 'Hot Bakes',
+        variant: 'Piece',
+        notes: `[HOT_BAKE:${p.name}]`,
+      })
+    }
+
+    const defaults: QuickCounterItem[] = [
+      {
+        id: "hot-bake-veg-puff",
+        name: "Veg Puff",
+        price: 30,
+        icon: "🥐",
+        category: "Hot Bakes",
+        variant: "Piece",
+        notes: "[HOT_BAKE:Veg Puff]"
+      },
+      {
+        id: "hot-bake-paneer-puff",
+        name: "Paneer Puff",
+        price: 45,
+        icon: "🥐",
+        category: "Hot Bakes",
+        variant: "Piece",
+        notes: "[HOT_BAKE:Paneer Puff]"
+      },
+      {
+        id: "hot-bake-cheese-garlic-bread",
+        name: "Cheese Garlic Bread",
+        price: 60,
+        icon: "🥖",
+        category: "Hot Bakes",
+        variant: "Piece",
+        notes: "[HOT_BAKE:Cheese Garlic Bread]"
+      },
+    ]
+
+    for (const d of defaults) {
+      const k = toKey(d.name)
+      if (!seenKeys.has(k)) {
+        seenKeys.add(k)
+        list.push(d)
+      }
+    }
+
+    list.push({
       id: "brownie-piece",
       name: "Walnut Brownie Slice",
       price: 80,
@@ -97,19 +171,12 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
       category: "Brownie Tray",
       variant: "Piece",
       notes: "[BROWNIE_TRAY_PIECE]"
-    },
-    {
-      id: "hot-bake-cheese-garlic-bread",
-      name: "Cheese Garlic Bread",
-      price: 60,
-      icon: "🥖",
-      category: "Hot Bakes",
-      variant: "Piece",
-      notes: "[HOT_BAKE:Cheese Garlic Bread]"
-    }
-  ]
+    })
 
-  const handleQuickAdd = (item: typeof quickCounterItems[0]) => {
+    return list
+  }, [hotBakeProducts])
+
+  const handleQuickAdd = (item: { id: string; name: string; price: number; variant: string; notes: string }) => {
     addItem({
       productId: item.id,
       name: item.name,
@@ -154,10 +221,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
     })
   }, [designs, search, selectedCategory, categories])
 
-  // Extract Hot Bakes products for a dedicated section
-  const hotBakeProducts = React.useMemo(() => {
-    return products.filter(p => p.categoryId === 'cmuts899k0000ygu3pigymkyy' || (p.category?.name && p.category.name.toLowerCase().includes('hot bakes')));
-  }, [products]);
+  // Extract Hot Bakes products moved above so Instant Counter Bakes can reuse them
 
   if (selectedProduct) {
     return (
@@ -256,7 +320,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                     <h3 className="font-ui text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-2">
                       Instant Counter Bakes (1-Tap Add)
                     </h3>
-                    <p className="text-[10px] text-amber-800/80 font-medium">No barcode needed • Direct counter billing • Auto-deducts inventory</p>
+                    <p className="text-[10px] text-amber-800/80 font-medium">Branch shelf stock • Auto-deducts counter inventory • Never sent to kitchen</p>
                   </div>
                 </div>
                 {addedNotice && (
@@ -267,25 +331,38 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
               </div>
               
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-                {quickCounterItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleQuickAdd(item)}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 sm:p-3 bg-white border border-amber-200 hover:border-amber-500 hover:shadow-md rounded-xl transition-all active:scale-95 group text-left"
-                  >
-                    <div className="flex items-center gap-2 min-w-0 w-full">
-                      <span className="text-xl sm:text-2xl shrink-0 group-hover:scale-110 transition-transform">{item.icon}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-bold text-xs text-foreground leading-tight line-clamp-2 sm:truncate">{item.name}</p>
-                        <p className="text-[11px] text-amber-700 font-black mt-0.5">₹{item.price}</p>
+                {quickCounterItems.map((item) => {
+                  const stockInfo = item.catalogProductId ? hotBakeStockMap[item.catalogProductId] : undefined
+                  const branchStock = stockInfo
+                    ? (activeCanonBranch ? (stockInfo.byBranch[activeCanonBranch] || 0) : stockInfo.total)
+                    : null
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleQuickAdd(item)}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 sm:p-3 bg-white border border-amber-200 hover:border-amber-500 hover:shadow-md rounded-xl transition-all active:scale-95 group text-left"
+                    >
+                      <div className="flex items-center gap-2 min-w-0 w-full">
+                        <span className="text-xl sm:text-2xl shrink-0 group-hover:scale-110 transition-transform">{item.icon}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-xs text-foreground leading-tight line-clamp-2 sm:truncate">{item.name}</p>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            <span className="text-[11px] text-amber-700 font-black">₹{item.price}</span>
+                            {branchStock !== null && branchStock > 0 && (
+                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {branchStock} left
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                    <span className="self-end sm:self-center shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/15 group-hover:bg-amber-500 text-amber-900 group-hover:text-white font-black text-[10px] transition-colors shadow-xs">
-                      + Add
-                    </span>
-                  </button>
-                ))}
+                      <span className="self-end sm:self-center shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/15 group-hover:bg-amber-500 text-amber-900 group-hover:text-white font-black text-[10px] transition-colors shadow-xs">
+                        + Add
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
@@ -320,12 +397,15 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
               </div>
             </div>
 
-            {/* Hot Bakes Section */}
+            {/* Hot Bakes Section — Warasiya Kitchen Made-to-Order (independent of branch counter inventory) */}
             {hotBakeProducts.length > 0 && (!selectedCategory || selectedCategory === 'hot-bakes' || categories.find(c => c.categoryId === selectedCategory)?.name?.toLowerCase().includes('hot bakes')) && (
               <div>
-                <h3 className="font-ui text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-4 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Hot Fresh Bakes 🔥
+                <h3 className="font-ui text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-1 flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Hot Fresh Bakes 🔥 — Bake Fresh at Warasiya
                 </h3>
+                <p className="text-[11px] text-muted-foreground mb-4">
+                  Sends directly to Warasiya Hot Bakes Chefs (auto driver transfer when Ready) • Does not deduct branch counter inventory
+                </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
                   {hotBakeProducts.map(product => (
                     <button
@@ -348,16 +428,14 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                           <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1621236378699-8597faf6a176?w=500&q=80')] bg-cover bg-center opacity-50 mix-blend-multiply group-hover:scale-110 transition-transform duration-700" />
                         )}
                         <span className="relative z-10 font-ui text-[11px] text-amber-900 bg-amber-200/90 px-3.5 py-1.5 rounded-full font-black tracking-widest uppercase shadow-md flex items-center gap-1 backdrop-blur-sm">
-                          🔥 Fresh
+                          🔥 Bake Fresh
                         </span>
                       </div>
                       <div className="p-4 w-full bg-white flex-1 flex flex-col justify-between">
                         <div>
                           <p className="font-display font-bold text-lg text-foreground line-clamp-2 transition-colors leading-tight">{product.name}</p>
                           <p className="font-ui text-[10px] uppercase tracking-wider font-extrabold text-amber-600 mt-1">
-                            {(hotBakeStockMap[product.id] || 0) > 0
-                              ? `${hotBakeStockMap[product.id]} pcs in stock • Warasiya`
-                              : 'Fresh to Order • Warasiya'}
+                            Warasiya Hot Bakes Chefs
                           </p>
                         </div>
                         <p className="font-ui font-black text-sm text-foreground mt-2">₹{product.basePrice}</p>
