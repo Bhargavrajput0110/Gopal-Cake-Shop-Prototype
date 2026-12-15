@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { useOrders } from "@/context/OrderContext";
 import { useSession } from "next-auth/react";
 import { toBranchId } from "@/lib/branches";
+import { isHotBakesChefUser } from "@/lib/staffUtils";
 import { VolumeHigh, VolumeSlash } from "iconsax-react";
 
 export function WarningSiren() {
@@ -16,6 +17,7 @@ export function WarningSiren() {
 
   const userRole = ((session?.user as any)?.role || "").toUpperCase();
   const isAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
+  const isHotBakeChef = isHotBakesChefUser(session?.user as any);
   const userBranchId = (session?.user as any)?.branchId || (session?.user as any)?.branch;
   const canonicalUserBranch = userBranchId ? toBranchId(userBranchId) : null;
 
@@ -51,8 +53,8 @@ export function WarningSiren() {
       const isUrgent = orders.some((o) => {
         if (!o.timeTarget) return false;
 
-        // Filter by branch for non-admins
-        if (!isAdmin && canonicalUserBranch && toBranchId(o.branch) !== canonicalUserBranch) {
+        // Filter by branch for non-admins (Hot Bakes Chefs handle Hot Bakes across all branches)
+        if (!isAdmin && !isHotBakeChef && canonicalUserBranch && toBranchId(o.branch) !== canonicalUserBranch) {
           return false;
         }
 
@@ -93,7 +95,7 @@ export function WarningSiren() {
     checkDeadlines();
     const interval = setInterval(checkDeadlines, 15000); // Check every 15s
     return () => clearInterval(interval);
-  }, [orders, isAdmin, canonicalUserBranch, userRole]);
+  }, [orders, isAdmin, isHotBakeChef, canonicalUserBranch, userRole]);
 
   // 3. Play the siren sound periodically if active
   useEffect(() => {

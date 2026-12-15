@@ -1,6 +1,7 @@
 "use client"
 
 import { AppSidebar, AppTopbar, ADMIN_NAV_CONFIG, MANAGER_NAV_CONFIG } from "@/components/navigation"
+import { PushNotificationManager } from "@/components/notifications/PushNotificationManager"
 import { SessionProvider, useSession } from "next-auth/react"
 import { usePathname } from "next/navigation"
 
@@ -47,6 +48,7 @@ export default function AdminLayout({
 }) {
   return (
     <SessionProvider refetchInterval={300} refetchOnWindowFocus={false}>
+      <PushNotificationManager />
       <AdminLayoutShell>{children}</AdminLayoutShell>
     </SessionProvider>
   )

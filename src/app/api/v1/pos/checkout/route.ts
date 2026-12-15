@@ -6,6 +6,7 @@ import { PosCheckoutSchema } from '@/dtos/OrderSchemas'
 import { withApiHandler, HandlerContext } from '@/lib/withApiHandler'
 import { errorResponse } from '@/lib/apiUtils'
 import { NotificationService } from '@/services/notifications/NotificationService'
+import { OrderNotificationService } from '@/services/notifications/OrderNotificationService'
 import { prisma } from '@/lib/prisma'
 
 const handler = async (ctx: HandlerContext) => {
@@ -199,6 +200,15 @@ const handler = async (ctx: HandlerContext) => {
     } catch (notifErr) {
       // NEVER fail the checkout because of a notification error
       console.error('[POS] Notification dispatch failed (non-fatal):', notifErr)
+    }
+
+    if (order.status === 'WAITING_FOR_CHEF') {
+      await OrderNotificationService.notify({
+        action: 'pos-kitchen-created',
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        branchId: order.branchId,
+      })
     }
   }
 

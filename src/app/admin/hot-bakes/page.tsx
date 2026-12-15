@@ -164,6 +164,27 @@ export default function HotBakesAdminPage() {
   useEffect(() => {
     fetchHotBakes();
     fetchCatalogStock();
+
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchCatalogStock();
+    }, 15000);
+
+    const onVisible = () => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        fetchCatalogStock();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisible);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisible);
+      }
+    };
   }, [fetchHotBakes, fetchCatalogStock]);
 
   // Filtered Products

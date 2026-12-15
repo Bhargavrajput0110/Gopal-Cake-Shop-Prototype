@@ -14,9 +14,15 @@ import {
 import { OutboxService } from '@/lib/events/OutboxService'
 import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain'
 import { SettingsService } from '@/services/SettingsService'
-import { toBranchId, generateSequentialOrderNumber, getBranchNumericCode, computeBranchRoadDistanceKm } from '@/lib/branches'
+import { toBranchId, getBranchFilterValues, generateSequentialOrderNumber, getBranchNumericCode, computeBranchRoadDistanceKm } from '@/lib/branches'
 import { DistanceFactory } from '@/services/distance/DistanceFactory'
 import { isPieceOrNonWeightItem } from '@/lib/itemUtils'
+import {
+  deductHotBakeBatchStockInTx,
+  extractHotBakeItemName,
+  formatHotBakeDeductionTag,
+  type HotBakeDeductionRecord,
+} from '@/lib/inventory/hotBakesInventorySync'
 
 const ALLOWED_CAKE_WEIGHTS = new Set([
   0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10
@@ -290,7 +296,7 @@ export class StorefrontEngine {
          const defaultItemName = item.productId === 'brownie-piece'
            ? 'Walnut Brownie Piece'
            : item.productId?.startsWith('hot-bake-')
-           ? ((item as any).name || 'Fresh Hot Bake Puff')
+           ? (extractHotBakeItemName({ productId: item.productId, name: (item as any).name, notes: item.notes }) || 'Fresh Hot Bake Puff')
            : isBarcodeOrCounterItem
            ? ((item as any).name || 'Counter Fresh Cake')
            : item.productId.startsWith('b2b-')
@@ -888,6 +894,7 @@ export class StorefrontEngine {
       }
 
       // Deduct scanned Inventory Barcode Units, Brownie Trays, and Hot Bakes ONLY for finalized orders (never unpaid WEBSITE DRAFT or QUOTE)
+      const hotBakeDeductions: HotBakeDeductionRecord[] = [];
       if (!isWebsiteDraft && !isQuote) for (const item of payload.items) {
         let barcodeText: string | null = (item as any).barcode || (item as any).barcodeText || null;
         if (!barcodeText && item.productId && item.productId.startsWith('barcode-')) {
@@ -969,12 +976,12 @@ export class StorefrontEngine {
 
         if (isBrownie && !barcodeText) {
           if (typeof (tx as any).$executeRaw === 'function') {
-            await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`brownie:${newOrder.branchId}`}))`;
+            await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`brownie:${toBranchId(newOrder.branchId)}`}))`;
           }
 
           const activeTrays = await tx.brownieTray.findMany({
             where: {
-              branchId: newOrder.branchId,
+              branchId: { in: getBranchFilterValues(newOrder.branchId) },
               status: 'CUT_INTO_PIECES',
             },
             orderBy: { createdAt: 'asc' }
@@ -1021,74 +1028,45 @@ export class StorefrontEngine {
           }
         }
 
-        // 3. Hot Bakes / Puffs Counter Deduction (Quantity-based multi-batch FIFO)
-        // Only explicit instant counter sales deduct branch batch stock; catalog Hot Fresh Bakes go to the Hot Bakes Chef kitchen.
+        // 3. Hot Bakes / Puffs Inventory Deduction (Quantity-based multi-batch FIFO)
+        // - Explicit instant counter bakes (strict=true): require counter batch stock at the ordering branch.
+        // - Catalog Hot Bakes orders (strict=false): deduct available matching stock from ordering branch / Warasiya Factory
+        //   so inventory stays synced in real time, while allowing unstocked balance to be baked fresh by Hot Bakes Chefs.
+        const matchedCatalogProduct = products.find(p => p.id === item.productId);
+        const isCatalogHotBake = Boolean(
+          matchedCatalogProduct?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
+          matchedCatalogProduct?.category?.slug === 'hot-bakes'
+        );
         const isExplicitCounterHotBake = Boolean(
           item.productId.startsWith('hot-bake-') ||
           (item.notes && item.notes.toUpperCase().includes('[HOT_BAKE:'))
         );
-        const shouldDeductHotBake = !barcodeText && isExplicitCounterHotBake;
 
-        if (shouldDeductHotBake) {
-          if (typeof (tx as any).$executeRaw === 'function') {
-            await (tx as any).$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`hotbake:${newOrder.branchId}`}))`;
-          }
-
-          const activeBatches = await tx.inventoryBatch.findMany({
-            where: {
-              branchId: newOrder.branchId,
-              category: 'HOT_BAKES',
-              isClosed: false,
-              closingQty: { gt: 0 }
-            },
-            orderBy: { createdAt: 'asc' }
+        if (!barcodeText && (isExplicitCounterHotBake || isCatalogHotBake)) {
+          const targetItemName = extractHotBakeItemName({
+            productId: item.productId,
+            productName: matchedCatalogProduct?.name,
+            name: (item as any).name,
+            notes: item.notes,
           });
-
-          const matchedCatalogProduct = products.find(p => p.id === item.productId);
-          const targetItemName = (matchedCatalogProduct?.name || (item as any).name || '').toLowerCase().trim();
-          const sortedBatches = targetItemName
-            ? [
-                ...activeBatches.filter(b => (b.title || '').toLowerCase().includes(targetItemName)),
-                ...activeBatches.filter(b => !(b.title || '').toLowerCase().includes(targetItemName)),
-              ]
-            : activeBatches;
-
-          let needed = item.quantity;
-          const now = new Date();
-
-          for (const activeBatch of sortedBatches) {
-            if (activeBatch.bestBeforeDate && new Date(activeBatch.bestBeforeDate) < now) {
-              continue;
-            }
-
-            const take = Math.min(needed, activeBatch.closingQty);
-            if (take <= 0) continue;
-
-            const batchUpdate = await tx.inventoryBatch.updateMany({
-              where: {
-                id: activeBatch.id,
-                isClosed: false,
-                closingQty: { gte: take },
-              },
-              data: {
-                soldQty: { increment: take },
-                closingQty: { decrement: take }
-              }
-            });
-
-            if (batchUpdate.count === 0) {
-              throw new Error(`CONCURRENCY_ERROR: Insufficient hot bakes stock at branch ${newOrder.branchId}.`);
-            }
-
-            needed -= take;
-            console.log(`[StorefrontEngine] Deducted ${take} Hot Bake item(s) from Batch #${activeBatch.id}`);
-            if (needed === 0) break;
-          }
-
-          if (needed > 0) {
-            throw new Error(`Insufficient hot bakes stock at branch ${newOrder.branchId}. Short by: ${needed}`);
-          }
+          const deducted = await deductHotBakeBatchStockInTx(tx, {
+            branchId: newOrder.branchId,
+            targetName: targetItemName,
+            quantity: item.quantity,
+            strict: isExplicitCounterHotBake,
+          });
+          hotBakeDeductions.push(...deducted);
         }
+      }
+
+      if (hotBakeDeductions.length > 0) {
+        const deductionTag = formatHotBakeDeductionTag(hotBakeDeductions);
+        const mergedInternalNotes = [newOrder.internalNotes || '', deductionTag].filter(Boolean).join(' ').trim();
+        await tx.order.update({
+          where: { id: newOrder.id },
+          data: { internalNotes: mergedInternalNotes },
+        });
+        newOrder.internalNotes = mergedInternalNotes;
       }
 
       // Coupon usage was already atomically incremented at the start of this transaction under advisory lock

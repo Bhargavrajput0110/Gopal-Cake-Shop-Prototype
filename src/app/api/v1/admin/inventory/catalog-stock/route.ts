@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { prisma } from '@/lib/prisma';
-import { toBranchShortName } from '@/lib/branches';
+import { toBranchShortName, toBranchId, getBranchFilterValues } from '@/lib/branches';
 import { InventoryCategory, InventoryUnitStatus } from '@prisma/client';
+import { normalizeHotBakeKey, scoreHotBakeBatchMatch } from '@/lib/inventory/hotBakesInventorySync';
 
 const FRESH_CAKES_CAT_ID = 'cmv94ork70000lou35ftrwfno';
 const HOT_BAKES_CAT_ID = 'cmuts899k0000ygu3pigymkyy';
@@ -66,8 +67,10 @@ export async function GET() {
         { status: 403 }
       );
     }
+    const branchScopeValues =
+      isBranchLocked && userBranchId ? getBranchFilterValues(userBranchId) : [];
     const branchScopeWhere =
-      isBranchLocked && userBranchId ? { branchId: userBranchId } : {};
+      branchScopeValues.length > 0 ? { branchId: { in: branchScopeValues } } : {};
 
     // Proactively refresh IN_STOCK units whose bestBeforeDate has passed so EXPIRED counts and parent batch closingQty stay synchronized
     await prisma.$transaction(async (tx) => {
@@ -105,7 +108,7 @@ export async function GET() {
         prisma.branch.findMany({
           where: {
             isActive: true,
-            ...(isBranchLocked && userBranchId ? { id: userBranchId } : {}),
+            ...(branchScopeValues.length > 0 ? { id: { in: branchScopeValues } } : {}),
           },
           select: { id: true, name: true, code: true },
           orderBy: { name: 'asc' },
@@ -167,8 +170,10 @@ export async function GET() {
       ]);
 
     const branchNameMap = new Map<string, string>();
+    const canonicalBranchDbIdMap = new Map<string, string>();
     for (const b of branches) {
       branchNameMap.set(b.id, toBranchShortName(b.name || b.id));
+      canonicalBranchDbIdMap.set(toBranchId(b.id), b.id);
     }
 
     const freshProducts = catalogProducts.filter(
@@ -185,23 +190,24 @@ export async function GET() {
     }
 
     const hotNameList = hotBakeProducts
-      .map((p) => ({ id: p.id, key: normalizeStockKey(p.name) }))
+      .map((p) => ({ id: p.id, name: p.name, key: normalizeHotBakeKey(p.name) }))
       .filter((x) => x.key.length > 0);
 
     const productStock: Record<string, ProductStockSummary> = {};
 
-    const addStockEntry = (productId: string, branchId: string, qty: number, isBatch = false) => {
+    const addStockEntry = (productId: string, rawBranchId: string, qty: number, isBatch = false) => {
       if (!productStock[productId]) {
         productStock[productId] = { totalInStock: 0, byBranch: {}, batchCount: 0 };
       }
       const entry = productStock[productId];
       entry.totalInStock += qty;
       if (isBatch) entry.batchCount += 1;
-      const branchLabel = branchNameMap.get(branchId) || toBranchShortName(branchId);
-      if (!entry.byBranch[branchId]) {
-        entry.byBranch[branchId] = { branchId, branchName: branchLabel, count: 0 };
+      const resolvedBranchId = canonicalBranchDbIdMap.get(toBranchId(rawBranchId)) || rawBranchId;
+      const branchLabel = branchNameMap.get(resolvedBranchId) || toBranchShortName(rawBranchId);
+      if (!entry.byBranch[resolvedBranchId]) {
+        entry.byBranch[resolvedBranchId] = { branchId: resolvedBranchId, branchName: branchLabel, count: 0 };
       }
-      entry.byBranch[branchId].count += qty;
+      entry.byBranch[resolvedBranchId].count += qty;
     };
 
     // Match Fresh Bake barcode units to catalog Fresh Cake products
@@ -224,16 +230,15 @@ export async function GET() {
       }
     }
 
-    // Match open Hot Bake batches to catalog Hot Bake products
+    // Match open Hot Bake batches to catalog Hot Bake products using shared flavour-aware scorer
     let matchedHotBakeQty = 0;
     for (const batch of openHotBakeBatches) {
-      const bKey = normalizeStockKey(batch.title);
       let matchedId: string | undefined;
-      if (bKey) {
-        const match = hotNameList.find(
-          (p) => bKey === p.key || bKey.includes(p.key) || p.key.includes(bKey)
-        );
-        matchedId = match?.id;
+      for (const p of hotNameList) {
+        if (scoreHotBakeBatchMatch(p.name, batch.title) === 2) {
+          matchedId = p.id;
+          break;
+        }
       }
       if (matchedId) {
         addStockEntry(matchedId, batch.branchId, batch.closingQty, true);

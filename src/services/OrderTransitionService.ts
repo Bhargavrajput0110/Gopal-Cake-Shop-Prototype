@@ -6,6 +6,10 @@ import { OrderNotificationService } from '@/services/notifications/OrderNotifica
 import { NotificationService } from '@/services/notifications/NotificationService'
 import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain'
 import { isHotBakesChefUser } from '@/lib/staffUtils'
+import {
+  syncOrderHotBakesDeductionInTx,
+  restoreOrderHotBakesStockInTx,
+} from '@/lib/inventory/hotBakesInventorySync'
 
 export class OrderTransitionService {
   static async transitionState(params: {
@@ -349,6 +353,16 @@ export class OrderTransitionService {
           })
         }
 
+        // Sync Hot Bakes inventory deduction when an approved online/quote order enters kitchen production
+        if (nextState === 'WAITING_FOR_CHEF') {
+          await syncOrderHotBakesDeductionInTx(tx, orderId)
+        }
+
+        // Restore previously deducted Hot Bakes batch stock if order is cancelled
+        if (nextState === 'CANCELLED') {
+          await restoreOrderHotBakesStockInTx(tx, orderId, order.internalNotes)
+        }
+
         // HOT BAKES AUTOMATIC INTER-BRANCH TRANSFER
         // If order contains Hot Bakes items and destination branch is NOT Warasiya,
         // it was baked at Warasiya Factory and must be transferred to the ordering branch (e.g. Uma).
@@ -457,14 +471,14 @@ export class OrderTransitionService {
 
     const effectiveDriverId = isDriverClaimAction ? actorId : ((order as any).driverId ?? null)
 
-    // Dispatch notifications asynchronously in background so staff actions respond instantly (<50ms)
-    OrderNotificationService.notify({
+    // Await in-app + web-push staff notifications so Vercel serverless containers never freeze before DB/push completes
+    await OrderNotificationService.notify({
       action,
       orderId,
       orderNumber: order.orderNumber,
       branchId: order.branchId,
       driverId: effectiveDriverId,
-    }).catch(err => console.error(`[OrderTransitionService] In-app notification failed for ${orderId}:`, err))
+    })
 
     // Check if customer WhatsApp ORDER_READY notification should be suppressed due to active Inter-Branch Transfer
     let shouldSendCustomerWhatsApp = true;

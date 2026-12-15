@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
+import { syncOrderHotBakesDeductionInTx } from '@/lib/inventory/hotBakesInventorySync';
+import { OrderNotificationService } from '@/services/notifications/OrderNotificationService';
 
 function verifyPaymentLinkSignature(params: {
   paymentLinkId: string;
@@ -185,6 +187,7 @@ export async function GET(req: Request) {
                 data: { status: 'WAITING_FOR_CHEF' },
               });
             }
+            await syncOrderHotBakesDeductionInTx(tx, orderId);
           }
 
           await tx.timeline.create({
@@ -203,6 +206,13 @@ export async function GET(req: Request) {
           io.to(`branch_${payment.order.branchId}`).emit('order_created');
           io.to('admin_global').emit('order_created');
         }
+
+        await OrderNotificationService.notify({
+          action: isQuote ? 'approve' : 'order-created',
+          orderId,
+          orderNumber: payment.order.orderNumber,
+          branchId: payment.order.branchId,
+        });
       }
 
       const safeTrackingId = payment.order.trackingId || trackingId || payment.order.orderNumber;

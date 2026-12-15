@@ -42,6 +42,33 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
   const [selectedCategory, setSelectedCategory] = React.useState<string | null>(null)
   const [selectedProduct, setSelectedProduct] = React.useState<any>(null)
   const [addedNotice, setAddedNotice] = React.useState<string | null>(null)
+  const [hotBakeStockMap, setHotBakeStockMap] = React.useState<Record<string, number>>({})
+
+  React.useEffect(() => {
+    let active = true
+    const loadStock = async () => {
+      try {
+        const res = await fetch('/api/v1/admin/inventory/catalog-stock')
+        if (!res.ok) return
+        const data = await res.json()
+        if (!active || !data?.success || !data?.productStock) return
+        const nextMap: Record<string, number> = {}
+        for (const [pId, info] of Object.entries<any>(data.productStock)) {
+          nextMap[pId] = Number(info?.totalInStock || 0)
+        }
+        setHotBakeStockMap(nextMap)
+      } catch {}
+    }
+    loadStock()
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      loadStock()
+    }, 20000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [])
 
   const quickCounterItems = [
     {
@@ -327,7 +354,11 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                       <div className="p-4 w-full bg-white flex-1 flex flex-col justify-between">
                         <div>
                           <p className="font-display font-bold text-lg text-foreground line-clamp-2 transition-colors leading-tight">{product.name}</p>
-                          <p className="font-ui text-[10px] uppercase tracking-wider font-extrabold text-amber-600 mt-1">Warasiya Outlet</p>
+                          <p className="font-ui text-[10px] uppercase tracking-wider font-extrabold text-amber-600 mt-1">
+                            {(hotBakeStockMap[product.id] || 0) > 0
+                              ? `${hotBakeStockMap[product.id]} pcs in stock • Warasiya`
+                              : 'Fresh to Order • Warasiya'}
+                          </p>
                         </div>
                         <p className="font-ui font-black text-sm text-foreground mt-2">₹{product.basePrice}</p>
                       </div>

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { withApiHandler, HandlerContext } from '@/lib/withApiHandler'
 import { StorefrontEngine, CheckoutContext, CheckoutPayload } from '@/lib/orders/StorefrontEngine'
 import { CustomerSearchService } from '@/lib/customers/CustomerSearchService'
+import { OrderNotificationService } from '@/services/notifications/OrderNotificationService'
 import { OrderSource, PaymentMethod, PaymentType, DeliveryType, Prisma } from '@prisma/client'
 
 const VALID_WEBSITE_WEIGHTS = new Set([
@@ -159,6 +160,15 @@ const handler = async (ctx: HandlerContext) => {
     }
 
     throw err
+  }
+
+  if (data.type === 'QUOTE') {
+    await OrderNotificationService.notify({
+      action: 'quote-requested',
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      branchId: order.branchId,
+    })
   }
 
   return NextResponse.json({

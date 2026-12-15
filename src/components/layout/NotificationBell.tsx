@@ -37,11 +37,38 @@ export function NotificationBell() {
       fetchClient<{ success: boolean; data: InAppNotification[] }>(
         '/notifications/inbox?unreadOnly=false'
       ),
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   })
 
   const notifications = data?.data ?? []
   const unreadCount = notifications.filter((n) => !n.isRead && !n.isDismissed).length
+  const prevUnreadRef = useRef<number | null>(null)
+
+  // Play a gentle chime when new unread notifications arrive
+  useEffect(() => {
+    if (prevUnreadRef.current !== null && unreadCount > prevUnreadRef.current) {
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
+        if (AudioCtx) {
+          const ctx = new AudioCtx()
+          if (ctx.state === 'running') {
+            const osc = ctx.createOscillator()
+            const gain = ctx.createGain()
+            osc.type = 'sine'
+            osc.frequency.setValueAtTime(880, ctx.currentTime)
+            gain.gain.setValueAtTime(0.08, ctx.currentTime)
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25)
+            osc.connect(gain)
+            gain.connect(ctx.destination)
+            osc.start()
+            osc.stop(ctx.currentTime + 0.25)
+          }
+        }
+      } catch {}
+    }
+    prevUnreadRef.current = unreadCount
+  }, [unreadCount])
 
   const { mutate: markRead } = useMutation({
     mutationFn: (id: string) =>
@@ -80,13 +107,15 @@ export function NotificationBell() {
     return () => document.removeEventListener('mousedown', handler)
   }, [open])
 
-  // Auto mark-all-read when panel is opened so stale count clears immediately
+  // Auto mark-all-read after 2.5s of viewing the open panel so unread highlights remain visible first
   useEffect(() => {
-    if (open && unreadCount > 0) {
+    if (!open || unreadCount <= 0) return
+    const timer = setTimeout(() => {
       markAllReadMutate()
-    }
+    }, 2500)
+    return () => clearTimeout(timer)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [open, unreadCount])
 
   // Connect to SSE stream — auto-reconnects on drop
   useSSE({
