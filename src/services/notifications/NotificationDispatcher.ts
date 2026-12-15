@@ -18,6 +18,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
+import { getBranchFilterValues } from '@/lib/branches';
 import { LoggerService } from '@/services/LoggerService';
 import webpush from 'web-push';
 import type { OrderNotificationData } from './NotificationDataAggregator';
@@ -313,29 +314,47 @@ export class NotificationDispatcher {
   }) {
     const { uniqueEventId, recipientId, recipientRole, branchId, orderId, templateName, message } = params;
 
-    let targetUserIds: string[] = [];
+    let targetUsers: { id: string; role: string }[] = [];
 
     if (recipientId) {
       // DRIVER_ASSIGNEE — already a specific user ID passed as recipientId
-      targetUserIds = [recipientId];
+      const u = await prisma.user.findUnique({
+        where: { id: recipientId },
+        select: { id: true, role: true, status: true },
+      });
+      if (u && u.status === 'ACTIVE') {
+        targetUsers = [{ id: u.id, role: u.role }];
+      }
     } else {
       const roles = this.resolveRoleToPrismaEnum(recipientRole);
       if (branchId) {
-        const users = await prisma.user.findMany({
-          where: { branchId, role: { in: roles as any[] } },
+        const branchValues = getBranchFilterValues(branchId);
+        targetUsers = await prisma.user.findMany({
+          where: { status: 'ACTIVE', branchId: { in: branchValues }, role: { in: roles as any[] } },
+          select: { id: true, role: true },
         });
-        targetUserIds = users.map((u) => u.id);
       } else {
-        const users = await prisma.user.findMany({
-          where: { role: { in: roles as any[] } },
+        targetUsers = await prisma.user.findMany({
+          where: { status: 'ACTIVE', role: { in: roles as any[] } },
+          select: { id: true, role: true },
         });
-        targetUserIds = users.map((u) => u.id);
       }
     }
 
-    const linkUrl = orderId ? `/order/${orderId}` : undefined;
+    const resolveRoleLink = (role: string): string => {
+      const r = (role || '').toUpperCase();
+      if (r === 'ADMIN') return '/admin/orders';
+      if (r === 'CHEF') return '/chef';
+      if (r === 'DELIVERY') return '/driver';
+      if (r === 'SALESPERSON') return '/sales/orders';
+      if (r === 'MANAGER') return '/admin/inventory';
+      if (r.startsWith('VENDOR_')) return '/vendor';
+      return orderId ? `/order/${orderId}` : '/';
+    };
 
-    for (const uid of targetUserIds) {
+    for (const target of targetUsers) {
+      const uid = target.id;
+      const linkUrl = resolveRoleLink(target.role);
       const userEventId = `${uniqueEventId}_${uid}`;
 
       const pref = await prisma.notificationPreference.findUnique({ where: { userId: uid } });

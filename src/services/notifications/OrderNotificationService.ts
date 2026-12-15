@@ -98,11 +98,12 @@ export class OrderNotificationService {
     orderNumber: string
     branchId: string | null
     driverId?: string | null
+    actorId?: string | null
   }) {
-    const { action, orderId, orderNumber, branchId, driverId } = params
+    const { action, orderId, orderNumber, branchId, driverId, actorId } = params
 
     try {
-      await OrderNotificationService._dispatch(action, orderId, orderNumber, branchId, driverId)
+      await OrderNotificationService._dispatch(action, orderId, orderNumber, branchId, driverId, actorId)
     } catch (err) {
       LoggerService.error(`[OrderNotificationService] Failed for action=${action} order=${orderId}`, err)
     }
@@ -113,7 +114,8 @@ export class OrderNotificationService {
     orderId: string,
     orderNumber: string,
     branchId: string | null,
-    driverId?: string | null
+    driverId?: string | null,
+    actorId?: string | null
   ) {
     const action = (rawAction || '').toLowerCase().trim()
     const eventBaseId = `notif_${action}_${orderId}_${Date.now()}`
@@ -191,7 +193,10 @@ export class OrderNotificationService {
     ) => {
       const uniqueMap = new Map<string, StaffUserTarget>()
       for (const t of targets) {
-        if (t?.id) uniqueMap.set(t.id, t)
+        if (!t?.id) continue
+        // Never send a notification back to the same staff member who triggered the action
+        if (actorId && t.id === actorId) continue
+        uniqueMap.set(t.id, t)
       }
       const uniqueTargets = Array.from(uniqueMap.values())
       if (uniqueTargets.length === 0) return
@@ -304,15 +309,21 @@ export class OrderNotificationService {
 
       case 'ready':
       case 'mark-ready': {
+        const isInterBranchHotBake =
+          hasHotBakes && Boolean(effectiveBranchId) && toBranchId(effectiveBranchId!) !== 'varasiya'
         const targetBranches: (string | null | undefined)[] = [effectiveBranchId]
-        if (hasHotBakes) {
+        if (isInterBranchHotBake) {
           targetBranches.push('varasiya')
         }
         const salesAndManagers = getBranchSalesAndManagers(targetBranches)
-        const needsDriver =
-          orderInfo?.deliveryType === 'DELIVERY' || (orderInfo?.transfers && orderInfo.transfers.length > 0)
-        const drivers = needsDriver ? getDriversForBranches(targetBranches) : []
         const hasActiveTransfer = Boolean(orderInfo?.transfers && orderInfo.transfers.length > 0)
+        const needsDriver = orderInfo?.deliveryType === 'DELIVERY' || hasActiveTransfer
+        const assignedDriverId = driverId || orderInfo?.driverId
+        const drivers = needsDriver
+          ? assignedDriverId
+            ? activeStaff.filter((u) => u.id === assignedDriverId)
+            : getDriversForBranches(targetBranches)
+          : []
 
         await dispatchToTargets(
           [...salesAndManagers, ...drivers],
@@ -418,7 +429,10 @@ export class OrderNotificationService {
       }
 
       case 'cancel': {
-        const chefs = getKitchenChefsForOrder()
+        const assignedChefId = orderInfo?.chefId
+        const chefs = assignedChefId
+          ? activeStaff.filter((u) => u.id === assignedChefId)
+          : getKitchenChefsForOrder()
         const salesAndManagers = getBranchSalesAndManagers([effectiveBranchId])
         const driverTargets =
           driverId || orderInfo?.driverId

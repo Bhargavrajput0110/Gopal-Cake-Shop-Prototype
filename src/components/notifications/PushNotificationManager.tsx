@@ -38,12 +38,16 @@ export function PushNotificationManager() {
     }
   }, []);
 
-  // Auto-subscribe if permission already granted
+  // Re-bind existing or new push subscription whenever the logged-in staff user changes
+  // so shared phones/browsers never keep sending pushes to the previous staff account.
+  const activeUserId = (session?.user as any)?.id as string | undefined;
   useEffect(() => {
-    if (session?.user && isSupported && permission === 'granted' && !isSubscribed) {
-      silentSubscribe();
+    if (!activeUserId || !isSupported) return;
+    if (permission === 'granted') {
+      syncSubscriptionForCurrentUser();
     }
-  }, [session, isSupported, permission, isSubscribed]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeUserId, isSupported, permission]);
 
   async function registerServiceWorker() {
     try {
@@ -52,26 +56,29 @@ export function PushNotificationManager() {
       const existingSubscription = await registration.pushManager.getSubscription();
       if (existingSubscription) {
         setIsSubscribed(true);
-        await saveSubscriptionToDb(existingSubscription);
       }
     } catch (error) {
       console.error('Service Worker Registration Failed', error);
     }
   }
 
-  async function silentSubscribe() {
+  async function syncSubscriptionForCurrentUser() {
     try {
+      await navigator.serviceWorker.register('/push-sw.js');
       const registration = await navigator.serviceWorker.ready;
-      const publicVapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-      if (!publicVapidKey) return;
-      const sub = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicVapidKey),
-      });
+      let sub = await registration.pushManager.getSubscription();
+      if (!sub) {
+        const publicVapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+        if (!publicVapidKey) return;
+        sub = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicVapidKey),
+        });
+      }
       setIsSubscribed(true);
       await saveSubscriptionToDb(sub);
     } catch (e) {
-      console.error('Silent subscribe failed', e);
+      console.error('Push subscription sync failed', e);
     }
   }
 

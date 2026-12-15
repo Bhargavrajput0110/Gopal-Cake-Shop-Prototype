@@ -13,23 +13,20 @@ type UseSSEOptions = {
   onNotification?: (notification: unknown) => void
   /** Disable the connection (e.g. for unauthenticated users) */
   enabled?: boolean
+  /** Current authenticated user ID — scopes cache key and forces clean reconnect on account switch */
+  userId?: string | null
 }
 
 /**
  * useSSE — connects to the /api/v1/events/stream SSE endpoint.
- *
- * On each "notification" event:
- *   1. Calls the optional onNotification callback.
- *   2. Invalidates React Query caches for orders and notifications so all
- *      consuming components refresh automatically.
- *
- * Auto-reconnects with exponential back-off on unexpected disconnects.
  */
-export function useSSE({ onNotification, enabled = true }: UseSSEOptions = {}) {
+export function useSSE({ onNotification, enabled = true, userId }: UseSSEOptions = {}) {
   const queryClient = useQueryClient()
   const esRef = useRef<EventSource | null>(null)
   const reconnectDelay = useRef(1000)
   const mountedRef = useRef(true)
+
+  const inboxQueryKey = userId ? ['notifications-inbox', userId] : ['notifications-inbox']
 
   const connect = useCallback(() => {
     if (!mountedRef.current || !enabled) return
@@ -40,8 +37,8 @@ export function useSSE({ onNotification, enabled = true }: UseSSEOptions = {}) {
     es.addEventListener('init', (e: MessageEvent) => {
       try {
         const { notifications } = JSON.parse(e.data)
-        // Pre-seed the notification inbox cache
-        queryClient.setQueryData(['notifications-inbox'], { success: true, data: notifications })
+        // Pre-seed the notification inbox cache scoped to the active user
+        queryClient.setQueryData(inboxQueryKey, { success: true, data: notifications })
       } catch {}
     })
 
@@ -50,7 +47,7 @@ export function useSSE({ onNotification, enabled = true }: UseSSEOptions = {}) {
         const notification = JSON.parse(e.data)
         onNotification?.(notification)
         // Invalidate so all notification-dependent components re-fetch
-        queryClient.invalidateQueries({ queryKey: ['notifications-inbox'] })
+        queryClient.invalidateQueries({ queryKey: inboxQueryKey })
         // Also invalidate orders in case the notification was triggered by an order event
         queryClient.invalidateQueries({ queryKey: ['orders'] })
       } catch {}
@@ -70,7 +67,8 @@ export function useSSE({ onNotification, enabled = true }: UseSSEOptions = {}) {
       reconnectDelay.current = delay * 2
       setTimeout(connect, delay)
     }
-  }, [enabled, onNotification, queryClient])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, onNotification, queryClient, userId])
 
   useEffect(() => {
     mountedRef.current = true
@@ -81,5 +79,5 @@ export function useSSE({ onNotification, enabled = true }: UseSSEOptions = {}) {
       esRef.current?.close()
       esRef.current = null
     }
-  }, [enabled, connect])
+  }, [enabled, connect, userId])
 }

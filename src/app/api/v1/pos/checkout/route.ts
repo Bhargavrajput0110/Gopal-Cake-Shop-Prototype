@@ -208,6 +208,7 @@ const handler = async (ctx: HandlerContext) => {
         orderId: order.id,
         orderNumber: order.orderNumber,
         branchId: order.branchId,
+        actorId: user.id,
       })
     }
   }

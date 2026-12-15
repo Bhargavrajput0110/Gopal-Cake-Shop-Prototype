@@ -37,12 +37,12 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      // Flush unread notifications immediately on connect so the bell populates instantly
+      // Flush recent non-dismissed notifications (both unread and read) so SSE never wipes the inbox list
       prisma.inAppNotification
         .findMany({
-          where: { userId, isRead: false, isDismissed: false },
-          orderBy: { createdAt: 'desc' },
-          take: 20,
+          where: { userId, isDismissed: false },
+          orderBy: [{ isRead: 'asc' }, { createdAt: 'desc' }],
+          take: 30,
         })
         .then((notifications) => {
           send('init', { notifications })

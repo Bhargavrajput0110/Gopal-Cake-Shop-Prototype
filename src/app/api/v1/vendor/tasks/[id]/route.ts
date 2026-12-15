@@ -188,8 +188,22 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
     // When vendor marks READY_FOR_PICKUP, notify all delivery staff to come and pick up
     if (action === 'READY_FOR_PICKUP') {
       try {
-        const deliveryUsers = await prisma.user.findMany({
-          where: { role: 'DELIVERY', status: 'ACTIVE' }
+        const { toBranchId } = await import('@/lib/branches');
+        const targetCanonBranch = item.order.branchId ? toBranchId(item.order.branchId) : null;
+        const allDrivers = await prisma.user.findMany({
+          where: { role: 'DELIVERY', status: 'ACTIVE' },
+          select: { id: true, branchId: true, deliveryScope: true },
+        });
+        const deliveryUsers = allDrivers.filter((d) => {
+          if (!targetCanonBranch) return true;
+          const scope = (d.deliveryScope || '').trim();
+          const scopeUpper = scope.toUpperCase();
+          if (scopeUpper === 'ALL_BRANCHES' || scopeUpper === 'GLOBAL' || (!d.branchId && !scope)) return true;
+          if (scope.includes(',')) {
+            return scope.split(',').some((s) => s.trim() && toBranchId(s.trim()) === targetCanonBranch);
+          }
+          if (scope && toBranchId(scope) === targetCanonBranch) return true;
+          return Boolean(d.branchId && toBranchId(d.branchId) === targetCanonBranch);
         });
         if (deliveryUsers.length > 0) {
           const branchName = item.order.branch?.name || 'the branch';
@@ -315,8 +329,22 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
     // Same: notify drivers when VendorTask is marked ready
     if (action === 'READY_FOR_PICKUP') {
       try {
-        const deliveryUsers = await prisma.user.findMany({
-          where: { role: 'DELIVERY', status: 'ACTIVE' }
+        const { toBranchId } = await import('@/lib/branches');
+        const targetCanonBranch = vendorTask.order.branchId ? toBranchId(vendorTask.order.branchId) : null;
+        const allDrivers = await prisma.user.findMany({
+          where: { role: 'DELIVERY', status: 'ACTIVE' },
+          select: { id: true, branchId: true, deliveryScope: true },
+        });
+        const deliveryUsers = allDrivers.filter((d) => {
+          if (!targetCanonBranch) return true;
+          const scope = (d.deliveryScope || '').trim();
+          const scopeUpper = scope.toUpperCase();
+          if (scopeUpper === 'ALL_BRANCHES' || scopeUpper === 'GLOBAL' || (!d.branchId && !scope)) return true;
+          if (scope.includes(',')) {
+            return scope.split(',').some((s) => s.trim() && toBranchId(s.trim()) === targetCanonBranch);
+          }
+          if (scope && toBranchId(scope) === targetCanonBranch) return true;
+          return Boolean(d.branchId && toBranchId(d.branchId) === targetCanonBranch);
         });
         if (deliveryUsers.length > 0) {
           const branchName = vendorTask.order.branch?.name || 'the branch';

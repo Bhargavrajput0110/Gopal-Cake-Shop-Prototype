@@ -478,6 +478,7 @@ export class OrderTransitionService {
       orderNumber: order.orderNumber,
       branchId: order.branchId,
       driverId: effectiveDriverId,
+      actorId,
     })
 
     // Check if customer WhatsApp ORDER_READY notification should be suppressed due to active Inter-Branch Transfer

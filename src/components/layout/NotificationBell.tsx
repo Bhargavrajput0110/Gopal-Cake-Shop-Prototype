@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Notification, TickCircle, CloseCircle, InfoCircle, Warning2 } from 'iconsax-react'
@@ -26,17 +27,21 @@ const priorityIcon = (p: InAppNotification['priority']) => {
 }
 
 export function NotificationBell() {
+  const { data: session } = useSession()
+  const userId = (session?.user as any)?.id as string | undefined
+  const inboxQueryKey = userId ? ['notifications-inbox', userId] : ['notifications-inbox']
   const [open, setOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const queryClient = useQueryClient()
   const router = useRouter()
 
   const { data } = useQuery({
-    queryKey: ['notifications-inbox'],
+    queryKey: inboxQueryKey,
     queryFn: () =>
       fetchClient<{ success: boolean; data: InAppNotification[] }>(
         '/notifications/inbox?unreadOnly=false'
       ),
+    enabled: Boolean(userId),
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
   })
@@ -76,7 +81,7 @@ export function NotificationBell() {
         method: 'PATCH',
         body: JSON.stringify({ action: 'READ' }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications-inbox'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: inboxQueryKey }),
   })
 
   const { mutate: dismiss } = useMutation({
@@ -85,7 +90,7 @@ export function NotificationBell() {
         method: 'PATCH',
         body: JSON.stringify({ action: 'DISMISS' }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications-inbox'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: inboxQueryKey }),
   })
 
   const { mutate: markAllReadMutate } = useMutation({
@@ -93,7 +98,7 @@ export function NotificationBell() {
       fetchClient(`/notifications/inbox`, {
         method: 'PATCH',
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications-inbox'] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: inboxQueryKey }),
   })
 
   // Close panel on outside click
@@ -107,20 +112,12 @@ export function NotificationBell() {
     return () => document.removeEventListener('mousedown', handler)
   }, [open])
 
-  // Auto mark-all-read after 2.5s of viewing the open panel so unread highlights remain visible first
-  useEffect(() => {
-    if (!open || unreadCount <= 0) return
-    const timer = setTimeout(() => {
-      markAllReadMutate()
-    }, 2500)
-    return () => clearTimeout(timer)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, unreadCount])
-
-  // Connect to SSE stream — auto-reconnects on drop
+  // Connect to SSE stream scoped to active user — auto-reconnects on account switch or drop
   useSSE({
+    enabled: Boolean(userId),
+    userId,
     onNotification: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications-inbox'] })
+      queryClient.invalidateQueries({ queryKey: inboxQueryKey })
     },
   })
 
@@ -191,7 +188,8 @@ export function NotificationBell() {
                   .map((n) => (
                     <div
                       key={n.id}
-                      onClick={(e) => {
+                      onClick={() => {
+                        if (!n.isRead) markRead(n.id);
                         if (n.linkUrl) {
                           router.push(n.linkUrl);
                           setOpen(false);
