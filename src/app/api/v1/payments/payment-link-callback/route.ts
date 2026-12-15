@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
-import { syncOrderHotBakesDeductionInTx } from '@/lib/inventory/hotBakesInventorySync';
 import { OrderNotificationService } from '@/services/notifications/OrderNotificationService';
 
 function verifyPaymentLinkSignature(params: {
@@ -187,7 +186,6 @@ export async function GET(req: Request) {
                 data: { status: 'WAITING_FOR_CHEF' },
               });
             }
-            await syncOrderHotBakesDeductionInTx(tx, orderId);
           }
 
           await tx.timeline.create({

@@ -7,6 +7,7 @@ import { withApiHandler, HandlerContext } from '@/lib/withApiHandler'
 import { errorResponse } from '@/lib/apiUtils'
 import { NotificationService } from '@/services/notifications/NotificationService'
 import { OrderNotificationService } from '@/services/notifications/OrderNotificationService'
+import { runAfterResponse } from '@/lib/backgroundTask'
 import { prisma } from '@/lib/prisma'
 
 const handler = async (ctx: HandlerContext) => {
@@ -182,35 +183,36 @@ const handler = async (ctx: HandlerContext) => {
     throw err;
   }
 
-  // Fire notifications DIRECTLY & SYNCHRONOUSLY — no Outbox, no cron dependency.
-  // Skip ORDER_APPROVED WhatsApp for Quotes (quotes are shared via /quote/[id] link).
+  // Dispatch customer WhatsApp + internal staff notifications in Next.js `after()`
+  // so POS checkout responds immediately (<200ms) while Vercel guarantees delivery before freezing.
   if (data.type !== 'QUOTE') {
-    try {
-      await NotificationService.handleTimelineEvent(
-        {
-          action: 'CREATED_VIA_STOREFRONT',
+    runAfterResponse(async () => {
+      try {
+        await NotificationService.handleTimelineEvent(
+          {
+            action: 'CREATED_VIA_STOREFRONT',
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            branchId: order.branchId,
+            actorId: user.id,
+            nextState: order.status,
+          },
+          `pos-checkout-${order.id}` // deterministic eventId for idempotency
+        )
+      } catch (notifErr) {
+        console.error('[POS] Notification dispatch failed (non-fatal):', notifErr)
+      }
+
+      if (order.status === 'WAITING_FOR_CHEF') {
+        await OrderNotificationService.notify({
+          action: 'pos-kitchen-created',
           orderId: order.id,
           orderNumber: order.orderNumber,
           branchId: order.branchId,
           actorId: user.id,
-          nextState: order.status,
-        },
-        `pos-checkout-${order.id}` // deterministic eventId for idempotency
-      )
-    } catch (notifErr) {
-      // NEVER fail the checkout because of a notification error
-      console.error('[POS] Notification dispatch failed (non-fatal):', notifErr)
-    }
-
-    if (order.status === 'WAITING_FOR_CHEF') {
-      await OrderNotificationService.notify({
-        action: 'pos-kitchen-created',
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        branchId: order.branchId,
-        actorId: user.id,
-      })
-    }
+        })
+      }
+    }, `pos-checkout-${order.id}`)
   }
 
   return NextResponse.json({

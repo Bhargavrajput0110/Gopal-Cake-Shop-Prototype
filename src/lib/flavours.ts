@@ -179,9 +179,22 @@ export const ALL_FLAVOURS: Flavour[] = sortFlavours([
   ...STRAWBERRY_FUSION_FLAVOURS,
 ]);
 
-// Helper: Get only active flavours (for storefront display, sorted by price ascending, free first)
-export function getActiveFlavours(): Flavour[] {
-  return sortFlavours(ALL_FLAVOURS.filter((f) => f.isActive));
+// Helper: Get only active flavours (for storefront & POS display, sorted by price ascending, free first)
+export function getActiveFlavours(options?: {
+  mangoFusionActive?: boolean;
+  strawberryFusionActive?: boolean;
+}): Flavour[] {
+  return sortFlavours(
+    ALL_FLAVOURS.filter((f) => {
+      if (f.category === "summer_exclusive") {
+        return options?.mangoFusionActive ?? f.isActive;
+      }
+      if (f.category === "winter_exclusive") {
+        return options?.strawberryFusionActive ?? f.isActive;
+      }
+      return f.isActive;
+    })
+  );
 }
 
 // Helper: Get surcharge for a specific flavour and weight

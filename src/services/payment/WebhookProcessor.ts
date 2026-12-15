@@ -3,7 +3,6 @@ import { PaymentProvider } from './PaymentProvider';
 import { LedgerAdapter } from './adapters/LedgerAdapter';
 import { TimelineAdapter } from './adapters/TimelineAdapter';
 import { NotificationAdapter } from './adapters/NotificationAdapter';
-import { syncOrderHotBakesDeductionInTx } from '@/lib/inventory/hotBakesInventorySync';
 import { prisma } from '@/lib/prisma';
 import { PaymentStatus } from '@prisma/client';
 
@@ -203,9 +202,6 @@ export class WebhookProcessor {
                 where: { id: orderId },
                 data: { status: nextStatus as any, type: 'ORDER' },
               });
-              if (nextStatus === 'WAITING_FOR_CHEF') {
-                await syncOrderHotBakesDeductionInTx(tx, orderId);
-              }
               if (order.status === 'DRAFT' && order.couponId) {
                 await tx.coupon.update({
                   where: { id: order.couponId },

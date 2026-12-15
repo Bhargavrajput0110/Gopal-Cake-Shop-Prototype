@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
-import { WEIGHT_OPTIONS, getActiveFlavours, getFlavourSurcharge } from '@/lib/flavours';
+import { WEIGHT_OPTIONS, getFlavourSurcharge } from '@/lib/flavours';
+import { useActiveFlavours } from '@/hooks/useActiveFlavours';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import Image from 'next/image';
@@ -13,7 +14,7 @@ import { GalleryAdd, ArrowLeft } from "iconsax-react";
 
 export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake = false, editingCartItem, initialWeight, initialFlavour, isPOSMode = false, isModal = true }: { product: any, onClose?: () => void, isCustom?: boolean, isPhotoCake?: boolean, editingCartItem?: any, initialWeight?: string, initialFlavour?: string, isPOSMode?: boolean, isModal?: boolean }) {
   const { addItem, updateItemConfig, setIsCartOpen } = useCart();
-  const flavours = getActiveFlavours();
+  const flavours = useActiveFlavours();
   
   const catName = (product?.category?.name || "").toLowerCase();
   const catSlug = (product?.category?.slug || "").toLowerCase();

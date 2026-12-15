@@ -20,7 +20,8 @@ import {
 } from "iconsax-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { WEIGHT_OPTIONS, getActiveFlavours, getFlavourSurcharge } from "@/lib/flavours";
+import { WEIGHT_OPTIONS, getFlavourSurcharge } from "@/lib/flavours";
+import { useActiveFlavours } from "@/hooks/useActiveFlavours";
 import { Trash } from "iconsax-react";
 import { GoogleAddressPicker } from "@/components/home/GoogleAddressPicker";
 import { saveOrderToHistory } from "@/lib/orderHistory";
@@ -157,7 +158,7 @@ export default function CheckoutPage() {
 
   const [branches, setBranches] = useState<any[]>([]);
   const [branchId, setBranchId] = useState<string>("");
-  const flavours = getActiveFlavours();
+  const flavours = useActiveFlavours();
 
   const basePrices: Record<string, number> = {
     "250g": 350, "500g": 600, "750g": 850, "1kg": 1100, "1.5kg": 1600,

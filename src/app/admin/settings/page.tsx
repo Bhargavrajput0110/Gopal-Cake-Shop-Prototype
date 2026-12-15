@@ -14,14 +14,14 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 
 // Standalone Setting Toggle Component (Declared outside render to preserve state & avoid unmounting)
-function SettingToggle({ title, description, settingKey, val, icon: Icon, destructive = false, onToggle }: any) {
+function SettingToggle({ title, description, settingKey, val, icon: Icon, destructive = false, isSaving = false, onToggle }: any) {
   const isActive = val === "true";
   
   return (
     <div className={`p-6 rounded-[1.5rem] border backdrop-blur-sm transition-all flex items-center justify-between gap-4 ${isActive ? (destructive ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50 border-emerald-200') : 'bg-white/60 border-[var(--border)]'}`}>
       <div className="flex items-center gap-4">
         <div className={`p-3 rounded-xl flex-shrink-0 ${isActive ? (destructive ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600') : 'bg-[var(--muted)] text-[var(--muted-foreground)]'}`}>
-          <Icon className="w-6 h-6" />
+          <Icon color="currentColor" className="w-6 h-6" />
         </div>
         <div>
           <h4 className="font-bold text-[var(--foreground)] text-lg">{title}</h4>
@@ -30,8 +30,9 @@ function SettingToggle({ title, description, settingKey, val, icon: Icon, destru
       </div>
       <button 
         type="button"
+        disabled={isSaving}
         onClick={() => onToggle(settingKey, val, description)}
-        className={`w-14 h-8 rounded-full p-1 transition-colors relative flex-shrink-0 cursor-pointer ${isActive ? (destructive ? 'bg-rose-500' : 'bg-emerald-500') : 'bg-gray-300'}`}
+        className={`w-14 h-8 rounded-full p-1 transition-colors relative flex-shrink-0 cursor-pointer disabled:opacity-60 ${isActive ? (destructive ? 'bg-rose-500' : 'bg-emerald-500') : 'bg-gray-300'}`}
       >
         <div className={`w-6 h-6 bg-white rounded-full shadow-md transition-transform duration-300 ${isActive ? 'translate-x-6' : 'translate-x-0'}`}></div>
       </button>
@@ -40,7 +41,7 @@ function SettingToggle({ title, description, settingKey, val, icon: Icon, destru
 }
 
 // Standalone Setting Input Component (Declared outside render to preserve state & avoid unmounting)
-function SettingInput({ title, description, settingKey, currentVal, type = "number", prefix, suffix, icon: Icon, onBlur }: any) {
+function SettingInput({ title, description, settingKey, currentVal, type = "number", prefix, suffix, icon: Icon, isSaving = false, onBlur }: any) {
   const [localVal, setLocalVal] = useState(currentVal);
   useEffect(() => {
     setLocalVal(currentVal);
@@ -50,7 +51,7 @@ function SettingInput({ title, description, settingKey, currentVal, type = "numb
     <div className="p-6 rounded-[1.5rem] border border-[var(--border)] bg-white/60 backdrop-blur-sm flex items-center justify-between gap-4">
       <div className="flex items-center gap-4">
         <div className="p-3 rounded-xl bg-[var(--muted)] text-[var(--muted-foreground)] flex-shrink-0">
-          <Icon className="w-6 h-6" />
+          <Icon color="currentColor" className="w-6 h-6" />
         </div>
         <div>
           <h4 className="font-bold text-[var(--foreground)] text-lg">{title}</h4>
@@ -62,9 +63,10 @@ function SettingInput({ title, description, settingKey, currentVal, type = "numb
         <input 
           type={type}
           value={localVal}
+          disabled={isSaving}
           onChange={(e) => setLocalVal(e.target.value)}
           onBlur={() => onBlur(settingKey, localVal, description)}
-          className="w-24 p-2 text-center font-bold text-lg border border-[var(--border)] rounded-xl bg-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          className="w-24 p-2 text-center font-bold text-lg border border-[var(--border)] rounded-xl bg-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
         />
         {suffix && <span className="font-bold text-[var(--muted-foreground)]">{suffix}</span>}
       </div>
@@ -83,8 +85,15 @@ export default function AdminSettings() {
   const [editingSetting, setEditingSetting] = useState<any>(null);
   const [formData, setFormData] = useState<SettingsFormData>({ key: "", value: "", description: "" });
   const [isSaving, setIsSaving] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 2500);
+  };
 
   // Helper to read setting
   const getSetting = (key: string, fallback: string) => {
@@ -92,13 +101,18 @@ export default function AdminSettings() {
     return s ? s.value : fallback;
   };
 
-  // Helper to save setting
+  // Helper to save setting (always uses PUT upsert so missing keys never fail)
   const saveSetting = async (key: string, value: string, description: string) => {
-    const existing = settings.find(s => s.key === key);
-    if (existing) {
-      await updateSetting(existing.id, { key, value, description });
-    } else {
-      await createSetting({ key, value, description });
+    setSavingKey(key);
+    try {
+      const existing = settings.find(s => s.key === key);
+      await updateSetting(existing?.id || key, { key, value: String(value), description });
+      showToast(`Saved ${key.replace(/_/g, " ")}!`);
+    } catch (error: any) {
+      console.error("Failed to save setting:", error);
+      alert(error?.message || `Failed to save ${key}.`);
+    } finally {
+      setSavingKey(null);
     }
   };
 
@@ -172,7 +186,14 @@ export default function AdminSettings() {
           title="System Settings"
           description="Manage global application configuration variables and operations."
           action={
-            <BackButton fallback="/admin" label="Back to Admin" variant="outline" />
+            <div className="flex items-center gap-3">
+              {toastMsg && (
+                <span className="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 animate-in fade-in">
+                  ✓ {toastMsg}
+                </span>
+              )}
+              <BackButton fallback="/admin" label="Back to Admin" variant="outline" />
+            </div>
           }
         />
 
@@ -207,6 +228,7 @@ export default function AdminSettings() {
                     description="Instantly stop accepting all new online orders." 
                     settingKey="maintenance_mode" 
                     val={getSetting("maintenance_mode", "false")}
+                    isSaving={savingKey === "maintenance_mode"}
                     onToggle={handleToggle}
                     icon={Warning2} 
                     destructive={true}
@@ -216,6 +238,7 @@ export default function AdminSettings() {
                     description="Automatically dispatch available drivers when order is Ready." 
                     settingKey="auto_assign_drivers" 
                     val={getSetting("auto_assign_drivers", "false")}
+                    isSaving={savingKey === "auto_assign_drivers"}
                     onToggle={handleToggle}
                     icon={Car} 
                   />
@@ -224,6 +247,7 @@ export default function AdminSettings() {
                     description="Enable the Summer Exclusive Mango Flavours menu." 
                     settingKey="mango_fusion_active" 
                     val={getSetting("mango_fusion_active", "false")}
+                    isSaving={savingKey === "mango_fusion_active"}
                     onToggle={handleToggle}
                     icon={MagicStar} 
                   />
@@ -232,6 +256,7 @@ export default function AdminSettings() {
                     description="Enable the Winter Exclusive Strawberry Flavours menu." 
                     settingKey="strawberry_fusion_active" 
                     val={getSetting("strawberry_fusion_active", "false")}
+                    isSaving={savingKey === "strawberry_fusion_active"}
                     onToggle={handleToggle}
                     icon={MagicStar} 
                   />

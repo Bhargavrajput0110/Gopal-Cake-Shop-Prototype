@@ -6,6 +6,7 @@ import { OrderTransitionService } from './OrderTransitionService';
 import { outboxProcessor } from './event-bus/OutboxProcessor';
 import { registerSubscribers } from './event-bus/EventSubscribers';
 import { OrderNotificationService } from './notifications/OrderNotificationService';
+import { runAfterResponse } from '@/lib/backgroundTask';
 
 async function resolveDbBranchId(rawBranch: string, tx: any): Promise<string> {
   const canonical = toBranchId(rawBranch);
@@ -174,13 +175,18 @@ export class BranchTransferService {
       });
 
       return { transfer, orderNumber: order.orderNumber, toBranchId: canonicalToBranch };
-    }).then(async ({ transfer, orderNumber, toBranchId }) => {
-      await OrderNotificationService.notify({
-        action: 'transfer-request',
-        orderId: params.orderId,
-        orderNumber,
-        branchId: toBranchId,
-      });
+    }).then(({ transfer, orderNumber, toBranchId }) => {
+      runAfterResponse(
+        () =>
+          OrderNotificationService.notify({
+            action: 'transfer-request',
+            orderId: params.orderId,
+            orderNumber,
+            branchId: toBranchId,
+            actorId: params.requestedBy,
+          }),
+        `transfer-request-${params.orderId}`
+      );
       return transfer;
     });
   }

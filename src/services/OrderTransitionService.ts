@@ -6,10 +6,9 @@ import { OrderNotificationService } from '@/services/notifications/OrderNotifica
 import { NotificationService } from '@/services/notifications/NotificationService'
 import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain'
 import { isHotBakesChefUser } from '@/lib/staffUtils'
-import {
-  syncOrderHotBakesDeductionInTx,
-  restoreOrderHotBakesStockInTx,
-} from '@/lib/inventory/hotBakesInventorySync'
+import { restoreOrderHotBakesStockInTx } from '@/lib/inventory/hotBakesInventorySync'
+import { SettingsService } from '@/services/SettingsService'
+import { runAfterResponse } from '@/lib/backgroundTask'
 
 export class OrderTransitionService {
   static async transitionState(params: {
@@ -363,12 +362,7 @@ export class OrderTransitionService {
           })
         }
 
-        // Sync Hot Bakes inventory deduction when an approved online/quote order enters kitchen production
-        if (nextState === 'WAITING_FOR_CHEF') {
-          await syncOrderHotBakesDeductionInTx(tx, orderId)
-        }
-
-        // Restore previously deducted Hot Bakes batch stock if order is cancelled
+        // Restore previously deducted counter Hot Bakes batch stock if an order that deducted stock is cancelled
         if (nextState === 'CANCELLED') {
           await restoreOrderHotBakesStockInTx(tx, orderId, order.internalNotes)
         }
@@ -479,17 +473,70 @@ export class OrderTransitionService {
       io.to('admin_global').emit('order_updated');
     }
 
-    const effectiveDriverId = isDriverClaimAction ? actorId : ((order as any).driverId ?? null)
+    let effectiveDriverId = isDriverClaimAction ? actorId : ((order as any).driverId ?? null)
 
-    // Await in-app + web-push staff notifications so Vercel serverless containers never freeze before DB/push completes
-    await OrderNotificationService.notify({
-      action,
-      orderId,
-      orderNumber: order.orderNumber,
-      branchId: order.branchId,
-      driverId: effectiveDriverId,
-      actorId,
-    })
+    // Auto-Assign Driver when `auto_assign_drivers` setting is enabled and a DELIVERY order becomes Ready
+    if (
+      (nextState === 'READY_FOR_PICKUP' || action === 'ready') &&
+      order.deliveryType?.toUpperCase() === 'DELIVERY' &&
+      !effectiveDriverId
+    ) {
+      try {
+        const autoAssignSetting = await SettingsService.getSettingValueByKey('auto_assign_drivers', 'false')
+        if (autoAssignSetting === 'true') {
+          const activeDrivers = await prisma.user.findMany({
+            where: { role: 'DELIVERY', status: 'ACTIVE' },
+            select: { id: true, branchId: true, deliveryScope: true },
+          })
+          const targetCanon = toBranchId(order.branchId)
+          const eligibleDrivers = activeDrivers.filter((d) => {
+            const scope = (d.deliveryScope || '').trim()
+            const scopeUpper = scope.toUpperCase()
+            if (scopeUpper === 'ALL_BRANCHES' || scopeUpper === 'GLOBAL' || (!d.branchId && !scope)) return true
+            if (scope.includes(',')) {
+              return scope.split(',').some((s) => s.trim() && toBranchId(s.trim()) === targetCanon)
+            }
+            if (scope && toBranchId(scope) === targetCanon) return true
+            return Boolean(d.branchId && toBranchId(d.branchId) === targetCanon)
+          })
+          if (eligibleDrivers.length > 0) {
+            const activeCounts = await prisma.order.groupBy({
+              by: ['driverId'],
+              where: {
+                driverId: { in: eligibleDrivers.map((d) => d.id) },
+                status: { in: ['ASSIGNED_TO_DRIVER', 'PICKED_UP', 'ON_THE_WAY'] },
+              },
+              _count: { id: true },
+            })
+            const loadMap = new Map(activeCounts.map((c) => [c.driverId, c._count.id]))
+            eligibleDrivers.sort((a, b) => (loadMap.get(a.id) || 0) - (loadMap.get(b.id) || 0))
+            const chosen = eligibleDrivers[0]
+            await prisma.order.updateMany({
+              where: { id: orderId, driverId: null },
+              data: { driverId: chosen.id },
+            })
+            effectiveDriverId = chosen.id
+          }
+        }
+      } catch (autoErr) {
+        console.error('[OrderTransitionService] Auto-assign driver failed (non-fatal):', autoErr)
+      }
+    }
+
+    // Run staff in-app + web-push notifications in Next.js `after()` so staff buttons respond instantly (<150ms)
+    // while Vercel still guarantees completion before freezing the serverless function.
+    runAfterResponse(
+      () =>
+        OrderNotificationService.notify({
+          action,
+          orderId,
+          orderNumber: order.orderNumber,
+          branchId: order.branchId,
+          driverId: effectiveDriverId,
+          actorId,
+        }),
+      `transition-${action}-${orderId}`
+    )
 
     // Check if customer WhatsApp ORDER_READY notification should be suppressed due to active Inter-Branch Transfer
     let shouldSendCustomerWhatsApp = true;

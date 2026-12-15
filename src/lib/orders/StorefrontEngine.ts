@@ -182,25 +182,45 @@ export class StorefrontEngine {
       }
     }
 
-    // Fetch Settings
-    const gstRateStr = await SettingsService.getSettingValueByKey('GST_RATE', '0')
-    const gstRate = parseFloat(gstRateStr) || 0
-    const defaultDeliveryStr = await SettingsService.getSettingValueByKey('DELIVERY_CHARGE', '100')
-    const defaultDeliveryCharge = parseFloat(defaultDeliveryStr) || 100
-    const storeAcceptingOrders = await SettingsService.getSettingValueByKey('STORE_ACCEPTING_ORDERS', 'true')
-
-    if (context.source === OrderSource.WEBSITE && storeAcceptingOrders !== 'true') {
-      throw new Error('Store is currently not accepting orders.')
-    }
-
-    // 2. Validate Items & Pricing
+    // Fetch Settings + Catalog + Vendors in parallel for fast, smooth checkout
     const productIds = payload.items.map(i => i.productId)
-    const products = await prisma.product.findMany({ where: { id: { in: productIds } }, include: { category: true } })
-    const designs = await prisma.design.findMany({ where: { id: { in: productIds } } })
-    
-    const allVendors = await prisma.user.findMany({
-      where: { role: { in: ['VENDOR_FLORIST', 'VENDOR_PHOTO', 'VENDOR_ACRYLIC'] }, status: 'ACTIVE' }
-    });
+    const [
+      gstRateStr,
+      defaultDeliveryStr,
+      flatDeliveryStr,
+      deliveryRadiusStr,
+      freeDeliveryThresholdStr,
+      storeAcceptingOrders,
+      maintenanceMode,
+      products,
+      designs,
+      allVendors,
+    ] = await Promise.all([
+      SettingsService.getSettingValueByKey('GST_RATE', '0'),
+      SettingsService.getSettingValueByKey('DELIVERY_CHARGE', '100'),
+      SettingsService.getSettingValueByKey('flat_delivery_fee', ''),
+      SettingsService.getSettingValueByKey('delivery_radius_km', '20'),
+      SettingsService.getSettingValueByKey('free_delivery_threshold', '0'),
+      SettingsService.getSettingValueByKey('STORE_ACCEPTING_ORDERS', 'true'),
+      SettingsService.getSettingValueByKey('maintenance_mode', 'false'),
+      prisma.product.findMany({ where: { id: { in: productIds } }, include: { category: true } }),
+      prisma.design.findMany({ where: { id: { in: productIds } } }),
+      prisma.user.findMany({
+        where: { role: { in: ['VENDOR_FLORIST', 'VENDOR_PHOTO', 'VENDOR_ACRYLIC'] }, status: 'ACTIVE' }
+      }),
+    ])
+
+    const gstRate = parseFloat(gstRateStr) || 0
+    const defaultDeliveryCharge =
+      flatDeliveryStr !== '' && Number.isFinite(parseFloat(flatDeliveryStr))
+        ? Math.max(0, parseFloat(flatDeliveryStr))
+        : (parseFloat(defaultDeliveryStr) || 100)
+    const maxDeliveryRadiusKm = Math.max(1, parseFloat(deliveryRadiusStr) || 20)
+    const freeDeliveryThreshold = Math.max(0, parseFloat(freeDeliveryThresholdStr) || 0)
+
+    if (context.source === OrderSource.WEBSITE && (storeAcceptingOrders !== 'true' || maintenanceMode === 'true')) {
+      throw new Error('Online ordering is temporarily paused for maintenance. Please try again shortly or call the store.')
+    }
 
     let subtotal = 0
     let totalTax = 0
@@ -593,9 +613,9 @@ export class StorefrontEngine {
         }
 
         if (calculatedDistanceKm !== undefined) {
-          // BUSINESS RULE: Delivery distance capped at 20km
-          if (calculatedDistanceKm > 20) {
-            throw new Error(`Delivery distance (${calculatedDistanceKm.toFixed(1)}km) exceeds 20km. For orders outside Vadodara, please contact Owner Rishi Bhai at +91 97126 32132 to proceed.`);
+          // BUSINESS RULE: Delivery distance capped at configured maxDeliveryRadiusKm (default 20km)
+          if (calculatedDistanceKm > maxDeliveryRadiusKm) {
+            throw new Error(`Delivery distance (${calculatedDistanceKm.toFixed(1)}km) exceeds ${maxDeliveryRadiusKm}km. For orders outside Vadodara, please contact Owner Rishi Bhai at +91 97126 32132 to proceed.`);
           }
           // Apply tiered distance-based pricing:
           // 0–5 km → ₹100 | 5–10 km → ₹150 | >10 km → ₹150 + ₹10/km beyond 10
@@ -605,6 +625,10 @@ export class StorefrontEngine {
           // No verified distance data available — fall back to the flat setting
           deliveryCharge = defaultDeliveryCharge
           console.warn('[DeliveryCharge] Distance unknown — using flat DELIVERY_CHARGE setting:', defaultDeliveryCharge)
+        }
+
+        if (freeDeliveryThreshold > 0 && subtotal >= freeDeliveryThreshold) {
+          deliveryCharge = 0
         }
       }
     }
@@ -1029,20 +1053,16 @@ export class StorefrontEngine {
         }
 
         // 3. Hot Bakes / Puffs Inventory Deduction (Quantity-based multi-batch FIFO)
-        // - Explicit instant counter bakes (strict=true): require counter batch stock at the ordering branch.
-        // - Catalog Hot Bakes orders (strict=false): deduct available matching stock from ordering branch / Warasiya Factory
-        //   so inventory stays synced in real time, while allowing unstocked balance to be baked fresh by Hot Bakes Chefs.
-        const matchedCatalogProduct = products.find(p => p.id === item.productId);
-        const isCatalogHotBake = Boolean(
-          matchedCatalogProduct?.categoryId === 'cmuts899k0000ygu3pigymkyy' ||
-          matchedCatalogProduct?.category?.slug === 'hot-bakes'
-        );
+        // MUTUALLY EXCLUSIVE RULE:
+        // - Instant Counter Bakes (`hot-bake-*` / `[HOT_BAKE:`): deduct branch counter inventory ONLY & auto-complete (NEVER sent to Warasiya Chef).
+        // - Catalog Hot Fresh Bakes (`hot-bakes` category): sent to Warasiya Hot Bakes Chef to bake fresh (NEVER deducts branch counter inventory).
         const isExplicitCounterHotBake = Boolean(
           item.productId.startsWith('hot-bake-') ||
           (item.notes && item.notes.toUpperCase().includes('[HOT_BAKE:'))
         );
 
-        if (!barcodeText && (isExplicitCounterHotBake || isCatalogHotBake)) {
+        if (!barcodeText && isExplicitCounterHotBake) {
+          const matchedCatalogProduct = products.find(p => p.id === item.productId);
           const targetItemName = extractHotBakeItemName({
             productId: item.productId,
             productName: matchedCatalogProduct?.name,
@@ -1053,7 +1073,7 @@ export class StorefrontEngine {
             branchId: newOrder.branchId,
             targetName: targetItemName,
             quantity: item.quantity,
-            strict: isExplicitCounterHotBake,
+            strict: true,
           });
           hotBakeDeductions.push(...deducted);
         }
