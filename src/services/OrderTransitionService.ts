@@ -152,11 +152,12 @@ export class OrderTransitionService {
 
     // Check role authorization BEFORE idempotency early-return so unauthorized roles never get a 200 state oracle
     const targetConfig = STATE_MACHINE.find((t: any) => t.action === action)
+    const isAlreadyReadyForDelivery = action === 'ready' && currentState === 'PENDING_ASSIGNMENT'
     if (
       !isPickupReNotification &&
       action !== 'send-quote' &&
       targetConfig &&
-      currentState === targetConfig.next
+      (currentState === targetConfig.next || isAlreadyReadyForDelivery)
     ) {
       const roleAuthorized = effectiveRole === 'ADMIN' || targetConfig.roles.includes(effectiveRole)
       if (!roleAuthorized) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useOrders, Order, IngredientRequest } from "@/context/OrderContext";
 import { motion, AnimatePresence } from "framer-motion";
@@ -83,6 +83,329 @@ const useSLA = (timeTarget: string | undefined, createdAt: string) => {
     return { timeLeftStr, progress: p, status };
   }, [timeTarget, createdAt, now]);
 };
+
+type TicketCardProps = {
+  order: Order;
+  isQueue?: boolean;
+  isReady?: boolean;
+  isUpdating: boolean;
+  checkedItems: Record<string, boolean>;
+  onToggleCheck: (orderId: string, itemIdx: number) => void;
+  onAcceptOrder: (order: Order) => Promise<void>;
+  onMarkReady: (order: Order) => Promise<void>;
+  onOpenMissingModal: (order: Order) => void;
+  onOpenFullscreenImage: (img: string) => void;
+};
+
+// Kitchen Order Ticket (KOT) Component — hoisted outside ChefDashboardPage so parent re-renders
+// never unmount/remount the card or swallow taps on mobile/tablet touchscreens.
+const TicketCard = React.memo(function TicketCard({
+  order,
+  isQueue = false,
+  isReady = false,
+  isUpdating,
+  checkedItems,
+  onToggleCheck,
+  onAcceptOrder,
+  onMarkReady,
+  onOpenMissingModal,
+  onOpenFullscreenImage,
+}: TicketCardProps) {
+  const isUrgent = order.priorityLevel === "high" || order.priorityLevel === "vip";
+  const { timeLeftStr, progress, status } = useSLA(order.timeTarget, order.createdAt);
+
+  // Theme logic based on KDS standard
+  let cardClass = "bg-white border-2 border-gray-200 shadow-md";
+  let headerClass = "bg-gray-100 text-gray-800 border-b-2 border-gray-200";
+
+  if (isUrgent && isQueue) {
+    cardClass = "bg-white border-2 border-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.3)] animate-pulse-border";
+    headerClass = "bg-rose-500 text-white border-b-2 border-rose-600";
+  } else if (isReady) {
+    cardClass = "bg-emerald-50 border-2 border-emerald-500 shadow-md";
+    headerClass = "bg-emerald-500 text-white border-b-2 border-emerald-600";
+  }
+
+  return (
+    <div className={`rounded-xl flex flex-col overflow-hidden transition-all ${cardClass}`}>
+
+      {/* Ticket Header */}
+      <div className={`p-4 flex justify-between items-center ${headerClass}`}>
+        <div>
+          <h3 className="font-black text-2xl tracking-tighter">#{order.orderNumber ? order.orderNumber : order.id.slice(-6)}</h3>
+          <span className="font-bold text-xs uppercase tracking-widest opacity-80">{order.orderType}</span>
+        </div>
+        <div className="text-right">
+          {!isReady && (
+            <>
+            <div className="flex flex-col items-end">
+              <div className="flex items-center justify-end gap-1.5 font-black text-base bg-black/20 px-2.5 py-1 rounded-lg">
+                <Clock color="currentColor" className="w-4 h-4 shrink-0" /> {timeLeftStr}
+              </div>
+              {order.timeTarget && (
+                <div className="text-right mt-1.5" suppressHydrationWarning>
+                  <div className="text-xs font-black uppercase tracking-wider bg-black/30 text-white px-2 py-0.5 rounded backdrop-blur-xs inline-block">
+                    TARGET: {formatTime(order.timeTarget)}
+                  </div>
+                  <div className="text-[10px] font-extrabold opacity-90 uppercase tracking-widest mt-0.5">
+                    📅 {formatDayLabel(order.timeTarget)} ({formatDate(order.timeTarget)})
+                  </div>
+                </div>
+              )}
+            </div>
+              {order.priorityLevel === "vip" && <span className="bg-black text-white text-[10px] px-2 py-0.5 rounded uppercase font-bold tracking-widest mt-1 inline-block">VIP</span>}
+              {order.priorityLevel === "high" && <span className="bg-white text-rose-600 text-[10px] px-2 py-0.5 rounded uppercase font-bold tracking-widest mt-1 inline-block">RUSH</span>}
+            </>
+          )}
+          {isReady && <span className="font-black text-xl uppercase">READY</span>}
+        </div>
+      </div>
+
+      {/* SLA Progress Bar (Only for active tasks) */}
+      {!isQueue && !isReady && (
+        <div className="w-full h-2 bg-gray-100">
+          <div
+            className={`h-full transition-all duration-1000 ${status === 'danger' ? 'bg-rose-500' : status === 'warning' ? 'bg-amber-500' : 'bg-emerald-500'}`}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      )}
+
+      {/* Ticket Body (Items) */}
+      <div className="flex-1 p-4 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-opacity-10">
+
+        {/* Staff Responsibilities & Stage Strip */}
+        <div className="mb-3 p-2.5 bg-gray-50 border border-gray-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(order.createdByName || order.createdBy) && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 font-bold border border-blue-200 text-[10px]">
+                <User color="currentColor" size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
+              </span>
+            )}
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
+              (order.assignedChefName || order.assignedChef)
+                ? 'bg-amber-50 text-amber-900 border-amber-300'
+                : 'bg-gray-100 text-gray-600 border-dashed border-gray-300'
+            }`}>
+              <ChefHat className="w-3 h-3" /> Baker: {order.assignedChefName || order.assignedChef || (order.status === 'WAITING_FOR_CHEF' ? 'Unassigned' : 'Kitchen Staff')}
+            </span>
+            {order.orderType === 'delivery' && (
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
+                order.assignedDriverName
+                  ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                  : 'bg-rose-50 text-rose-700 border-rose-200'
+              }`}>
+                <TruckFast color="currentColor" size={11} variant="Bold" />
+                {order.assignedDriverName ? `Driver: ${order.assignedDriverName}` : 'Driver: Unassigned'}
+                {order.deliveryAssignedByName && <span className="text-[9px] opacity-75 font-normal">(by {order.deliveryAssignedByName})</span>}
+              </span>
+            )}
+          </div>
+          {order.customerName && (
+            <span className="text-[11px] font-bold text-gray-700">
+              Customer: <strong>{order.customerName}</strong>
+            </span>
+          )}
+        </div>
+
+        {/* Customer Delivery Address (for Delivery orders) */}
+        {order.orderType === 'delivery' && (order.deliveryAddress || (order as any).delivery?.address) && (
+          <div className="mb-3 p-2.5 bg-emerald-50 border-2 border-emerald-300 rounded-xl flex items-start gap-2 text-emerald-950">
+            <Location color="currentColor" className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800">Delivery Destination</span>
+                {order.customerPhone && (
+                  <a href={`tel:${order.customerPhone}`} className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-1">
+                    <Call color="currentColor" className="w-3 h-3" /> {order.customerPhone}
+                  </a>
+                )}
+              </div>
+              <p className="text-xs font-bold text-gray-900 mt-0.5 break-words">
+                {order.deliveryAddress || (order as any).delivery?.address}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Inter-Branch Transfer Origin Indicator */}
+        {(order as any).transferHistory && (order as any).transferHistory.length > 0 && (
+          <div className="mb-3 p-2.5 bg-amber-50 border-2 border-amber-300 rounded-xl flex items-center justify-between text-amber-900">
+            <span className="font-black text-xs uppercase tracking-widest flex items-center gap-1.5">
+              🚚 Transferred from {toBranchShortName((order as any).transferHistory[0].from)} Branch
+            </span>
+            <span className="text-[10px] font-extrabold bg-amber-200 text-amber-900 px-2 py-0.5 rounded uppercase">
+              Store Pickup
+            </span>
+          </div>
+        )}
+
+        {(() => {
+          const rawImages = [
+            ...(order.cakeImage ? [order.cakeImage] : []),
+            ...order.items.flatMap(i => [...(i.referenceImages || []), ...(i.printImages || [])])
+          ].filter(Boolean) as string[];
+          const allImages = Array.from(new Set(rawImages));
+
+          return allImages.length > 0 ? (
+            <div className="mb-4 flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
+              {allImages.map((img, i) => (
+                <div key={i} className="relative group cursor-pointer border-2 border-dashed border-gray-300 p-1 rounded-xl shrink-0 w-32 h-32" onClick={() => onOpenFullscreenImage(img)}>
+                  <img src={img} alt="Ref" className="w-full h-full object-cover rounded-lg group-hover:opacity-80" />
+                  <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                    <span className="bg-black/70 text-white font-bold text-[10px] px-2 py-1 rounded-full backdrop-blur-sm">ENLARGE</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null;
+        })()}
+
+        {order.customerInstructions && (
+          <div className="mb-4 p-3 bg-blue-50 border-2 border-blue-300 rounded-xl">
+            <p className="font-black text-blue-900 text-[10px] uppercase tracking-widest mb-1">Customer Instructions</p>
+            <p className="font-bold text-blue-800 text-sm whitespace-pre-wrap">{order.customerInstructions}</p>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {order.items.map((item, idx) => {
+            const isChecked = checkedItems[`${order.id}-${idx}`] || false;
+
+            return (
+              <div
+                key={idx}
+                onClick={() => !isQueue && !isReady && onToggleCheck(order.id, idx)}
+                className={`flex items-start gap-3 p-3 rounded-xl border-2 transition-all ${!isQueue && !isReady ? 'cursor-pointer active:scale-95' : ''} ${isChecked ? 'bg-gray-100 border-gray-200 opacity-60' : 'bg-white border-gray-100 shadow-sm'}`}
+              >
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-lg shrink-0 ${isChecked ? 'bg-gray-300 text-gray-600' : 'bg-gray-900 text-white'}`}>
+                  {item.qty}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className={`font-black text-gray-900 text-lg leading-tight ${isChecked ? 'line-through' : ''}`}>{item.name}</p>
+                  <div className="flex flex-wrap gap-2 mt-1">
+                    {!isPieceOrNonWeightItem(item) && item.weight && (
+                       <p className="font-bold text-gray-500 text-xs uppercase bg-gray-100 px-2 py-0.5 rounded">{item.weight}</p>
+                     )}
+                    {!isPieceOrNonWeightItem(item) && item.flavor && item.flavor !== 'Regular' && (
+                       <p className="font-bold text-[var(--brand-champagne-dark,#8B3A52)] text-xs uppercase bg-[var(--brand-champagne,#F6E9D8)] px-2 py-0.5 rounded">{item.flavor}</p>
+                     )}
+                  </div>
+                  {/* 🎂 MESSAGE ON CAKE — huge unmissable banner */}
+                  {item.messageOnCake && (
+                    <div className="mt-2 bg-rose-600 text-white rounded-xl px-3 py-2.5 flex items-center gap-2.5 shadow-lg">
+                      <span className="text-2xl shrink-0">🎂</span>
+                      <div>
+                        <p className="text-[9px] font-black uppercase tracking-[0.2em] opacity-80 leading-none mb-0.5">Write on Cake</p>
+                        <p className="font-black text-base font-mono leading-tight">&quot;{item.messageOnCake}&quot;</p>
+                      </div>
+                    </div>
+                  )}
+                  {item.notes && <p className={`mt-2 font-bold text-sm p-2 rounded-lg ${isChecked ? 'bg-gray-200 text-gray-600' : 'bg-amber-100 text-amber-900'}`}>📝 {item.notes}</p>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Pending Vendor Tasks Warning */}
+        {(() => {
+          const pendingVendors = (order.vendorTasks || []).filter(
+            (v: any) => !['READY', 'READY_FOR_PICKUP', 'COMPLETED', 'DELIVERED', 'CANCELLED'].includes(String(v.status || '').toUpperCase())
+          );
+          if (pendingVendors.length === 0 || isReady) return null;
+          return (
+            <div className="mt-4 p-3 bg-purple-50 border-2 border-purple-300 rounded-xl">
+              <p className="font-black text-purple-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1">
+                ⏳ PENDING VENDOR TASKS ({pendingVendors.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {pendingVendors.map((v: any, idx: number) => (
+                  <span key={v.id || idx} className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-bold text-xs">
+                    {(v.vendorType || 'Vendor').replace(/^VENDOR_/i, '')}: {v.status || 'PENDING'}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Pending Ingredients Warning */}
+        {order.ingredientRequests && order.ingredientRequests.filter(r => String(r.status || '').toUpperCase() === "PENDING").length > 0 && !isReady && (
+          <div className="mt-4 p-3 bg-amber-50 border-2 border-amber-400 rounded-xl">
+            <p className="font-black text-amber-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1"><Warning2 color="currentColor" className="w-4 h-4"/> WAITING ON INGREDIENTS</p>
+            <p className="font-bold text-amber-800 text-sm">
+              {order.ingredientRequests.filter(r => String(r.status || '').toUpperCase() === "PENDING").map(r => r.itemName).join(", ")}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Ticket Footer Actions */}
+      <div className="p-4 bg-gray-50 border-t-2 border-gray-200 flex gap-2">
+        {isQueue ? (
+          <button
+            type="button"
+            disabled={isUpdating}
+            onClick={() => onAcceptOrder(order)}
+            className={`flex-1 py-4 font-black uppercase tracking-widest text-sm rounded-xl transition-transform active:scale-95 touch-manipulation select-none text-white disabled:opacity-50 disabled:cursor-wait ${isUrgent ? 'bg-rose-600 shadow-[0_4px_15px_rgba(225,29,72,0.4)]' : 'bg-gray-900 shadow-md'}`}>
+            {isUpdating ? 'ACCEPTING...' : 'Accept Order'}
+          </button>
+        ) : !isReady ? (
+          <>
+            <button type="button" disabled={isUpdating} onClick={() => onOpenMissingModal(order)} className="flex-1 py-4 bg-white border-2 border-rose-200 text-rose-700 font-black uppercase tracking-widest text-xs rounded-xl hover:bg-rose-50 active:scale-95 touch-manipulation select-none flex flex-col items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-wait">
+              <Warning2 color="currentColor" className="w-5 h-5" /> Issue
+            </button>
+            <button
+              type="button"
+              disabled={isUpdating}
+              onClick={() => onMarkReady(order)}
+              className="flex-[2] py-4 bg-emerald-500 text-white font-black uppercase tracking-widest text-sm rounded-xl hover:bg-emerald-600 shadow-md active:scale-95 touch-manipulation select-none flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-wait">
+              {isUpdating ? <span className="animate-pulse">UPDATING...</span> : <><TickCircle color="currentColor" className="w-6 h-6" /> Mark Ready</>}
+            </button>
+          </>
+        ) : (
+          <div className="flex-1 py-3 px-2 bg-emerald-50 rounded-xl border border-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+              <span className="font-black text-emerald-800 uppercase tracking-wider text-[11px]">
+                Cake Ready
+              </span>
+              {(order.assignedChefName || order.assignedChef) && (
+                <span className="text-emerald-700 font-bold text-[11px]">
+                  • Baked by {order.assignedChefName || order.assignedChef}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {order.orderType === 'delivery' ? (
+                <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${
+                  order.assignedDriverName
+                    ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
+                    : 'bg-amber-100 text-amber-800 border border-amber-300'
+                }`}>
+                  <TruckFast color="currentColor" size={11} variant="Bold" />
+                  {order.assignedDriverName ? (
+                    <>
+                      Driver: {order.assignedDriverName}
+                      {order.deliveryAssignedByName && <span className="text-[9px] opacity-75 font-normal"> (by {order.deliveryAssignedByName})</span>}
+                    </>
+                  ) : (
+                    'Needs Driver Assignment'
+                  )}
+                </span>
+              ) : (
+                <span className="bg-emerald-100 text-emerald-800 font-black text-[10px] uppercase px-2 py-0.5 rounded border border-emerald-200">
+                  🛍️ Ready for Counter Pickup
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
 
 export default function ChefDashboardPage() {
   const { data: session } = useSession();
@@ -222,10 +545,10 @@ export default function ChefDashboardPage() {
   // Interactive Checklist State
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
 
-  const toggleCheck = (orderId: string, itemIdx: number) => {
+  const toggleCheck = useCallback((orderId: string, itemIdx: number) => {
     const key = `${orderId}-${itemIdx}`;
     setCheckedItems(prev => ({ ...prev, [key]: !prev[key] }));
-  };
+  }, []);
 
   // Modals
   const [showMissingModal, setShowMissingModal] = useState<Order | null>(null);
@@ -350,24 +673,51 @@ export default function ChefDashboardPage() {
     }
   }, [queueOrders, isMuted]);
 
-  const showToast = (msg: string) => {
+  const [updatingOrderIds, setUpdatingOrderIds] = useState<Record<string, boolean>>({});
+  const updatingOrderIdsRef = useRef<Set<string>>(new Set());
+
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
-  }
+  }, []);
 
-  const handleAcceptOrder = async (order: Order) => {
-    const ok = await transitionOrderAction(order.id, "chef-accept");
-    if (ok) {
-      showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} moved to Ongoing!`);
+  const handleAcceptOrder = useCallback(async (order: Order) => {
+    if (updatingOrderIdsRef.current.has(order.id)) return;
+    updatingOrderIdsRef.current.add(order.id);
+    setUpdatingOrderIds(prev => ({ ...prev, [order.id]: true }));
+    try {
+      const ok = await transitionOrderAction(order.id, "chef-accept");
+      if (ok) {
+        showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} moved to Ongoing!`);
+      }
+    } finally {
+      updatingOrderIdsRef.current.delete(order.id);
+      setUpdatingOrderIds(prev => {
+        const next = { ...prev };
+        delete next[order.id];
+        return next;
+      });
     }
-  };
+  }, [transitionOrderAction, showToast]);
 
-  const handleMarkReady = async (order: Order) => {
-    const ok = await transitionOrderAction(order.id, "ready");
-    if (ok) {
-      showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} complete!`);
+  const handleMarkReady = useCallback(async (order: Order) => {
+    if (updatingOrderIdsRef.current.has(order.id)) return;
+    updatingOrderIdsRef.current.add(order.id);
+    setUpdatingOrderIds(prev => ({ ...prev, [order.id]: true }));
+    try {
+      const ok = await transitionOrderAction(order.id, "ready");
+      if (ok) {
+        showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} complete!`);
+      }
+    } finally {
+      updatingOrderIdsRef.current.delete(order.id);
+      setUpdatingOrderIds(prev => {
+        const next = { ...prev };
+        delete next[order.id];
+        return next;
+      });
     }
-  };
+  }, [transitionOrderAction, showToast]);
 
   const handleSubmitMissingIngredients = async () => {
     if (!showMissingModal || selectedIngredients.length === 0) return;
@@ -383,314 +733,7 @@ export default function ChefDashboardPage() {
     setMissingNote("");
   };
 
-  // --- Components ---
-  
-  // Kitchen Order Ticket (KOT) Component
-  const TicketCard = ({ order, isQueue = false, isReady = false }: { order: Order, isQueue?: boolean, isReady?: boolean }) => {
-    const isUrgent = order.priorityLevel === "high" || order.priorityLevel === "vip";
-    const { timeLeftStr, progress, status } = useSLA(order.timeTarget, order.createdAt);
-    const [isUpdating, setIsUpdating] = useState(false);
-    
-    // Theme logic based on KDS standard
-    let cardClass = "bg-white border-2 border-gray-200 shadow-md";
-    let headerClass = "bg-gray-100 text-gray-800 border-b-2 border-gray-200";
-    
-    if (isUrgent && isQueue) {
-      cardClass = "bg-white border-2 border-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.3)] animate-pulse-border";
-      headerClass = "bg-rose-500 text-white border-b-2 border-rose-600";
-    } else if (isReady) {
-      cardClass = "bg-emerald-50 border-2 border-emerald-500 shadow-md";
-      headerClass = "bg-emerald-500 text-white border-b-2 border-emerald-600";
-    }
-
-    return (
-      <div className={`rounded-xl flex flex-col overflow-hidden transition-all ${cardClass}`}>
-        
-        {/* Ticket Header */}
-        <div className={`p-4 flex justify-between items-center ${headerClass}`}>
-          <div>
-            <h3 className="font-black text-2xl tracking-tighter">#{order.orderNumber ? order.orderNumber : order.id.slice(-6)}</h3>
-            <span className="font-bold text-xs uppercase tracking-widest opacity-80">{order.orderType}</span>
-          </div>
-          <div className="text-right">
-            {!isReady && (
-              <>
-              <div className="flex flex-col items-end">
-                <div className="flex items-center justify-end gap-1.5 font-black text-base bg-black/20 px-2.5 py-1 rounded-lg">
-                  <Clock color="currentColor" className="w-4 h-4 shrink-0" /> {timeLeftStr}
-                </div>
-                {order.timeTarget && (
-                  <div className="text-right mt-1.5" suppressHydrationWarning>
-                    <div className="text-xs font-black uppercase tracking-wider bg-black/30 text-white px-2 py-0.5 rounded backdrop-blur-xs inline-block">
-                      TARGET: {formatTime(order.timeTarget)}
-                    </div>
-                    <div className="text-[10px] font-extrabold opacity-90 uppercase tracking-widest mt-0.5">
-                      📅 {formatDayLabel(order.timeTarget)} ({formatDate(order.timeTarget)})
-                    </div>
-                  </div>
-                )}
-              </div>
-                {order.priorityLevel === "vip" && <span className="bg-black text-white text-[10px] px-2 py-0.5 rounded uppercase font-bold tracking-widest mt-1 inline-block">VIP</span>}
-                {order.priorityLevel === "high" && <span className="bg-white text-rose-600 text-[10px] px-2 py-0.5 rounded uppercase font-bold tracking-widest mt-1 inline-block">RUSH</span>}
-              </>
-            )}
-            {isReady && <span className="font-black text-xl uppercase">READY</span>}
-          </div>
-        </div>
-
-        {/* SLA Progress Bar (Only for active tasks) */}
-        {!isQueue && !isReady && (
-          <div className="w-full h-2 bg-gray-100">
-            <div 
-              className={`h-full transition-all duration-1000 ${status === 'danger' ? 'bg-rose-500' : status === 'warning' ? 'bg-amber-500' : 'bg-emerald-500'}`} 
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        )}
-
-        {/* Ticket Body (Items) */}
-        <div className="flex-1 p-4 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] bg-opacity-10">
-          
-          {/* Staff Responsibilities & Stage Strip */}
-          <div className="mb-3 p-2.5 bg-gray-50 border border-gray-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(order.createdByName || order.createdBy) && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 font-bold border border-blue-200 text-[10px]">
-                  <User color="currentColor" size={11} variant="Bold" /> Sales: {order.createdByName || order.createdBy}
-                </span>
-              )}
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
-                (order.assignedChefName || order.assignedChef)
-                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                  : 'bg-gray-100 text-gray-600 border-dashed border-gray-300'
-              }`}>
-                <ChefHat className="w-3 h-3" /> Baker: {order.assignedChefName || order.assignedChef || (order.status === 'WAITING_FOR_CHEF' ? 'Unassigned' : 'Kitchen Staff')}
-              </span>
-              {order.orderType === 'delivery' && (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold border text-[10px] ${
-                  order.assignedDriverName
-                    ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                }`}>
-                  <TruckFast color="currentColor" size={11} variant="Bold" />
-                  {order.assignedDriverName ? `Driver: ${order.assignedDriverName}` : 'Driver: Unassigned'}
-                  {order.deliveryAssignedByName && <span className="text-[9px] opacity-75 font-normal">(by {order.deliveryAssignedByName})</span>}
-                </span>
-              )}
-            </div>
-            {order.customerName && (
-              <span className="text-[11px] font-bold text-gray-700">
-                Customer: <strong>{order.customerName}</strong>
-              </span>
-            )}
-          </div>
-
-          {/* Customer Delivery Address (for Delivery orders) */}
-          {order.orderType === 'delivery' && (order.deliveryAddress || (order as any).delivery?.address) && (
-            <div className="mb-3 p-2.5 bg-emerald-50 border-2 border-emerald-300 rounded-xl flex items-start gap-2 text-emerald-950">
-              <Location color="currentColor" className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-black uppercase tracking-wider text-emerald-800">Delivery Destination</span>
-                  {order.customerPhone && (
-                    <a href={`tel:${order.customerPhone}`} className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-1">
-                      <Call color="currentColor" className="w-3 h-3" /> {order.customerPhone}
-                    </a>
-                  )}
-                </div>
-                <p className="text-xs font-bold text-gray-900 mt-0.5 break-words">
-                  {order.deliveryAddress || (order as any).delivery?.address}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Inter-Branch Transfer Origin Indicator */}
-          {(order as any).transferHistory && (order as any).transferHistory.length > 0 && (
-            <div className="mb-3 p-2.5 bg-amber-50 border-2 border-amber-300 rounded-xl flex items-center justify-between text-amber-900">
-              <span className="font-black text-xs uppercase tracking-widest flex items-center gap-1.5">
-                🚚 Transferred from {toBranchShortName((order as any).transferHistory[0].from)} Branch
-              </span>
-              <span className="text-[10px] font-extrabold bg-amber-200 text-amber-900 px-2 py-0.5 rounded uppercase">
-                Store Pickup
-              </span>
-            </div>
-          )}
-          
-          {(() => {
-            const rawImages = [
-              ...(order.cakeImage ? [order.cakeImage] : []),
-              ...order.items.flatMap(i => [...(i.referenceImages || []), ...(i.printImages || [])])
-            ].filter(Boolean) as string[];
-            const allImages = Array.from(new Set(rawImages));
-
-            return allImages.length > 0 ? (
-              <div className="mb-4 flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
-                {allImages.map((img, i) => (
-                  <div key={i} className="relative group cursor-pointer border-2 border-dashed border-gray-300 p-1 rounded-xl shrink-0 w-32 h-32" onClick={() => setFullscreenImage(img)}>
-                    <img src={img} alt="Ref" className="w-full h-full object-cover rounded-lg group-hover:opacity-80" />
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                      <span className="bg-black/70 text-white font-bold text-[10px] px-2 py-1 rounded-full backdrop-blur-sm">ENLARGE</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : null;
-          })()}
-
-          {order.customerInstructions && (
-            <div className="mb-4 p-3 bg-blue-50 border-2 border-blue-300 rounded-xl">
-              <p className="font-black text-blue-900 text-[10px] uppercase tracking-widest mb-1">Customer Instructions</p>
-              <p className="font-bold text-blue-800 text-sm whitespace-pre-wrap">{order.customerInstructions}</p>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            {order.items.map((item, idx) => {
-              const isChecked = checkedItems[`${order.id}-${idx}`] || false;
-              
-              return (
-                <div 
-                  key={idx} 
-                  onClick={() => !isQueue && !isReady && toggleCheck(order.id, idx)}
-                  className={`flex items-start gap-3 p-3 rounded-xl border-2 transition-all ${!isQueue && !isReady ? 'cursor-pointer active:scale-95' : ''} ${isChecked ? 'bg-gray-100 border-gray-200 opacity-60' : 'bg-white border-gray-100 shadow-sm'}`}
-                >
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-lg shrink-0 ${isChecked ? 'bg-gray-300 text-gray-600' : 'bg-gray-900 text-white'}`}>
-                    {item.qty}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className={`font-black text-gray-900 text-lg leading-tight ${isChecked ? 'line-through' : ''}`}>{item.name}</p>
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      {!isPieceOrNonWeightItem(item) && item.weight && (
-                         <p className="font-bold text-gray-500 text-xs uppercase bg-gray-100 px-2 py-0.5 rounded">{item.weight}</p>
-                       )}
-                      {!isPieceOrNonWeightItem(item) && item.flavor && item.flavor !== 'Regular' && (
-                         <p className="font-bold text-[var(--brand-champagne-dark,#8B3A52)] text-xs uppercase bg-[var(--brand-champagne,#F6E9D8)] px-2 py-0.5 rounded">{item.flavor}</p>
-                       )}
-                    </div>
-                    {/* 🎂 MESSAGE ON CAKE — huge unmissable banner */}
-                    {item.messageOnCake && (
-                      <div className="mt-2 bg-rose-600 text-white rounded-xl px-3 py-2.5 flex items-center gap-2.5 shadow-lg">
-                        <span className="text-2xl shrink-0">🎂</span>
-                        <div>
-                          <p className="text-[9px] font-black uppercase tracking-[0.2em] opacity-80 leading-none mb-0.5">Write on Cake</p>
-                          <p className="font-black text-base font-mono leading-tight">&quot;{item.messageOnCake}&quot;</p>
-                        </div>
-                      </div>
-                    )}
-                    {item.notes && <p className={`mt-2 font-bold text-sm p-2 rounded-lg ${isChecked ? 'bg-gray-200 text-gray-600' : 'bg-amber-100 text-amber-900'}`}>📝 {item.notes}</p>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Pending Vendor Tasks Warning */}
-          {(() => {
-            const pendingVendors = (order.vendorTasks || []).filter(
-              (v: any) => !['READY', 'READY_FOR_PICKUP', 'COMPLETED', 'DELIVERED', 'CANCELLED'].includes(String(v.status || '').toUpperCase())
-            );
-            if (pendingVendors.length === 0 || isReady) return null;
-            return (
-              <div className="mt-4 p-3 bg-purple-50 border-2 border-purple-300 rounded-xl">
-                <p className="font-black text-purple-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1">
-                  ⏳ PENDING VENDOR TASKS ({pendingVendors.length})
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {pendingVendors.map((v: any, idx: number) => (
-                    <span key={v.id || idx} className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-bold text-xs">
-                      {(v.vendorType || 'Vendor').replace(/^VENDOR_/i, '')}: {v.status || 'PENDING'}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Pending Ingredients Warning */}
-          {order.ingredientRequests && order.ingredientRequests.filter(r => String(r.status || '').toUpperCase() === "PENDING").length > 0 && !isReady && (
-            <div className="mt-4 p-3 bg-amber-50 border-2 border-amber-400 rounded-xl">
-              <p className="font-black text-amber-900 text-xs uppercase tracking-widest flex items-center gap-1 mb-1"><Warning2 color="currentColor" className="w-4 h-4"/> WAITING ON INGREDIENTS</p>
-              <p className="font-bold text-amber-800 text-sm">
-                {order.ingredientRequests.filter(r => String(r.status || '').toUpperCase() === "PENDING").map(r => r.itemName).join(", ")}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Ticket Footer Actions */}
-        <div className="p-4 bg-gray-50 border-t-2 border-gray-200 flex gap-2">
-          {isQueue ? (
-            <button 
-              disabled={isUpdating}
-              onClick={async () => {
-                if (isUpdating) return;
-                setIsUpdating(true);
-                await handleAcceptOrder(order);
-                setIsUpdating(false);
-              }} 
-              className={`flex-1 py-4 font-black uppercase tracking-widest text-sm rounded-xl transition-transform active:scale-95 text-white disabled:opacity-50 disabled:cursor-wait ${isUrgent ? 'bg-rose-600 shadow-[0_4px_15px_rgba(225,29,72,0.4)]' : 'bg-gray-900 shadow-md'}`}>
-              {isUpdating ? 'ACCEPTING...' : 'Accept Order'}
-            </button>
-          ) : !isReady ? (
-            <>
-              <button disabled={isUpdating} onClick={() => setShowMissingModal(order)} className="flex-1 py-4 bg-white border-2 border-rose-200 text-rose-700 font-black uppercase tracking-widest text-xs rounded-xl hover:bg-rose-50 active:scale-95 flex flex-col items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-wait">
-                <Warning2 color="currentColor" className="w-5 h-5" /> Issue
-              </button>
-              <button 
-                disabled={isUpdating}
-                onClick={async () => {
-                  if (isUpdating) return;
-                  setIsUpdating(true);
-                  await handleMarkReady(order);
-                  setIsUpdating(false);
-                }} 
-                className="flex-[2] py-4 bg-emerald-500 text-white font-black uppercase tracking-widest text-sm rounded-xl hover:bg-emerald-600 shadow-md active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-wait">
-                {isUpdating ? <span className="animate-pulse">UPDATING...</span> : <><TickCircle color="currentColor" className="w-6 h-6" /> Mark Ready</>}
-              </button>
-            </>
-          ) : (
-            <div className="flex-1 py-3 px-2 bg-emerald-50 rounded-xl border border-emerald-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                <span className="font-black text-emerald-800 uppercase tracking-wider text-[11px]">
-                  Cake Ready
-                </span>
-                {(order.assignedChefName || order.assignedChef) && (
-                  <span className="text-emerald-700 font-bold text-[11px]">
-                    • Baked by {order.assignedChefName || order.assignedChef}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {order.orderType === 'delivery' ? (
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${
-                    order.assignedDriverName
-                      ? 'bg-indigo-100 text-indigo-800 border border-indigo-200'
-                      : 'bg-amber-100 text-amber-800 border border-amber-300'
-                  }`}>
-                    <TruckFast color="currentColor" size={11} variant="Bold" />
-                    {order.assignedDriverName ? (
-                      <>
-                        Driver: {order.assignedDriverName}
-                        {order.deliveryAssignedByName && <span className="text-[9px] opacity-75 font-normal"> (by {order.deliveryAssignedByName})</span>}
-                      </>
-                    ) : (
-                      'Needs Driver Assignment'
-                    )}
-                  </span>
-                ) : (
-                  <span className="bg-emerald-100 text-emerald-800 font-black text-[10px] uppercase px-2 py-0.5 rounded border border-emerald-200">
-                    🛍️ Ready for Counter Pickup
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
+  // --- Render ---
 
   return (
     <div className="min-h-screen bg-gray-100 pb-20 relative">
@@ -905,11 +948,18 @@ export default function ChefDashboardPage() {
                 </div>
               ) : (
                 queueOrders.map(order => (
-                  <TicketCard 
-                    key={order.id} 
-                    order={order} 
+                  <TicketCard
+                    key={order.id}
+                    order={order}
                     isQueue={true}
                     isReady={false}
+                    isUpdating={!!updatingOrderIds[order.id]}
+                    checkedItems={checkedItems}
+                    onToggleCheck={toggleCheck}
+                    onAcceptOrder={handleAcceptOrder}
+                    onMarkReady={handleMarkReady}
+                    onOpenMissingModal={setShowMissingModal}
+                    onOpenFullscreenImage={setFullscreenImage}
                   />
                 ))
               )}
@@ -928,11 +978,18 @@ export default function ChefDashboardPage() {
                 </div>
               ) : (
                 totalOrders.map(order => (
-                  <TicketCard 
-                    key={order.id} 
-                    order={order} 
+                  <TicketCard
+                    key={order.id}
+                    order={order}
                     isQueue={order.status === "WAITING_FOR_CHEF"}
                     isReady={["READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER"].includes(order.status)}
+                    isUpdating={!!updatingOrderIds[order.id]}
+                    checkedItems={checkedItems}
+                    onToggleCheck={toggleCheck}
+                    onAcceptOrder={handleAcceptOrder}
+                    onMarkReady={handleMarkReady}
+                    onOpenMissingModal={setShowMissingModal}
+                    onOpenFullscreenImage={setFullscreenImage}
                   />
                 ))
               )}
@@ -949,7 +1006,19 @@ export default function ChefDashboardPage() {
                 <p className="font-bold text-sm uppercase tracking-widest">Accept an order from the tickets list</p>
               </div>
             ) : (
-              myTasksOrders.map(order => <TicketCard key={order.id} order={order} />)
+              myTasksOrders.map(order => (
+                <TicketCard
+                  key={order.id}
+                  order={order}
+                  isUpdating={!!updatingOrderIds[order.id]}
+                  checkedItems={checkedItems}
+                  onToggleCheck={toggleCheck}
+                  onAcceptOrder={handleAcceptOrder}
+                  onMarkReady={handleMarkReady}
+                  onOpenMissingModal={setShowMissingModal}
+                  onOpenFullscreenImage={setFullscreenImage}
+                />
+              ))
             )}
           </div>
         )}
@@ -962,7 +1031,20 @@ export default function ChefDashboardPage() {
                 <h3 className="text-3xl font-black mb-2 text-gray-300">NO READY ORDERS</h3>
               </div>
             ) : (
-              readyOrders.map(order => <TicketCard key={order.id} order={order} isReady={true} />)
+              readyOrders.map(order => (
+                <TicketCard
+                  key={order.id}
+                  order={order}
+                  isReady={true}
+                  isUpdating={!!updatingOrderIds[order.id]}
+                  checkedItems={checkedItems}
+                  onToggleCheck={toggleCheck}
+                  onAcceptOrder={handleAcceptOrder}
+                  onMarkReady={handleMarkReady}
+                  onOpenMissingModal={setShowMissingModal}
+                  onOpenFullscreenImage={setFullscreenImage}
+                />
+              ))
             )}
           </div>
         )}

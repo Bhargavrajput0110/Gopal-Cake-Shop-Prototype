@@ -163,23 +163,56 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   const socket: Socket | null = null;
 
   const isFetchingRef = React.useRef(false);
+  const fetchSeqRef = React.useRef(0);
+  const mutationSeqRef = React.useRef(0);
+  const inFlightMutationsRef = React.useRef(0);
+  const abortControllerRef = React.useRef<AbortController | null>(null);
 
-  const refetchOrders = async () => {
-    if (isFetchingRef.current) return;
+  const refetchOrders = async (force = false) => {
+    // Skip background polls while a fetch or mutation is already in flight
+    if (!force && (isFetchingRef.current || inFlightMutationsRef.current > 0)) return;
+    // If forced (e.g. post-mutation sync), cancel any stale in-flight GET so it cannot overwrite newer state
+    if (force && abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const mySeq = ++fetchSeqRef.current;
+    const myMutationSeq = mutationSeqRef.current;
     isFetchingRef.current = true;
+
     try {
-      const res = await fetch(`/api/v1/orders?sortField=targetDate&sortOrder=asc&limit=250&liveOnly=true&_t=${Date.now()}`);
+      const res = await fetch(
+        `/api/v1/orders?sortField=targetDate&sortOrder=asc&limit=250&liveOnly=true&_t=${Date.now()}`,
+        { cache: 'no-store', signal: controller.signal }
+      );
       if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) {
         return;
       }
       const data = await res.json();
+      // Never let a stale GET overwrite a newer fetch or an active/newer mutation
+      if (
+        mySeq !== fetchSeqRef.current ||
+        myMutationSeq !== mutationSeqRef.current ||
+        inFlightMutationsRef.current > 0
+      ) {
+        return;
+      }
       if (data && data.success && data.data) {
         setOrders(data.data);
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
       console.warn("Could not fetch orders:", err);
     } finally {
-      isFetchingRef.current = false;
+      if (mySeq === fetchSeqRef.current) {
+        isFetchingRef.current = false;
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+      }
     }
   };
 
@@ -260,6 +293,14 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const transitionOrderAction = async (id: string, action: string, note?: string) => {
+    mutationSeqRef.current += 1;
+    inFlightMutationsRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      isFetchingRef.current = false;
+    }
+
     const optimisticStatusMap: Record<string, OrderStatus> = {
       "approve": "WAITING_FOR_CHEF",
       "chef-accept": "CHEF_ACCEPTED",
@@ -277,6 +318,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       setOrders(prev => prev.map(o => o.id === id ? { ...o, status: optimisticStatusMap[action] } : o));
     }
 
+    let ok = false;
     try {
       const response = await fetch(`/api/v1/orders/${id}/actions/${action}`, {
         method: 'POST',
@@ -287,19 +329,20 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       
       if (!response.ok || !data.success) {
         alert(data.message || data.error?.message || data.error || "Failed to transition order.");
-        await refetchOrders();
-        return false;
+        ok = false;
+      } else {
+        ok = true;
       }
-      
-      // Always refetch to sync state
-      await refetchOrders();
-      return true;
     } catch (e) {
       console.error(e);
       alert("Error transitioning order.");
-      await refetchOrders();
-      return false;
+      ok = false;
+    } finally {
+      inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+      // Force-sync authoritative server state so stale background fetches can never revert the UI
+      await refetchOrders(true);
     }
+    return ok;
   };
 
   const updateOrderStatus = async (id: string, status: OrderStatus, updateProductionTime?: boolean, assignedChef?: string, payload?: any) => {
@@ -326,6 +369,13 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       console.warn(`[OrderContext] updateOrderStatus: no action mapping for status '${status}'. Skipping.`);
       return;
     }
+    mutationSeqRef.current += 1;
+    inFlightMutationsRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      isFetchingRef.current = false;
+    }
     // Optimistic update
     setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
     try {
@@ -344,12 +394,13 @@ export function OrderProvider({ children }: { children: ReactNode }) {
           alert(rawMsg || 'Failed to update order status.');
         }
       }
-      // Always refetch to sync authoritative state
-      await refetchOrders();
     } catch (e) {
       console.error('[OrderContext] updateOrderStatus error:', e);
       alert('Network error updating order status. Please refresh.');
-      await refetchOrders();
+    } finally {
+      inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+      // Always force-refetch to sync authoritative state
+      await refetchOrders(true);
     }
   };
 
