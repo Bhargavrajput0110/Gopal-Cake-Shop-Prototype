@@ -57,9 +57,13 @@ export function AppSidebar({ config }: AppSidebarProps) {
     return items
   }, [userRole, customPerms])
 
-  const displayName = session?.user?.name || config.user?.name || 'Staff'
-  const displayRole = (session?.user as any)?.role || config.user?.role || 'Staff'
-  const displayInitials = displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+  const isSessionLoading = sessionObj?.status === "loading" || !session?.user
+  const displayName = session?.user?.name || ''
+  const rawDisplayRole = (session?.user as any)?.role || ''
+  const displayRole = String(rawDisplayRole).toUpperCase() === 'MANAGER' ? 'Inventory Manager' : rawDisplayRole
+  const displayInitials = displayName
+    ? displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+    : ''
 
   const isActive = (href: string) =>
     href === config.rootHref
@@ -173,15 +177,25 @@ export function AppSidebar({ config }: AppSidebarProps) {
 
       {/* User Footer */}
       <div className="p-3 border-t border-border space-y-1 shrink-0">
-        <div className="flex items-center gap-3 px-3 py-2 mb-1">
-          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-            <span className="text-primary font-black text-xs">{displayInitials}</span>
+        {isSessionLoading ? (
+          <div className="flex items-center gap-3 px-3 py-2 mb-1 animate-pulse" aria-label="Loading profile">
+            <div className="w-8 h-8 rounded-full bg-muted shrink-0" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3 w-24 rounded bg-muted" />
+              <div className="h-2.5 w-16 rounded bg-muted/70" />
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-xs font-black text-foreground truncate">{displayName}</p>
-            <p className="text-[10px] text-muted-foreground font-medium">{displayRole}</p>
+        ) : (
+          <div className="flex items-center gap-3 px-3 py-2 mb-1">
+            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <span className="text-primary font-black text-xs">{displayInitials}</span>
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-black text-foreground truncate">{displayName}</p>
+              <p className="text-[10px] text-muted-foreground font-medium">{displayRole}</p>
+            </div>
           </div>
-        </div>
+        )}
         <button
           onClick={handleSignOut}
           className="flex items-center gap-3 text-sm font-semibold text-foreground/60 hover:text-destructive transition-colors w-full px-3 py-2 rounded-xl hover:bg-destructive/10"

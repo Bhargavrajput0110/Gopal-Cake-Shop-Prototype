@@ -20,7 +20,7 @@ import { supabase } from '@/lib/supabase'
 
 export default function DriverDashboard() {
   const { updateOrderStatus } = useOrders()
-  const { data: session } = useSession()
+  const { data: session, status: sessionStatus } = useSession()
   const { 
     tasks, 
     setTasks, 
@@ -321,8 +321,8 @@ export default function DriverDashboard() {
   const vendorCount = allActiveTasks.filter(t => t.taskType === 'VENDOR_PICKUP').length
   const branchCount = allActiveTasks.filter(t => t.taskType === 'BRANCH_TRANSFER').length
 
-  // Driver Login Screen is removed since auth is handled at the layout level or middleware.
-  if (!activeDriver) {
+  // Wait until the live session matches activeDriver so a previous driver's cached name/tasks never flash on shared phones
+  if (sessionStatus === 'loading' || !activeDriver || (session?.user?.id && activeDriver.id !== session.user.id)) {
     return (
       <div className="h-full bg-background flex flex-col items-center justify-center p-6">
         <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-4"></div>

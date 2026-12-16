@@ -22,7 +22,6 @@ export const ADMIN_NAV_CONFIG: AppConfig = {
   appName: "Gopal Cake Shop",
   appSubtitle: "Admin Panel",
   rootHref: "/admin",
-  user: { name: "Rishi Bhai", role: "Admin", initials: "R" },
   
   nav: [
     {
@@ -80,7 +79,6 @@ export const MANAGER_NAV_CONFIG: AppConfig = {
   appName: "Gopal Cake Shop",
   appSubtitle: "Inventory Manager",
   rootHref: "/admin/inventory",
-  user: { name: "Inventory Manager", role: "Inventory Manager", initials: "IM" },
   
   nav: [
     {
@@ -110,7 +108,6 @@ export const CHEF_NAV_CONFIG: AppConfig = {
   appName: "Kitchen Display",
   appSubtitle: "Chef Station",
   rootHref: "/chef",
-  user: { name: "Kitchen Chef", role: "Chef", initials: "KC" },
   
   nav: [
     {
@@ -126,7 +123,6 @@ export const DELIVERY_NAV_CONFIG: AppConfig = {
   appName: "Driver App",
   appSubtitle: "Delivery Portal",
   rootHref: "/driver",
-  user: { name: "Delivery Driver", role: "Driver", initials: "DD" },
   
   nav: [
     {
@@ -142,7 +138,6 @@ export const VENDOR_NAV_CONFIG: AppConfig = {
   appName: "Vendor Portal",
   appSubtitle: "Tasks",
   rootHref: "/vendor",
-  user: { name: "Vendor Partner", role: "Vendor", initials: "VP" },
   
   nav: [
     {

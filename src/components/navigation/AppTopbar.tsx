@@ -26,12 +26,15 @@ export function AppTopbar({
 }: AppTopbarProps) {
   const sessionObj = useSession ? useSession() : null
   const session = sessionObj?.data
-  const displayName = session?.user?.name || config.user?.name || 'Staff'
-  const rawRole = (session?.user as any)?.role || config.user?.role || 'Staff'
+  const isSessionLoading = sessionObj?.status === "loading" || !session?.user
+  const displayName = session?.user?.name || ''
+  const rawRole = (session?.user as any)?.role || ''
   const isInvMgr = String(rawRole).toUpperCase() === 'MANAGER'
   const displayRole = isInvMgr ? 'Inventory Manager' : rawRole
   const mobileDisplayRole = isInvMgr ? 'Inv. Mgr' : rawRole
-  const displayInitials = displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+  const displayInitials = displayName
+    ? displayName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+    : ''
 
   return (
     <header
@@ -67,24 +70,38 @@ export function AppTopbar({
 
         {/* User avatar and Auth Info */}
         <div className="flex items-center gap-2 sm:gap-3 border-l border-border pl-2.5 sm:pl-4 min-w-0">
-          <div
-            className="hidden sm:flex h-8 w-8 rounded-full bg-primary/20 border border-primary/30 items-center justify-center text-primary font-bold text-sm shrink-0"
-            title={displayName}
-          >
-            {displayInitials}
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-foreground flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <span className="truncate max-w-[115px] sm:max-w-[200px]">{displayName}</span>
-              <span className="bg-[var(--brand-champagne)]/10 text-[var(--brand-champagne)] border border-[var(--brand-champagne)]/20 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider sm:tracking-widest shrink-0 shadow-sm whitespace-nowrap">
-                <span className="sm:hidden">{mobileDisplayRole}</span>
-                <span className="hidden sm:inline">{displayRole}</span>
-              </span>
-            </span>
-            <button onClick={() => { authSignOut("/login") }} className="text-[9px] font-bold text-muted-foreground hover:text-rose-600 transition-colors uppercase tracking-[0.2em] cursor-pointer text-left w-max">
-              Sign Out
-            </button>
-          </div>
+          {isSessionLoading ? (
+            <div className="flex items-center gap-2 animate-pulse" aria-label="Loading profile">
+              <div className="hidden sm:block h-8 w-8 rounded-full bg-muted shrink-0" />
+              <div className="flex flex-col gap-1.5">
+                <div className="h-3 w-20 sm:w-28 rounded bg-muted" />
+                <div className="h-2.5 w-14 rounded bg-muted/70" />
+              </div>
+            </div>
+          ) : (
+            <>
+              <div
+                className="hidden sm:flex h-8 w-8 rounded-full bg-primary/20 border border-primary/30 items-center justify-center text-primary font-bold text-sm shrink-0"
+                title={displayName}
+              >
+                {displayInitials}
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-foreground flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <span className="truncate max-w-[115px] sm:max-w-[200px]">{displayName}</span>
+                  {displayRole && (
+                    <span className="bg-[var(--brand-champagne)]/10 text-[var(--brand-champagne)] border border-[var(--brand-champagne)]/20 px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider sm:tracking-widest shrink-0 shadow-sm whitespace-nowrap">
+                      <span className="sm:hidden">{mobileDisplayRole}</span>
+                      <span className="hidden sm:inline">{displayRole}</span>
+                    </span>
+                  )}
+                </span>
+                <button onClick={() => { authSignOut("/login") }} className="text-[9px] font-bold text-muted-foreground hover:text-rose-600 transition-colors uppercase tracking-[0.2em] cursor-pointer text-left w-max">
+                  Sign Out
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </header>

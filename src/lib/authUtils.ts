@@ -26,6 +26,15 @@ export async function authSignOut(callbackUrl: string = "/login") {
     }
   }
 
+  // Clear any persisted staff-scoped client caches so a shared device never flashes the previous user's identity/tasks
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("bakery-driver-storage");
+    } catch {
+      // Non-fatal
+    }
+  }
+
   await supabase.auth.signOut();
   await nextAuthSignOut({ callbackUrl });
 }

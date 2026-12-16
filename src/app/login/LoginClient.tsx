@@ -94,6 +94,9 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
         setPin("");
         setIsLoading(false);
       } else {
+        try {
+          localStorage.removeItem("bakery-driver-storage");
+        } catch {}
         window.location.href = res?.url || targetUrl;
       }
     } catch (err) {

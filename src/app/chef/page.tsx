@@ -408,7 +408,7 @@ const TicketCard = React.memo(function TicketCard({
 });
 
 export default function ChefDashboardPage() {
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const { orders, updateOrderFields, transitionOrderAction, addIngredientRequest, refetchOrders } = useOrders();
   
   const userRole = ((session?.user as any)?.role || "").toUpperCase();
@@ -786,7 +786,11 @@ export default function ChefDashboardPage() {
                 <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest hidden sm:inline">Station:</span>
                 <div className="bg-gray-800 text-amber-400 font-bold text-[11px] sm:text-xs uppercase tracking-wider px-2.5 py-1 rounded-lg border border-gray-700 shadow-xs flex items-center gap-1.5 select-none">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <span>{BRANCHES.find(b => b.id === effectiveBranch)?.shortName || 'KITCHEN'} KITCHEN</span>
+                  <span>
+                    {sessionStatus === 'loading'
+                      ? 'LOADING STATION...'
+                      : `${BRANCHES.find(b => b.id === effectiveBranch)?.shortName || 'KITCHEN'} KITCHEN`}
+                  </span>
                 </div>
               </div>
             )}
