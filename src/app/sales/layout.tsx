@@ -28,12 +28,12 @@ function SalesLayoutInner({ children }: { children: React.ReactNode }) {
   const bottomNavItems = useMemo(() => {
     const items: { name: string; href: string; icon: any; exact?: boolean; granted?: boolean }[] = [
       { name: "Overview", href: "/sales", icon: Shop, exact: true },
-      { name: "Orders", href: "/sales/orders", icon: ClipboardText },
-      { name: "POS", href: "/sales/pos", icon: Monitor },
+      { name: "All Orders", href: "/sales/orders", icon: ClipboardText },
+      { name: "Orders", href: "/sales/pos", icon: Monitor },
       { name: "Purchases", href: "/sales/purchases", icon: Receipt21 },
       { name: "Delivery", href: "/sales/delivery", icon: Location },
       { name: "Vendors", href: "/sales/vendors", icon: Routing },
-      { name: "Transfers", href: "/sales/transfers", icon: Convert3DCube },
+      { name: "Swap", href: "/sales/transfers", icon: Convert3DCube },
     ]
     // Inject granted capability tabs (after POS, before Delivery)
     const extraItems: typeof items = []
