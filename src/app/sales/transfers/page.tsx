@@ -148,15 +148,17 @@ export default function BranchTransferPage() {
     return true;
   };
 
-  // Status helpers: Pending = still being prepared, Ready = finished / on the way
+  // Status helpers: Pending = no chef has accepted yet, Ready = finished / on the way
+  const PENDING_ORDER_STATUSES = ["NEW", "WAITING_FOR_CHEF"];
   const READY_ORDER_STATUSES = [
     "READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER",
     "PICKED_UP", "ON_THE_WAY", "OUT_FOR_DELIVERY", "COMPLETED", "DELIVERED",
   ];
   const isReadyStatus = (s: any) => READY_ORDER_STATUSES.includes(String(s || "").toUpperCase());
+  const isPendingStatus = (s: any) => PENDING_ORDER_STATUSES.includes(String(s || "").toUpperCase());
   const matchesStatusSelection = (s: any): boolean => {
     if (statusFilter === "ALL") return true;
-    return statusFilter === "READY" ? isReadyStatus(s) : !isReadyStatus(s);
+    return statusFilter === "READY" ? isReadyStatus(s) : isPendingStatus(s);
   };
 
   // Date filter first, then Pending/Ready counts reflect the chosen date
@@ -168,16 +170,16 @@ export default function BranchTransferPage() {
     activeTab === "local"
       ? dateOrders.map((o: any) => o.status)
       : activeTab === "outgoing"
-      ? dateOutgoing.map((t: any) => t.order?.status ?? t.status)
-      : dateIncoming.map((t: any) => t.order?.status ?? t.status);
+        ? dateOutgoing.map((t: any) => t.order?.status ?? t.status)
+        : dateIncoming.map((t: any) => t.order?.status ?? t.status);
 
   // Date counts for the active tab
   const tabItems: Array<{ ts: any; fb: boolean }> =
     activeTab === "local"
       ? localOrders.map((o: any) => ({ ts: getOrderTimestamp(o), fb: true }))
       : activeTab === "outgoing"
-      ? outgoingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fb: false }))
-      : incomingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fb: false }));
+        ? outgoingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fb: false }))
+        : incomingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fb: false }));
   const todayCount = tabItems.filter((x) => { const d = getDateKeyFromVal(x.ts); return d === todayStr || (x.fb && !d); }).length;
   const yesterdayCount = tabItems.filter((x) => getDateKeyFromVal(x.ts) === yesterdayStr).length;
   const tomorrowCount = tabItems.filter((x) => getDateKeyFromVal(x.ts) === tomorrowStr).length;
@@ -186,7 +188,7 @@ export default function BranchTransferPage() {
 
   const allCount = tabStatuses.length;
   const readyCount = tabStatuses.filter((s) => isReadyStatus(s)).length;
-  const pendingCount = allCount - readyCount;
+  const pendingCount = tabStatuses.filter((s) => isPendingStatus(s)).length;
   const tabLabel = activeTab === "local" ? "transferable" : activeTab === "outgoing" ? "delivery" : "pickup";
 
   const dateFilteredOrders = dateOrders.filter((o: any) => matchesStatusSelection(o.status));
@@ -274,25 +276,22 @@ export default function BranchTransferPage() {
               key={df.id}
               type="button"
               onClick={() => setDateFilter(df.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                dateFilter === df.id
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${dateFilter === df.id
                   ? "bg-[#3E2723] text-white shadow-sm"
                   : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border border-[#C5A059]/30"
-              }`}
+                }`}
             >
               <span>{df.label}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                dateFilter === df.id ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
-              }`}>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${dateFilter === df.id ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
+                }`}>
                 {df.count}
               </span>
             </button>
           ))}
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
-            dateFilter === "PICK_DATE"
+          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${dateFilter === "PICK_DATE"
               ? "bg-[#3E2723] text-white border-[#3E2723] shadow-sm"
               : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border-[#C5A059]/30"
-          }`}>
+            }`}>
             <button type="button" onClick={() => setDateFilter("PICK_DATE")} className="text-xs font-bold cursor-pointer">
               Pick:
             </button>
@@ -300,13 +299,11 @@ export default function BranchTransferPage() {
               type="date"
               value={pickedDate}
               onChange={(e) => { setPickedDate(e.target.value); setDateFilter("PICK_DATE"); }}
-              className={`text-xs font-bold bg-transparent outline-none cursor-pointer ${
-                dateFilter === "PICK_DATE" ? "text-white [color-scheme:dark]" : "text-[#3E2723]"
-              }`}
+              className={`text-xs font-bold bg-transparent outline-none cursor-pointer ${dateFilter === "PICK_DATE" ? "text-white [color-scheme:dark]" : "text-[#3E2723]"
+                }`}
             />
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-              dateFilter === "PICK_DATE" ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
-            }`}>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${dateFilter === "PICK_DATE" ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
+              }`}>
               {pickedDateCount}
             </span>
           </div>
@@ -324,16 +321,14 @@ export default function BranchTransferPage() {
               key={sf.id}
               type="button"
               onClick={() => setStatusFilter(sf.id)}
-              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                statusFilter === sf.id
+              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 cursor-pointer ${statusFilter === sf.id
                   ? "bg-[#3E2723] text-white shadow-sm"
                   : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border border-[#C5A059]/30"
-              }`}
+                }`}
             >
               <span>{sf.label}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                statusFilter === sf.id ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
-              }`}>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${statusFilter === sf.id ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
+                }`}>
                 {sf.count}
               </span>
             </button>
@@ -383,29 +378,29 @@ export default function BranchTransferPage() {
         {((activeTab === "local" && !ordersLoading && filteredActiveOrders.length === 0) ||
           (activeTab === "outgoing" && filteredOutgoing.length === 0) ||
           (activeTab === "incoming" && filteredIncoming.length === 0)) && (
-          <div className="flex flex-col items-center justify-center h-48 bg-white/50 border border-dashed border-[#C5A059]/30 rounded-xl">
-            <ArrowSwapHorizontal color="currentColor" className="w-8 h-8 text-[#C5A059]/40 mb-2" />
-            <p className="text-muted-foreground font-bold text-sm uppercase tracking-widest text-center px-4">
-              {search
-                ? `No matching ${tabLabel} orders for "${search}"`
-                : `No ${statusFilter === "PENDING" ? "pending " : statusFilter === "READY" ? "ready " : ""}${tabLabel} records found for ${dateFilter === "TODAY" ? "Today" : dateFilter === "YESTERDAY" ? "Yesterday" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "ALL" ? "All Dates" : pickedDate}`}
-            </p>
-            {(statusFilter !== "ALL" || dateFilter !== "ALL") && allDatesCount > 0 && !search && (
-              <button
-                type="button"
-                onClick={() => { setStatusFilter("ALL"); setDateFilter("ALL"); }}
-                className="mt-3 px-4 py-2 rounded-xl bg-[#3E2723] text-white text-xs font-bold hover:bg-[#2c1c19] transition-colors cursor-pointer"
-              >
-                Show All {allDatesCount} Records →
-              </button>
-            )}
-            {activeTab === "local" && !search && (
-              <p className="text-muted-foreground text-xs mt-1 text-center px-8">
-                Only active orders (NEW → READY FOR PICKUP) appear here
+            <div className="flex flex-col items-center justify-center h-48 bg-white/50 border border-dashed border-[#C5A059]/30 rounded-xl">
+              <ArrowSwapHorizontal color="currentColor" className="w-8 h-8 text-[#C5A059]/40 mb-2" />
+              <p className="text-muted-foreground font-bold text-sm uppercase tracking-widest text-center px-4">
+                {search
+                  ? `No matching ${tabLabel} orders for "${search}"`
+                  : `No ${statusFilter === "PENDING" ? "pending " : statusFilter === "READY" ? "ready " : ""}${tabLabel} records found for ${dateFilter === "TODAY" ? "Today" : dateFilter === "YESTERDAY" ? "Yesterday" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "ALL" ? "All Dates" : pickedDate}`}
               </p>
-            )}
-          </div>
-        )}
+              {(statusFilter !== "ALL" || dateFilter !== "ALL") && allDatesCount > 0 && !search && (
+                <button
+                  type="button"
+                  onClick={() => { setStatusFilter("ALL"); setDateFilter("ALL"); }}
+                  className="mt-3 px-4 py-2 rounded-xl bg-[#3E2723] text-white text-xs font-bold hover:bg-[#2c1c19] transition-colors cursor-pointer"
+                >
+                  Show All {allDatesCount} Records →
+                </button>
+              )}
+              {activeTab === "local" && !search && (
+                <p className="text-muted-foreground text-xs mt-1 text-center px-8">
+                  Only active orders (NEW → READY FOR PICKUP) appear here
+                </p>
+              )}
+            </div>
+          )}
       </div>
     </motion.div>
   );
@@ -425,7 +420,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
   const [pickerDate, setPickerDate] = useState(''); // YYYY-MM-DD
   const [pickerHour, setPickerHour] = useState('12');
   const [pickerMinute, setPickerMinute] = useState('00');
-  const [pickerAmPm, setPickerAmPm] = useState<'AM'|'PM'>('AM');
+  const [pickerAmPm, setPickerAmPm] = useState<'AM' | 'PM'>('AM');
 
   // Derive newTargetDate ISO string from picker state
   const newTargetDate = (() => {
@@ -433,7 +428,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
     let h = parseInt(pickerHour, 10);
     if (pickerAmPm === 'AM') { if (h === 12) h = 0; }
     else { if (h !== 12) h += 12; }
-    return `${pickerDate}T${String(h).padStart(2,'0')}:${pickerMinute}:00`;
+    return `${pickerDate}T${String(h).padStart(2, '0')}:${pickerMinute}:00`;
   })();
 
   useEffect(() => { setMounted(true); }, []);
@@ -446,8 +441,8 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
       const target = order.timeTarget || order.targetDate || order.expectedDeliveryDate;
       const d = target ? new Date(target) : new Date();
       if (!isNaN(d.getTime())) {
-        const pad = (n: number) => String(n).padStart(2,'0');
-        setPickerDate(`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        setPickerDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
         const rawH = d.getHours();
         const isPM = rawH >= 12;
         const h12 = rawH % 12 === 0 ? 12 : rawH % 12;
@@ -584,8 +579,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
                       )}
                     </p>
                     {/* Custom 12-hour time picker */}
-                    <div className={`w-full bg-white border rounded-lg px-3 py-2 mb-1 grid grid-cols-4 gap-1 ${
-                        isTimeDelayed ? 'border-amber-400' : 'border-gray-200'
+                    <div className={`w-full bg-white border rounded-lg px-3 py-2 mb-1 grid grid-cols-4 gap-1 ${isTimeDelayed ? 'border-amber-400' : 'border-gray-200'
                       }`}>
                       <input
                         type="date"
@@ -595,13 +589,13 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
                       />
                       <div className="flex gap-1 col-span-2">
                         <select value={pickerHour} onChange={e => setPickerHour(e.target.value)} className="flex-1 bg-transparent text-sm font-bold focus:outline-none text-center">
-                          {[12,1,2,3,4,5,6,7,8,9,10,11].map(h => <option key={h} value={String(h)}>{String(h).padStart(2,'0')}</option>)}
+                          {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(h => <option key={h} value={String(h)}>{String(h).padStart(2, '0')}</option>)}
                         </select>
                         <span className="text-sm font-bold self-center">:</span>
                         <select value={pickerMinute} onChange={e => setPickerMinute(e.target.value)} className="flex-1 bg-transparent text-sm font-bold focus:outline-none text-center">
-                          {['00','05','10','15','20','25','30','35','40','45','50','55'].map(m => <option key={m} value={m}>{m}</option>)}
+                          {['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map(m => <option key={m} value={m}>{m}</option>)}
                         </select>
-                        <select value={pickerAmPm} onChange={e => setPickerAmPm(e.target.value as 'AM'|'PM')} className="flex-1 bg-transparent text-sm font-bold focus:outline-none text-center">
+                        <select value={pickerAmPm} onChange={e => setPickerAmPm(e.target.value as 'AM' | 'PM')} className="flex-1 bg-transparent text-sm font-bold focus:outline-none text-center">
                           <option value="AM">AM</option>
                           <option value="PM">PM</option>
                         </select>
@@ -690,10 +684,10 @@ function TransferCard({ transfer, type, mutate }: any) {
         </div>
         <div className="flex flex-col gap-1 mt-2">
           <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
-            <span className="text-amber-600">🎯 DUE:</span> 
+            <span className="text-amber-600">🎯 DUE:</span>
             <span className="text-gray-900">
-              {(transfer.order?.targetDate || transfer.order?.timeTarget) 
-                ? new Date(transfer.order.targetDate || transfer.order.timeTarget).toLocaleString("en-IN", { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) 
+              {(transfer.order?.targetDate || transfer.order?.timeTarget)
+                ? new Date(transfer.order.targetDate || transfer.order.timeTarget).toLocaleString("en-IN", { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
                 : "N/A"}
             </span>
           </p>
