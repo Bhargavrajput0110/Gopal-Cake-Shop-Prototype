@@ -97,6 +97,8 @@ export default function BranchTransferPage() {
   const [activeTab, setActiveTab] = useState<"local" | "outgoing" | "incoming">("local");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "READY">("ALL");
+  const [dateFilter, setDateFilter] = useState<"TODAY" | "YESTERDAY" | "TOMORROW" | "ALL" | "PICK_DATE">("TODAY");
+  const [pickedDate, setPickedDate] = useState<string>(() => getISTDateKey(new Date()));
 
   const { data: session } = useSession();
   const activeBranch = (session?.user as any)?.branchId || "";
@@ -125,6 +127,27 @@ export default function BranchTransferPage() {
     TRANSFERABLE_STATUSES.includes(o.status) && !activeTransferOrderIds.has(o.id)
   );
 
+  // Date helpers (IST)
+  const getOrderTimestamp = (order: any): any =>
+    order?.targetDate || order?.timeTarget || order?.pickupTime || order?.createdAt || null;
+  const getTransferTimestamp = (t: any): any =>
+    t?.order?.targetDate || t?.order?.timeTarget || t?.createdAt || null;
+  const getDateKeyFromVal = (val: any): string => (val ? getISTDateKey(val) : "");
+
+  const todayStr = getISTDateKey(new Date());
+  const yesterdayStr = shiftISTDateKey(todayStr, -1);
+  const tomorrowStr = shiftISTDateKey(todayStr, 1);
+
+  const matchesDateSelection = (val: any, fallbackUnscheduledToday = false): boolean => {
+    if (dateFilter === "ALL") return true;
+    const dStr = getDateKeyFromVal(val);
+    if (dateFilter === "TODAY") return dStr === todayStr || (fallbackUnscheduledToday && !dStr);
+    if (dateFilter === "YESTERDAY") return dStr === yesterdayStr;
+    if (dateFilter === "TOMORROW") return dStr === tomorrowStr;
+    if (dateFilter === "PICK_DATE") return dStr === pickedDate;
+    return true;
+  };
+
   // Status helpers: Pending = still being prepared, Ready = finished / on the way
   const READY_ORDER_STATUSES = [
     "READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER",
@@ -136,21 +159,39 @@ export default function BranchTransferPage() {
     return statusFilter === "READY" ? isReadyStatus(s) : !isReadyStatus(s);
   };
 
+  // Date filter first, then Pending/Ready counts reflect the chosen date
+  const dateOrders = localOrders.filter((o: any) => matchesDateSelection(getOrderTimestamp(o), true));
+  const dateOutgoing = outgoingTransfers.filter((t: any) => matchesDateSelection(getTransferTimestamp(t)));
+  const dateIncoming = incomingTransfers.filter((t: any) => matchesDateSelection(getTransferTimestamp(t)));
+
   const tabStatuses: any[] =
     activeTab === "local"
-      ? localOrders.map((o: any) => o.status)
+      ? dateOrders.map((o: any) => o.status)
       : activeTab === "outgoing"
-      ? outgoingTransfers.map((t: any) => t.order?.status ?? t.status)
-      : incomingTransfers.map((t: any) => t.order?.status ?? t.status);
+      ? dateOutgoing.map((t: any) => t.order?.status ?? t.status)
+      : dateIncoming.map((t: any) => t.order?.status ?? t.status);
+
+  // Date counts for the active tab
+  const tabItems: Array<{ ts: any; fb: boolean }> =
+    activeTab === "local"
+      ? localOrders.map((o: any) => ({ ts: getOrderTimestamp(o), fb: true }))
+      : activeTab === "outgoing"
+      ? outgoingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fb: false }))
+      : incomingTransfers.map((t: any) => ({ ts: getTransferTimestamp(t), fb: false }));
+  const todayCount = tabItems.filter((x) => { const d = getDateKeyFromVal(x.ts); return d === todayStr || (x.fb && !d); }).length;
+  const yesterdayCount = tabItems.filter((x) => getDateKeyFromVal(x.ts) === yesterdayStr).length;
+  const tomorrowCount = tabItems.filter((x) => getDateKeyFromVal(x.ts) === tomorrowStr).length;
+  const pickedDateCount = tabItems.filter((x) => getDateKeyFromVal(x.ts) === pickedDate).length;
+  const allDatesCount = tabItems.length;
 
   const allCount = tabStatuses.length;
   const readyCount = tabStatuses.filter((s) => isReadyStatus(s)).length;
   const pendingCount = allCount - readyCount;
   const tabLabel = activeTab === "local" ? "transferable" : activeTab === "outgoing" ? "delivery" : "pickup";
 
-  const dateFilteredOrders = localOrders.filter((o: any) => matchesStatusSelection(o.status));
-  const dateFilteredOutgoing = outgoingTransfers.filter((t: any) => matchesStatusSelection(t.order?.status ?? t.status));
-  const dateFilteredIncoming = incomingTransfers.filter((t: any) => matchesStatusSelection(t.order?.status ?? t.status));
+  const dateFilteredOrders = dateOrders.filter((o: any) => matchesStatusSelection(o.status));
+  const dateFilteredOutgoing = dateOutgoing.filter((t: any) => matchesStatusSelection(t.order?.status ?? t.status));
+  const dateFilteredIncoming = dateIncoming.filter((t: any) => matchesStatusSelection(t.order?.status ?? t.status));
 
   const filteredActiveOrders = dateFilteredOrders.filter((o: any) => matchesOrderQuery(o, search));
   const filteredOutgoing = dateFilteredOutgoing.filter((t: any) => matchesTransferQuery(t, search));
@@ -214,9 +255,63 @@ export default function BranchTransferPage() {
         </button>
       </div>
 
-      {/* Status Filter: All / Pending / Ready (works on every tab) */}
-      <div className="bg-[#FFF8F0]/80 p-3 rounded-2xl border border-[#C5A059]/30 shadow-xs">
+      {/* Date + Status Filter (works on every tab) */}
+      <div className="bg-[#FFF8F0]/80 p-3 rounded-2xl border border-[#C5A059]/30 shadow-xs space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#3E2723]/70 mr-1">
+            <Calendar color="currentColor" size={15} className="text-[#C5A059]" />
+            <span>Date:</span>
+          </div>
+          {(
+            [
+              { id: "TODAY", label: "Today", count: todayCount },
+              { id: "YESTERDAY", label: "Yesterday", count: yesterdayCount },
+              { id: "TOMORROW", label: "Tomorrow", count: tomorrowCount },
+              { id: "ALL", label: "All Dates", count: allDatesCount },
+            ] as const
+          ).map((df) => (
+            <button
+              key={df.id}
+              type="button"
+              onClick={() => setDateFilter(df.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                dateFilter === df.id
+                  ? "bg-[#3E2723] text-white shadow-sm"
+                  : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border border-[#C5A059]/30"
+              }`}
+            >
+              <span>{df.label}</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                dateFilter === df.id ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
+              }`}>
+                {df.count}
+              </span>
+            </button>
+          ))}
+          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
+            dateFilter === "PICK_DATE"
+              ? "bg-[#3E2723] text-white border-[#3E2723] shadow-sm"
+              : "bg-white text-[#3E2723]/80 hover:bg-[#C5A059]/10 border-[#C5A059]/30"
+          }`}>
+            <button type="button" onClick={() => setDateFilter("PICK_DATE")} className="text-xs font-bold cursor-pointer">
+              Pick:
+            </button>
+            <input
+              type="date"
+              value={pickedDate}
+              onChange={(e) => { setPickedDate(e.target.value); setDateFilter("PICK_DATE"); }}
+              className={`text-xs font-bold bg-transparent outline-none cursor-pointer ${
+                dateFilter === "PICK_DATE" ? "text-white [color-scheme:dark]" : "text-[#3E2723]"
+              }`}
+            />
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+              dateFilter === "PICK_DATE" ? "bg-amber-400 text-[#3E2723] font-black" : "bg-black/10 text-gray-700 font-bold"
+            }`}>
+              {pickedDateCount}
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#C5A059]/20">
           <span className="text-[11px] font-black uppercase tracking-wider text-[#3E2723]/70 mr-1">Show:</span>
           {(
             [
@@ -293,15 +388,15 @@ export default function BranchTransferPage() {
             <p className="text-muted-foreground font-bold text-sm uppercase tracking-widest text-center px-4">
               {search
                 ? `No matching ${tabLabel} orders for "${search}"`
-                : `No ${statusFilter === "PENDING" ? "pending " : statusFilter === "READY" ? "ready " : ""}${tabLabel} records found`}
+                : `No ${statusFilter === "PENDING" ? "pending " : statusFilter === "READY" ? "ready " : ""}${tabLabel} records found for ${dateFilter === "TODAY" ? "Today" : dateFilter === "YESTERDAY" ? "Yesterday" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "ALL" ? "All Dates" : pickedDate}`}
             </p>
-            {statusFilter !== "ALL" && allCount > 0 && !search && (
+            {(statusFilter !== "ALL" || dateFilter !== "ALL") && allDatesCount > 0 && !search && (
               <button
                 type="button"
-                onClick={() => setStatusFilter("ALL")}
+                onClick={() => { setStatusFilter("ALL"); setDateFilter("ALL"); }}
                 className="mt-3 px-4 py-2 rounded-xl bg-[#3E2723] text-white text-xs font-bold hover:bg-[#2c1c19] transition-colors cursor-pointer"
               >
-                Show All {allCount} Records →
+                Show All {allDatesCount} Records →
               </button>
             )}
             {activeTab === "local" && !search && (
