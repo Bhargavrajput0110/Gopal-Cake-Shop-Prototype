@@ -96,7 +96,7 @@ function toLocalInputValue(d: Date): string {
 export default function BranchTransferPage() {
   const [activeTab, setActiveTab] = useState<"local" | "outgoing" | "incoming">("local");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "READY">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "PROGRESS" | "READY">("ALL");
   const [dateFilter, setDateFilter] = useState<"TODAY" | "YESTERDAY" | "TOMORROW" | "ALL" | "PICK_DATE">("TODAY");
   const [pickedDate, setPickedDate] = useState<string>(() => getISTDateKey(new Date()));
 
@@ -150,15 +150,19 @@ export default function BranchTransferPage() {
 
   // Status helpers: Pending = no chef has accepted yet, Ready = finished / on the way
   const PENDING_ORDER_STATUSES = ["NEW", "WAITING_FOR_CHEF"];
+  const PROGRESS_ORDER_STATUSES = ["CHEF_ACCEPTED", "MAKING", "DECORATING"];
   const READY_ORDER_STATUSES = [
     "READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER",
     "PICKED_UP", "ON_THE_WAY", "OUT_FOR_DELIVERY", "COMPLETED", "DELIVERED",
   ];
   const isReadyStatus = (s: any) => READY_ORDER_STATUSES.includes(String(s || "").toUpperCase());
   const isPendingStatus = (s: any) => PENDING_ORDER_STATUSES.includes(String(s || "").toUpperCase());
+  const isProgressStatus = (s: any) => PROGRESS_ORDER_STATUSES.includes(String(s || "").toUpperCase());
   const matchesStatusSelection = (s: any): boolean => {
     if (statusFilter === "ALL") return true;
-    return statusFilter === "READY" ? isReadyStatus(s) : isPendingStatus(s);
+    if (statusFilter === "READY") return isReadyStatus(s);
+    if (statusFilter === "PROGRESS") return isProgressStatus(s);
+    return isPendingStatus(s);
   };
 
   // Date filter first, then Pending/Ready counts reflect the chosen date
@@ -189,6 +193,7 @@ export default function BranchTransferPage() {
   const allCount = tabStatuses.length;
   const readyCount = tabStatuses.filter((s) => isReadyStatus(s)).length;
   const pendingCount = tabStatuses.filter((s) => isPendingStatus(s)).length;
+  const progressCount = tabStatuses.filter((s) => isProgressStatus(s)).length;
   const tabLabel = activeTab === "local" ? "transferable" : activeTab === "outgoing" ? "delivery" : "pickup";
 
   const dateFilteredOrders = dateOrders.filter((o: any) => matchesStatusSelection(o.status));
@@ -314,6 +319,7 @@ export default function BranchTransferPage() {
             [
               { id: "ALL", label: "All", count: allCount },
               { id: "PENDING", label: "⏳ Pending", count: pendingCount },
+              { id: "PROGRESS", label: "👨‍🍳 In Progress", count: progressCount },
               { id: "READY", label: "✅ Ready", count: readyCount },
             ] as const
           ).map((sf) => (
@@ -383,7 +389,7 @@ export default function BranchTransferPage() {
               <p className="text-muted-foreground font-bold text-sm uppercase tracking-widest text-center px-4">
                 {search
                   ? `No matching ${tabLabel} orders for "${search}"`
-                  : `No ${statusFilter === "PENDING" ? "pending " : statusFilter === "READY" ? "ready " : ""}${tabLabel} records found for ${dateFilter === "TODAY" ? "Today" : dateFilter === "YESTERDAY" ? "Yesterday" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "ALL" ? "All Dates" : pickedDate}`}
+                  : `No ${statusFilter === "PENDING" ? "pending " : statusFilter === "PROGRESS" ? "in progress " : statusFilter === "READY" ? "ready " : ""}${tabLabel} records found for ${dateFilter === "TODAY" ? "Today" : dateFilter === "YESTERDAY" ? "Yesterday" : dateFilter === "TOMORROW" ? "Tomorrow" : dateFilter === "ALL" ? "All Dates" : pickedDate}`}
               </p>
               {(statusFilter !== "ALL" || dateFilter !== "ALL") && allDatesCount > 0 && !search && (
                 <button
