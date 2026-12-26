@@ -1,18 +1,45 @@
 "use client";
 
-import { Clock, TruckFast, Danger, TickCircle, TaskSquare, Reserve, Flash, Box, Message, ExportSquare, ArrowLeft, User, Cake } from "iconsax-react";
-import { useOrders } from "@/context/OrderContext";
+import { Clock, TruckFast, Danger, TickCircle, TaskSquare, Reserve, Flash, Box, Message, ExportSquare, Cake, Calendar, Wallet, Call } from "iconsax-react";
+import { useOrders, Order } from "@/context/OrderContext";
 import { motion } from "framer-motion";
 import { BackButton } from "@/components/ui/BackButton";
 import NumberTicker from "@/components/magicui/NumberTicker";
-import { toBranchId, BRANCHES, BranchId, toBranchShortName } from "@/lib/branches";
+import { toBranchId, toBranchShortName } from "@/lib/branches";
 import { checkOrderVendorSla } from "@/lib/vendorSla";
+import { getISTDateKey, shiftISTDateKey, formatTime, formatDate } from "@/lib/formatTime";
 import { useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
+import useSWR from "swr";
+
+const fetcher = (url: string) => fetch(url, { cache: "no-store" }).then(r => r.json());
+
+const NON_BILLABLE_STATUSES = new Set([
+  "CANCELLED",
+  "DRAFT",
+  "QUOTE_DRAFT",
+  "QUOTE_SENT",
+  "QUOTE_EXPIRED",
+  "QUOTE_REJECTED",
+]);
 
 export default function SalesOverviewPage() {
-  const { orders, updateIngredientRequestStatus } = useOrders();
+  const { orders, updateIngredientRequestStatus, refetchOrders } = useOrders();
   const { data: session } = useSession();
+
+  const todayStr = getISTDateKey(new Date());
+  const yesterdayStr = shiftISTDateKey(todayStr, -1);
+  const tomorrowStr = shiftISTDateKey(todayStr, 1);
+
+  const [dateFilter, setDateFilter] = useState<"TODAY" | "YESTERDAY" | "TOMORROW" | "ALL" | "PICK_DATE">("TODAY");
+  const [pickedDate, setPickedDate] = useState<string>(todayStr);
+
+  // Inline payment collection state
+  const [collectingId, setCollectingId] = useState<string | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState<string>("");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
+  const [isSavingPayment, setIsSavingPayment] = useState(false);
+  const [paymentToast, setPaymentToast] = useState<string | null>(null);
 
   const rawPerms = (session?.user as any)?.customPermissions;
   const customPerms: Record<string, boolean> = useMemo(() => {
@@ -25,13 +52,94 @@ export default function SalesOverviewPage() {
   }, [rawPerms]);
   const hasChefPower = customPerms['kds_screen'] === true || customPerms['cake_prep_stages'] === true;
 
+  const userRole = ((session?.user as any)?.role || "").toUpperCase();
+  const isAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
   const activeBranch = toBranchId(session?.user?.branchId || "khanderao");
-  const branchOrders = orders.filter(o => toBranchId(o.branch) === activeBranch);
+
+  // When a specific date is picked, fetch directly from the API so any historical/future day works
+  const { data: pickedDateResponse, mutate: mutatePickedDate, isLoading: isPickedDateLoading } = useSWR(
+    dateFilter === "PICK_DATE" && pickedDate
+      ? `/api/v1/orders?startDate=${encodeURIComponent(pickedDate)}&endDate=${encodeURIComponent(pickedDate)}&sortField=targetDate&sortOrder=asc&limit=200`
+      : null,
+    fetcher
+  );
+
+  const liveBranchOrders = useMemo(() => {
+    if (isAdmin && !session?.user?.branchId) return orders;
+    return orders.filter(o => toBranchId(o.branch) === activeBranch);
+  }, [orders, isAdmin, session?.user?.branchId, activeBranch]);
+
+  const getOrderDateKey = (o: Order) => {
+    const ts = o.timeTarget || (o as any).targetDate || o.createdAt;
+    return ts ? getISTDateKey(ts) : "";
+  };
+
+  const todayCount = useMemo(() => liveBranchOrders.filter(o => getOrderDateKey(o) === todayStr).length, [liveBranchOrders, todayStr]);
+  const yesterdayCount = useMemo(() => liveBranchOrders.filter(o => getOrderDateKey(o) === yesterdayStr).length, [liveBranchOrders, yesterdayStr]);
+  const tomorrowCount = useMemo(() => liveBranchOrders.filter(o => getOrderDateKey(o) === tomorrowStr).length, [liveBranchOrders, tomorrowStr]);
+  const allActiveCount = liveBranchOrders.length;
+
+  const branchOrders = useMemo(() => {
+    if (dateFilter === "PICK_DATE") {
+      const fetched: Order[] = pickedDateResponse?.data || [];
+      if (isAdmin && !session?.user?.branchId) return fetched;
+      return fetched.filter(o => toBranchId(o.branch) === activeBranch);
+    }
+    if (dateFilter === "ALL") return liveBranchOrders;
+    const targetKey =
+      dateFilter === "TODAY" ? todayStr :
+      dateFilter === "YESTERDAY" ? yesterdayStr :
+      tomorrowStr;
+    return liveBranchOrders.filter(o => getOrderDateKey(o) === targetKey);
+  }, [dateFilter, pickedDateResponse, liveBranchOrders, todayStr, yesterdayStr, tomorrowStr, isAdmin, session?.user?.branchId, activeBranch]);
+
+  const pendingPaymentOrders = useMemo(() => {
+    return branchOrders
+      .filter(o => !NON_BILLABLE_STATUSES.has(String(o.status || "").toUpperCase()) && Number(o.pendingBalance || 0) > 0)
+      .sort((a, b) => new Date(a.timeTarget || a.createdAt).getTime() - new Date(b.timeTarget || b.createdAt).getTime());
+  }, [branchOrders]);
+
+  const totalPendingPaymentAmount = useMemo(() => {
+    return pendingPaymentOrders.reduce((sum, o) => sum + Number(o.pendingBalance || 0), 0);
+  }, [pendingPaymentOrders]);
+
+  const handleCollectPayment = async (orderId: string) => {
+    const amt = parseFloat(paymentAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      alert("Please enter a valid payment amount.");
+      return;
+    }
+    setIsSavingPayment(true);
+    try {
+      const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: amt, method: paymentMethod }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || data.message || "Failed to record payment");
+      }
+      setCollectingId(null);
+      setPaymentAmount("");
+      setPaymentMethod("CASH");
+      setPaymentToast(`Recorded ₹${amt.toFixed(0)} (${paymentMethod}) payment!`);
+      setTimeout(() => setPaymentToast(null), 3500);
+      await refetchOrders();
+      if (dateFilter === "PICK_DATE") {
+        await mutatePickedDate();
+      }
+    } catch (err: any) {
+      alert(err?.message || "Failed to record payment");
+    } finally {
+      setIsSavingPayment(false);
+    }
+  };
 
   const pendingVerification = branchOrders.filter(o => o.status === "NEW").length;
   const waitingForChef = branchOrders.filter(o => o.status === "WAITING_FOR_CHEF").length;
   const delayedOrders = branchOrders.filter(o => o.delayLevel === "delayed").length;
-  const inProduction = branchOrders.filter(o => ["MAKING","DECORATING"].includes(o.status)).length;
+  const inProduction = branchOrders.filter(o => ["CHEF_ACCEPTED","MAKING","DECORATING"].includes(o.status)).length;
   const readyOrders = branchOrders.filter(o => o.status === "READY_FOR_PICKUP").length;
   const deliveryPool = branchOrders.filter(o => o.status === "PENDING_ASSIGNMENT").length;
   const activeDeliveries = branchOrders.filter(o => ["PICKED_UP","ON_THE_WAY"].includes(o.status)).length;
@@ -45,6 +153,13 @@ export default function SalesOverviewPage() {
     }, 0) || 0);
   }, 0);
   const vendorSlaBreaches = branchOrders.filter(o => checkOrderVendorSla(o).isBreached).length;
+
+  const dateFilterLabel =
+    dateFilter === "TODAY" ? "Today" :
+    dateFilter === "YESTERDAY" ? "Yesterday" :
+    dateFilter === "TOMORROW" ? "Tomorrow" :
+    dateFilter === "ALL" ? "All Active" :
+    formatDate(`${pickedDate}T00:00:00+05:30`);
 
 
   const containerVariants = { hidden:{opacity:0}, show:{opacity:1,transition:{staggerChildren:0.08}} };
@@ -66,22 +181,280 @@ export default function SalesOverviewPage() {
           <h2 className="text-4xl md:text-5xl font-black tracking-tight font-display text-[var(--foreground)] leading-[1.1]">Sales Overview</h2>
           <p className="font-editorial italic text-[var(--muted-foreground)] text-lg mt-2">Real-time operational status of your artisan branch.</p>
         </div>
-        <div className="flex gap-4 w-full md:w-auto flex-wrap">
-          <a href="/sales/orders" className="px-6 py-3 bg-[var(--muted)] hover:bg-[var(--border)] text-[var(--muted-foreground)] rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold transition-colors border border-[var(--border)]">
-            Orders List
+        <div className="flex gap-3 w-full md:w-auto flex-wrap">
+          <a href="/sales/orders" className="px-5 py-3 bg-[var(--muted)] hover:bg-[var(--border)] text-[var(--muted-foreground)] rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold transition-colors border border-[var(--border)]">
+            All Orders
           </a>
-          <a href="/sales/purchases" className="px-6 py-3 bg-[#FFF9ED] hover:bg-[#F7EEDB] text-[#78462A] rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold transition-colors border border-[#E8D5C4]">
+          <a href="/sales/payments" className="px-5 py-3 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold transition-colors border border-amber-200 flex items-center gap-1.5">
+            <Wallet color="currentColor" className="w-4 h-4" /> Payments
+          </a>
+          <a href="/sales/purchases" className="px-5 py-3 bg-[#FFF9ED] hover:bg-[#F7EEDB] text-[#78462A] rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold transition-colors border border-[#E8D5C4]">
             🧾 Purchase Bill
           </a>
           {hasChefPower && (
-            <a href="/chef" className="px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-extrabold shadow-lg transition-transform hover:scale-105 flex items-center justify-center gap-2">
+            <a href="/chef" className="px-5 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-extrabold shadow-lg transition-transform hover:scale-105 flex items-center justify-center gap-2">
               <Cake color="currentColor" className="w-4 h-4" variant="Bold" /> Kitchen KDS
             </a>
           )}
-          <a href="/sales/pos" className="px-6 py-3 btn-primary rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold shadow-lg transition-transform hover:scale-105 flex items-center justify-center gap-2">
-            Launch POS <ExportSquare color="currentColor" className="w-4 h-4" />
+          <a href="/sales/pos" className="px-5 py-3 btn-primary rounded-full font-ui text-[10px] uppercase tracking-[0.2em] font-bold shadow-lg transition-transform hover:scale-105 flex items-center justify-center gap-2">
+            New Order <ExportSquare color="currentColor" className="w-4 h-4" />
           </a>
         </div>
+      </motion.div>
+
+      {/* Today & Daily Date Filter Bar */}
+      <motion.div variants={itemVariants} className="bg-white/75 backdrop-blur-md p-3.5 rounded-2xl border border-[var(--border)] shadow-xs flex flex-wrap items-center gap-2 -mt-6">
+        <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--muted-foreground)] mr-1">
+          <Calendar color="currentColor" size={16} className="text-[var(--brand-champagne)]" />
+          <span>Date:</span>
+        </div>
+        {(
+          [
+            { id: "TODAY", label: "Today", count: todayCount },
+            { id: "YESTERDAY", label: "Yesterday", count: yesterdayCount },
+            { id: "TOMORROW", label: "Tomorrow", count: tomorrowCount },
+            { id: "ALL", label: "All Active", count: allActiveCount },
+          ] as const
+        ).map((df) => (
+          <button
+            key={df.id}
+            type="button"
+            onClick={() => setDateFilter(df.id)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+              dateFilter === df.id
+                ? "bg-[#4A3B35] text-white shadow-sm"
+                : "bg-white text-[#4A3B35]/80 hover:bg-[#FFF8F0] border border-[var(--border)]"
+            }`}
+          >
+            <span>{df.label}</span>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+              dateFilter === df.id ? "bg-[var(--brand-champagne)] text-[#4A3B35] font-black" : "bg-black/10 text-gray-700 font-bold"
+            }`}>
+              {df.count}
+            </span>
+          </button>
+        ))}
+
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all ${
+          dateFilter === "PICK_DATE"
+            ? "bg-[#4A3B35] text-white border-[#4A3B35] shadow-sm"
+            : "bg-white text-[#4A3B35]/80 hover:bg-[#FFF8F0] border border-[var(--border)]"
+        }`}>
+          <button
+            type="button"
+            onClick={() => setDateFilter("PICK_DATE")}
+            className="text-xs font-bold cursor-pointer"
+          >
+            Daily:
+          </button>
+          <input
+            type="date"
+            value={pickedDate}
+            onChange={(e) => {
+              setPickedDate(e.target.value);
+              setDateFilter("PICK_DATE");
+            }}
+            className={`text-xs font-bold bg-transparent outline-none cursor-pointer ${
+              dateFilter === "PICK_DATE" ? "text-white [color-scheme:dark]" : "text-[#4A3B35]"
+            }`}
+          />
+          {dateFilter === "PICK_DATE" && (
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-[var(--brand-champagne)] text-[#4A3B35] font-black">
+              {isPickedDateLoading ? "…" : branchOrders.length}
+            </span>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Payment Toast */}
+      {paymentToast && (
+        <div className="fixed top-20 right-4 z-[100] bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2">
+          <TickCircle color="currentColor" className="w-5 h-5" variant="Bold" />
+          {paymentToast}
+        </div>
+      )}
+
+      {/* Pending Payments Panel (Directly on Overview) */}
+      <motion.div
+        id="pending-payments"
+        variants={itemVariants}
+        className={`rounded-[2.25rem] p-5 sm:p-7 border transition-all ${
+          pendingPaymentOrders.length > 0
+            ? "bg-amber-50/70 border-amber-300/70 shadow-[0_8px_32px_0_rgba(245,158,11,0.1)]"
+            : "bg-white/60 border-[var(--border)] shadow-xs"
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-200/70 pb-4 mb-5">
+          <div className="flex items-center gap-3">
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
+              pendingPaymentOrders.length > 0
+                ? "bg-amber-500/15 text-amber-700 border-amber-300"
+                : "bg-emerald-500/10 text-emerald-600 border-emerald-200"
+            }`}>
+              <Wallet color="currentColor" className="w-6 h-6" variant="Bold" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-display text-xl sm:text-2xl font-black text-[var(--foreground)]">
+                  Pending Payments
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#4A3B35] text-white">
+                  {dateFilterLabel}
+                </span>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                  pendingPaymentOrders.length > 0
+                    ? "bg-amber-200 text-amber-900"
+                    : "bg-emerald-100 text-emerald-800"
+                }`}>
+                  {pendingPaymentOrders.length} {pendingPaymentOrders.length === 1 ? "Order" : "Orders"} Due
+                </span>
+              </div>
+              <p className="text-xs text-[var(--muted-foreground)] font-medium mt-0.5">
+                Orders with remaining balance to collect for {dateFilterLabel.toLowerCase()}.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center justify-between sm:justify-end gap-4">
+            <div className="text-left sm:text-right">
+              <p className="text-[10px] font-black uppercase tracking-widest text-amber-800/80">Total Due</p>
+              <p className={`text-2xl sm:text-3xl font-display font-black ${
+                totalPendingPaymentAmount > 0 ? "text-amber-700" : "text-emerald-600"
+              }`}>
+                ₹{Math.round(totalPendingPaymentAmount).toLocaleString("en-IN")}
+              </p>
+            </div>
+            <a
+              href="/sales/payments"
+              className="px-4 py-2 bg-white hover:bg-amber-100/70 text-[#4A3B35] border border-amber-300 rounded-xl text-xs font-bold transition-colors shrink-0"
+            >
+              Full Log →
+            </a>
+          </div>
+        </div>
+
+        {dateFilter === "PICK_DATE" && isPickedDateLoading ? (
+          <div className="py-8 text-center text-xs font-bold uppercase tracking-widest text-[var(--muted-foreground)] animate-pulse">
+            Loading orders for {dateFilterLabel}...
+          </div>
+        ) : pendingPaymentOrders.length === 0 ? (
+          <div className="py-6 text-center flex flex-col items-center justify-center gap-1.5">
+            <TickCircle color="currentColor" className="w-8 h-8 text-emerald-500" variant="Bold" />
+            <p className="font-bold text-sm text-emerald-800">All orders for {dateFilterLabel} are fully paid!</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {pendingPaymentOrders.map((order) => {
+              const isCollecting = collectingId === order.id;
+              return (
+                <div
+                  key={order.id}
+                  className="bg-white rounded-2xl p-4 border border-amber-200/80 shadow-xs flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div>
+                        <span className="font-display font-black text-base text-[#4A3B35]">
+                          #{order.orderNumber || order.id.slice(-6)}
+                        </span>
+                        <span className="ml-2 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-900">
+                          {String(order.status || "").replace(/_/g, " ")}
+                        </span>
+                      </div>
+                      {order.timeTarget && (
+                        <span className="text-[10px] font-bold text-[var(--muted-foreground)] shrink-0">
+                          {formatTime(order.timeTarget)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs mb-3">
+                      <span className="font-bold text-foreground truncate">{order.customerName || "Walk-in"}</span>
+                      {order.customerPhone && (
+                        <a
+                          href={`tel:${order.customerPhone}`}
+                          className="text-blue-600 hover:underline font-bold flex items-center gap-1 shrink-0"
+                        >
+                          <Call color="currentColor" className="w-3.5 h-3.5" />
+                          {order.customerPhone}
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 bg-[#FFF9F2] border border-amber-100 rounded-xl p-2.5 text-center">
+                      <div>
+                        <p className="text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Total</p>
+                        <p className="text-xs font-black text-foreground">₹{Math.round(order.grandTotal || 0)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[9px] font-bold uppercase text-[var(--muted-foreground)]">Paid</p>
+                        <p className="text-xs font-black text-emerald-700">₹{Math.round(order.advancePaid || 0)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[9px] font-bold uppercase text-amber-800">Pending</p>
+                        <p className="text-sm font-black text-rose-600">₹{Math.round(order.pendingBalance || 0)}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {isCollecting ? (
+                    <div className="space-y-2 pt-2 border-t border-amber-100">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={paymentAmount}
+                          onChange={(e) => setPaymentAmount(e.target.value)}
+                          placeholder="Amount (₹)"
+                          className="flex-1 px-3 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-amber-400"
+                        />
+                        <select
+                          value={paymentMethod}
+                          onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "UPI" | "CARD")}
+                          className="px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none"
+                        >
+                          <option value="CASH">Cash</option>
+                          <option value="UPI">UPI</option>
+                          <option value="CARD">Card</option>
+                        </select>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={isSavingPayment}
+                          onClick={() => handleCollectPayment(order.id)}
+                          className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                        >
+                          {isSavingPayment ? "Saving..." : "Confirm Paid"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingPayment}
+                          onClick={() => setCollectingId(null)}
+                          className="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCollectingId(order.id);
+                        setPaymentAmount(String(Math.round(order.pendingBalance || 0)));
+                        setPaymentMethod("CASH");
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-[#4A3B35] hover:bg-[#382b26] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
+                    >
+                      Collect ₹{Math.round(order.pendingBalance || 0)}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </motion.div>
 
       {/* Granted Chef Capability Banner */}
