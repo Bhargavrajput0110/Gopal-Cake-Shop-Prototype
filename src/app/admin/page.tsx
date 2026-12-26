@@ -2,9 +2,9 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from "react"
-import { getISTDateKey, shiftISTDateKey } from "@/lib/formatTime"
+import { getISTDateKey, shiftISTDateKey, formatTime } from "@/lib/formatTime"
 import Link from "next/link"
-import { Moneys, Bag, Clock, Box, TruckFast, Timer, Reserve, CloseCircle, TrendUp, Location, TickCircle, DocumentDownload, Activity, Receipt21, Refresh2 } from "iconsax-react"
+import { Moneys, Bag, Clock, Box, TruckFast, Timer, Reserve, CloseCircle, TrendUp, Location, TickCircle, DocumentDownload, Activity, Receipt21, Refresh2, Wallet, Call } from "iconsax-react"
 import {
   XAxis,
   YAxis,
@@ -121,6 +121,7 @@ export default function OwnerDashboard() {
   const [collectAmount, setCollectAmount] = useState<string>("")
   const [collectMethod, setCollectMethod] = useState<"CASH" | "UPI" | "CARD">("CASH")
   const [isCollecting, setIsCollecting] = useState(false)
+  const [paymentToast, setPaymentToast] = useState<string | null>(null)
   const branches = ["All", "Khanderao", "Uma", "Warasiya", "Ellora"]
 
   const fetchAnalytics = useCallback(async () => {
@@ -328,6 +329,8 @@ ${ d.pendingBalances.length > 0 ? `
       setCollectingOrderId(null)
       setCollectAmount("")
       setCollectMethod("CASH")
+      setPaymentToast(`Recorded ₹${Math.round(amt).toLocaleString("en-IN")} (${collectMethod}) payment!`)
+      setTimeout(() => setPaymentToast(null), 3500)
       await fetchAnalytics()
     } catch (err: any) {
       alert(err?.message || "Failed to record payment")
@@ -586,6 +589,215 @@ ${ d.pendingBalances.length > 0 ? `
               </span>
             </div>
           </button>
+        </div>
+
+        {/* Payment Confirmation Toast */}
+        {paymentToast && (
+          <div className="fixed top-20 right-4 z-[100] bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2">
+            <TickCircle color="currentColor" className="w-5 h-5" variant="Bold" />
+            {paymentToast}
+          </div>
+        )}
+
+        {/* 3b. Direct Pending Payments Panel (Same as Sales Overview — inline Collect Cash/UPI/Card) */}
+        <div
+          id="admin-pending-payments"
+          className={`rounded-3xl p-5 sm:p-6 border transition-all ${
+            kpis.pendingBalancesCount > 0
+              ? "bg-amber-50/70 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/60 shadow-xs"
+              : "bg-card border-[#E8D5C4]/90 dark:border-zinc-800 shadow-2xs"
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-200/70 dark:border-zinc-800 pb-4 mb-5">
+            <div className="flex items-center gap-3">
+              <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                kpis.pendingBalancesCount > 0
+                  ? "bg-amber-500/15 text-amber-700 border-amber-300"
+                  : "bg-emerald-500/10 text-emerald-600 border-emerald-200"
+              }`}>
+                <Wallet color="currentColor" className="w-6 h-6" variant="Bold" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-display text-xl sm:text-2xl font-black text-foreground">
+                    Pending Payments
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#3E2723] text-white">
+                    {selectedBranch === "All" ? "All Branches" : selectedBranch} · {dashboardDate === "" ? "All Time" : dashboardDate === todayIso ? "Today" : dashboardDate === yesterdayIso ? "Yesterday" : formattedCustomDate}
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    kpis.pendingBalancesCount > 0
+                      ? "bg-amber-200 text-amber-900"
+                      : "bg-emerald-100 text-emerald-800"
+                  }`}>
+                    {kpis.pendingBalancesCount} {kpis.pendingBalancesCount === 1 ? "Order" : "Orders"} Due
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground font-medium mt-0.5">
+                  Orders with remaining balance to collect for the selected branch &amp; date.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-between sm:justify-end gap-4">
+              <div className="text-left sm:text-right">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-800/80">Total Due</p>
+                <p className={`text-2xl sm:text-3xl font-display font-black ${
+                  kpis.balanceDue > 0 ? "text-amber-700" : "text-emerald-600"
+                }`}>
+                  {loadingAnalytics ? "—" : `₹${Math.round(kpis.balanceDue).toLocaleString("en-IN")}`}
+                </p>
+              </div>
+              <Link
+                href="/sales/payments"
+                className="px-4 py-2 bg-white hover:bg-amber-100/70 text-[#3E2723] border border-amber-300 rounded-xl text-xs font-bold transition-colors shrink-0"
+              >
+                Full Log →
+              </Link>
+            </div>
+          </div>
+
+          {loadingAnalytics ? (
+            <div className="py-8 text-center text-xs font-bold uppercase tracking-widest text-muted-foreground animate-pulse">
+              Loading pending payments...
+            </div>
+          ) : !apiData?.pendingBalances?.length ? (
+            <div className="py-5 text-center flex flex-col items-center justify-center gap-1.5">
+              <TickCircle color="currentColor" className="w-8 h-8 text-emerald-500" variant="Bold" />
+              <p className="font-bold text-sm text-emerald-800">
+                All orders for {dashboardDate === "" ? "All Time" : dashboardDate === todayIso ? "Today" : dashboardDate === yesterdayIso ? "Yesterday" : formattedCustomDate} are fully paid!
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {apiData.pendingBalances.slice(0, 12).map((item: any, idx: number) => {
+                const isEditing = collectingOrderId === item.orderId
+                return (
+                  <div
+                    key={item.orderId || idx}
+                    className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-amber-200/80 dark:border-zinc-800 shadow-xs flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-display font-black text-base text-[#3E2723] dark:text-foreground">
+                            #{item.orderNumber}
+                          </span>
+                          {item.status && (
+                            <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-900">
+                              {String(item.status).replace(/_/g, " ")}
+                            </span>
+                          )}
+                        </div>
+                        {item.targetDate && (
+                          <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                            {formatTime(item.targetDate)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                        <span className="font-bold text-foreground truncate">{item.customerName || "Customer"}</span>
+                        {item.customerPhone && item.customerPhone !== "N/A" && (
+                          <a
+                            href={`tel:${item.customerPhone}`}
+                            className="text-blue-600 hover:underline font-bold flex items-center gap-1 shrink-0"
+                          >
+                            <Call color="currentColor" className="w-3.5 h-3.5" />
+                            {item.customerPhone}
+                          </a>
+                        )}
+                      </div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">
+                        {item.branchName}
+                      </p>
+
+                      <div className="grid grid-cols-3 gap-2 bg-[#FFF9F2] dark:bg-zinc-800/60 border border-amber-100 dark:border-zinc-700 rounded-xl p-2.5 text-center">
+                        <div>
+                          <p className="text-[9px] font-bold uppercase text-muted-foreground">Total</p>
+                          <p className="text-xs font-black text-foreground">₹{Math.round(item.totalAmount || 0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] font-bold uppercase text-muted-foreground">Paid</p>
+                          <p className="text-xs font-black text-emerald-700">₹{Math.round(item.paidAmount || 0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] font-bold uppercase text-amber-800">Pending</p>
+                          <p className="text-sm font-black text-rose-600">₹{Math.round(item.balanceDue || 0)}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {isEditing && item.orderId ? (
+                      <div className="space-y-2 pt-2 border-t border-amber-100">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={collectAmount}
+                            onChange={(e) => setCollectAmount(e.target.value)}
+                            placeholder="Amount (₹)"
+                            className="flex-1 px-3 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-amber-400"
+                          />
+                          <select
+                            value={collectMethod}
+                            onChange={(e) => setCollectMethod(e.target.value as "CASH" | "UPI" | "CARD")}
+                            className="px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none"
+                          >
+                            <option value="CASH">Cash</option>
+                            <option value="UPI">UPI</option>
+                            <option value="CARD">Card</option>
+                          </select>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={isCollecting}
+                            onClick={() => handleAdminCollectPayment(item.orderId)}
+                            className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                          >
+                            {isCollecting ? "Saving..." : "Confirm Paid"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isCollecting}
+                            onClick={() => setCollectingOrderId(null)}
+                            className="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : item.orderId ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCollectingOrderId(item.orderId)
+                          setCollectAmount(String(Math.round(item.balanceDue || 0)))
+                          setCollectMethod("CASH")
+                        }}
+                        className="w-full py-2.5 rounded-xl bg-[#3E2723] hover:bg-[#2c1c19] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
+                      >
+                        Collect ₹{Math.round(item.balanceDue || 0)}
+                      </button>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {apiData?.pendingBalances?.length > 12 && (
+            <div className="mt-4 text-center">
+              <button
+                type="button"
+                onClick={() => setIsBalanceModalOpen(true)}
+                className="px-5 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-100 cursor-pointer"
+              >
+                Show All {apiData.pendingBalances.length} Pending Payments →
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 4. Live Order Pipeline KPIs (8 Live DB Cards — Zero Hardcoded Stubs, Zero Blank Icons) */}
