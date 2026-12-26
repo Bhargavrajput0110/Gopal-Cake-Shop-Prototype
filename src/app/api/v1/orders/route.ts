@@ -42,8 +42,9 @@ export const GET = withApiHandler(async ({ req, user, appRole, branchId, rawBran
     const hasIssues = searchParams.get('hasIssues') === 'true'
     const driverId = searchParams.get('driverId') || undefined
     const liveOnly = searchParams.get('liveOnly') === 'true'
+    const pendingPayment = searchParams.get('pendingPayment') === 'true'
 
-    const { data, total } = await OrderService.listOrders(rawBranchId || branchId, appRole, page, limit, { status, branch, driverId, search, startDate, endDate, sortField, sortOrder, dueSoon, hasIssues, user, liveOnly })
+    const { data, total } = await OrderService.listOrders(rawBranchId || branchId, appRole, page, limit, { status, branch, driverId, search, startDate, endDate, sortField, sortOrder, dueSoon, hasIssues, user, liveOnly, pendingPayment })
     return paginatedResponse(data, page, limit, total, 'Orders fetched successfully', requestId)
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || String(err) }, { status: 500 })

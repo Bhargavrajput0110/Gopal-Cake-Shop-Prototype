@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback } from "react"
-import { getISTDateKey } from "@/lib/formatTime"
+import { getISTDateKey, shiftISTDateKey } from "@/lib/formatTime"
 import Link from "next/link"
 import { Moneys, Bag, Clock, Box, TruckFast, Timer, Reserve, CloseCircle, TrendUp, Location, TickCircle, DocumentDownload, Activity, Receipt21, Refresh2 } from "iconsax-react"
 import {
@@ -117,6 +117,10 @@ export default function OwnerDashboard() {
   const [apiData, setApiData] = useState<any>(null)
   const [loadingAnalytics, setLoadingAnalytics] = useState(true)
   const [dashboardDate, setDashboardDate] = useState<string>(() => getISTDateKey())
+  const [collectingOrderId, setCollectingOrderId] = useState<string | null>(null)
+  const [collectAmount, setCollectAmount] = useState<string>("")
+  const [collectMethod, setCollectMethod] = useState<"CASH" | "UPI" | "CARD">("CASH")
+  const [isCollecting, setIsCollecting] = useState(false)
   const branches = ["All", "Khanderao", "Uma", "Warasiya", "Ellora"]
 
   const fetchAnalytics = useCallback(async () => {
@@ -301,7 +305,36 @@ ${ d.pendingBalances.length > 0 ? `
     }
   }
 
-  const todayIso = new Date().toISOString().split("T")[0]
+  const todayIso = getISTDateKey()
+  const yesterdayIso = shiftISTDateKey(todayIso, -1)
+
+  const handleAdminCollectPayment = async (orderId: string) => {
+    const amt = parseFloat(collectAmount)
+    if (!Number.isFinite(amt) || amt <= 0) {
+      alert("Enter a valid amount")
+      return
+    }
+    setIsCollecting(true)
+    try {
+      const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: amt, method: collectMethod }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || data.message || "Failed to record payment")
+      }
+      setCollectingOrderId(null)
+      setCollectAmount("")
+      setCollectMethod("CASH")
+      await fetchAnalytics()
+    } catch (err: any) {
+      alert(err?.message || "Failed to record payment")
+    } finally {
+      setIsCollecting(false)
+    }
+  }
 
   const kpis = {
     todaysSales: apiData?.todaysSales ?? apiData?.totalSales ?? 0,
@@ -427,6 +460,17 @@ ${ d.pendingBalances.length > 0 ? `
                 }`}
               >
                 Today
+              </button>
+              <button
+                type="button"
+                onClick={() => setDashboardDate(yesterdayIso)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  dashboardDate === yesterdayIso
+                    ? "bg-[var(--brand-deep-rose)] text-white shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Yesterday
               </button>
               <label
                 className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
@@ -861,19 +905,76 @@ ${ d.pendingBalances.length > 0 ? `
               </button>
             </div>
             <div className="p-6 overflow-y-auto flex-1 space-y-4">
-              {apiData?.pendingBalances?.length ? apiData.pendingBalances.map((item: any, idx: number) => (
-                <div key={idx} className="flex justify-between items-center p-4 border border-border rounded-2xl hover:bg-gray-50 transition-colors">
-                  <div>
-                    <span className="font-bold font-ui text-[10px] uppercase tracking-wider text-[var(--brand-deep-rose)]">{item.orderNumber}</span>
-                    <h4 className="font-bold text-sm mt-0.5">{item.customerName || 'Unknown Customer'}</h4>
-                    <p className="text-xs text-muted-foreground">{item.customerPhone || 'N/A'} • {item.branchName}</p>
+              {apiData?.pendingBalances?.length ? apiData.pendingBalances.map((item: any, idx: number) => {
+                const isEditing = collectingOrderId === item.orderId
+                return (
+                  <div key={item.orderId || idx} className="p-4 border border-border rounded-2xl hover:bg-gray-50 transition-colors space-y-3">
+                    <div className="flex justify-between items-center gap-3">
+                      <div>
+                        <span className="font-bold font-ui text-[10px] uppercase tracking-wider text-[var(--brand-deep-rose)]">{item.orderNumber}</span>
+                        <h4 className="font-bold text-sm mt-0.5">{item.customerName || 'Unknown Customer'}</h4>
+                        <p className="text-xs text-muted-foreground">{item.customerPhone || 'N/A'} • {item.branchName}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="font-display font-bold text-lg text-rose-600">₹{item.balanceDue.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
+                        <div className="flex items-center justify-end gap-2 mt-1">
+                          {item.orderId && !isEditing && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCollectingOrderId(item.orderId)
+                                setCollectAmount(String(Math.round(item.balanceDue || 0)))
+                                setCollectMethod("CASH")
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                            >
+                              Collect
+                            </button>
+                          )}
+                          <a href="/admin/orders" className="text-[10px] font-bold uppercase tracking-wider text-[#C5A059] hover:underline">View &rarr;</a>
+                        </div>
+                      </div>
+                    </div>
+                    {isEditing && item.orderId && (
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60">
+                        <input
+                          type="number"
+                          min="1"
+                          value={collectAmount}
+                          onChange={(e) => setCollectAmount(e.target.value)}
+                          className="w-28 px-2.5 py-1.5 text-xs font-bold border border-border rounded-lg bg-white"
+                          placeholder="Amount"
+                        />
+                        <select
+                          value={collectMethod}
+                          onChange={(e) => setCollectMethod(e.target.value as "CASH" | "UPI" | "CARD")}
+                          className="px-2.5 py-1.5 text-xs font-bold border border-border rounded-lg bg-white"
+                        >
+                          <option value="CASH">Cash</option>
+                          <option value="UPI">UPI</option>
+                          <option value="CARD">Card</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isCollecting}
+                          onClick={() => handleAdminCollectPayment(item.orderId)}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                        >
+                          {isCollecting ? "Saving..." : "Confirm Paid"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isCollecting}
+                          onClick={() => setCollectingOrderId(null)}
+                          className="px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <div className="text-right">
-                    <span className="font-display font-bold text-lg text-rose-600">₹{item.balanceDue.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
-                    <a href={`/admin/orders`} className="block mt-1 text-[10px] font-bold uppercase tracking-wider text-[#C5A059] hover:underline">View Order &rarr;</a>
-                  </div>
-                </div>
-              )) : (
+                )
+              }) : (
                 <div className="text-center py-12 text-muted-foreground font-ui">
                   <TickCircle className="w-10 h-10 mx-auto mb-2 text-emerald-500" color="currentColor" />
                   <p className="font-bold text-sm">No outstanding balances found.</p>

@@ -184,6 +184,7 @@ function SalesDashboardContent() {
       else if (effectiveFilter === "Delivery") statusParams = "PENDING_ASSIGNMENT,ASSIGNED_TO_DRIVER,PICKED_UP,ON_THE_WAY,DELIVERED";
       else if (effectiveFilter === "Due Soon") params.append("dueSoon", "true");
       else if (effectiveFilter === "Issues") params.append("hasIssues", "true");
+      else if (effectiveFilter === "Pending Payment") params.append("pendingPayment", "true");
 
       if (statusParams) params.append("status", statusParams);
       if (effectiveSearch.trim()) params.append("search", effectiveSearch.trim());

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { SearchNormal1, CloseSquare } from "iconsax-react";
 
-export const SALES_FILTERS = ["All", "Pending Verification", "Due Soon", "Issues", "Waiting for Chef", "In Kitchen", "Ready", "Delivery"];
+export const SALES_FILTERS = ["All", "Pending Payment", "Pending Verification", "Due Soon", "Issues", "Waiting for Chef", "In Kitchen", "Ready", "Delivery"];
 export const DATE_FILTERS = [
   { id: "today", label: "Today" },
   { id: "tomorrow", label: "Tomorrow" },

@@ -176,7 +176,10 @@ export const GET = withApiHandler(async (ctx) => {
         if (finSummary.outstandingAmount > 0) {
           balanceDue += finSummary.outstandingAmount;
           pendingBalancesList.push({
+            orderId: o.id,
             orderNumber: o.orderNumber || o.id.slice(0, 8),
+            status: o.status,
+            targetDate: o.targetDate,
             customerName: o.customer?.name || 'Customer',
             customerPhone: o.customer?.phone || 'N/A',
             branchName: o.branch?.name || o.branchId || 'Store',

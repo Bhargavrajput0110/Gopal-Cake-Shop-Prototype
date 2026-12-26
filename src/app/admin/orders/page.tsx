@@ -401,17 +401,32 @@ export default function LiveOrdersPage() {
     )
   }, [filteredOrders])
 
+  const pendingPaymentOrders = useMemo(() => {
+    const NON_BILLABLE = new Set(["CANCELLED", "DRAFT", "QUOTE_DRAFT", "QUOTE_SENT", "QUOTE_EXPIRED", "QUOTE_REJECTED"])
+    return filteredOrders.filter(
+      (o) => !NON_BILLABLE.has(String(o.status || "").toUpperCase()) && Number(o.pendingBalance || 0) > 0
+    )
+  }, [filteredOrders])
+
   const listFilteredOrders = useMemo(() => {
     if (selectedStage === "ALL") return filteredOrders
+    if (selectedStage === "Pending Payment") {
+      return pendingPaymentOrders
+    }
     if (selectedStage === "Delivered / Done") {
       return archivedOrders
     }
     const targetCol = BOARD_COLUMNS.find((c) => c.label === selectedStage)
     if (!targetCol) return filteredOrders
     return filteredOrders.filter((o) => targetCol.statuses.includes(o.status))
-  }, [filteredOrders, archivedOrders, selectedStage])
+  }, [filteredOrders, archivedOrders, pendingPaymentOrders, selectedStage])
 
   const visibleBoardColumns = useMemo(() => {
+    if (selectedStage === "Pending Payment") {
+      return BOARD_COLUMNS.filter((col) =>
+        pendingPaymentOrders.some((o) => col.statuses.includes(o.status))
+      )
+    }
     return BOARD_COLUMNS.filter((col) => {
       if (selectedStage !== "ALL" && col.label !== selectedStage) return false
       if (selectedStage === "ALL" && hideEmptyCols) {
@@ -419,11 +434,12 @@ export default function LiveOrdersPage() {
       }
       return true
     })
-  }, [filteredOrders, selectedStage, hideEmptyCols])
+  }, [filteredOrders, pendingPaymentOrders, selectedStage, hideEmptyCols])
 
   const showDoneColumn =
     (selectedStage === "ALL" && (!hideEmptyCols || archivedOrders.length > 0)) ||
-    selectedStage === "Delivered / Done"
+    selectedStage === "Delivered / Done" ||
+    (selectedStage === "Pending Payment" && pendingPaymentOrders.some((o) => ["DELIVERED", "FAILED_DELIVERY", "COMPLETED"].includes(o.status)))
 
   return (
     <div className="space-y-4 pb-16">
@@ -702,6 +718,32 @@ export default function LiveOrdersPage() {
           })}
           <button
             type="button"
+            onClick={() => setSelectedStage("Pending Payment")}
+            className={cn(
+              "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer",
+              selectedStage === "Pending Payment"
+                ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                : pendingPaymentOrders.length > 0
+                ? "bg-rose-50 text-rose-800 border-rose-300 hover:border-rose-500"
+                : "bg-[#FAF5EE] dark:bg-zinc-900 text-foreground border-[#E8D5C4]/80 dark:border-zinc-800 hover:border-rose-500/60"
+            )}
+          >
+            <span>💳 Pending Payment</span>
+            <span
+              className={cn(
+                "px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                selectedStage === "Pending Payment"
+                  ? "bg-white text-rose-700"
+                  : pendingPaymentOrders.length > 0
+                  ? "bg-rose-600 text-white"
+                  : "bg-white dark:bg-zinc-800 text-muted-foreground"
+              )}
+            >
+              {pendingPaymentOrders.length}
+            </span>
+          </button>
+          <button
+            type="button"
             onClick={() => setSelectedStage("Delivered / Done")}
             className={cn(
               "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 border cursor-pointer",
@@ -768,7 +810,8 @@ export default function LiveOrdersPage() {
           )}
         >
           {visibleBoardColumns.map((col) => {
-            const colOrders = filteredOrders
+            const sourceOrders = selectedStage === "Pending Payment" ? pendingPaymentOrders : filteredOrders
+            const colOrders = sourceOrders
               .filter((o) => col.statuses.includes(o.status))
               .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime())
             return (
@@ -1608,18 +1651,22 @@ export default function LiveOrdersPage() {
           })}
 
           {/* Delivered column */}
-          {showDoneColumn && (
+          {showDoneColumn && (() => {
+            const doneColOrders = selectedStage === "Pending Payment"
+              ? pendingPaymentOrders.filter((o) => ["DELIVERED", "FAILED_DELIVERY", "COMPLETED"].includes(o.status))
+              : archivedOrders
+            return (
             <div className="bg-[#FAF5EE]/70 dark:bg-zinc-900/60 rounded-2xl border border-[#E8D5C4]/90 dark:border-zinc-800 flex flex-col overflow-hidden">
               <div className="p-3.5 border-b border-[#E8D5C4]/80 dark:border-zinc-800 shrink-0 flex items-center justify-between bg-[#F3E9DD]/60 dark:bg-zinc-900">
                 <h3 className="font-black text-foreground flex items-center gap-2 text-sm">
                   <span>Delivered / Done</span>
                   <span className="bg-white dark:bg-zinc-800 text-foreground text-xs px-2 py-0.5 rounded-full font-black border border-[#E8D5C4]/80 dark:border-zinc-700">
-                    {archivedOrders.length}
+                    {doneColOrders.length}
                   </span>
                 </h3>
               </div>
               <div className="p-3 space-y-2.5 max-h-[680px] overflow-y-auto">
-                {archivedOrders.slice(0, 25).map((order) => {
+                {doneColOrders.slice(0, 25).map((order) => {
                   const firstItem = order.items?.[0]
                   const itemSummary = firstItem ? `${firstItem.qty > 1 ? `${firstItem.qty}x ` : ""}${firstItem.name || "Custom Cake"}` : "Cake"
                   return (
@@ -1645,12 +1692,13 @@ export default function LiveOrdersPage() {
                     </div>
                   )
                 })}
-                {archivedOrders.length === 0 && (
+                {doneColOrders.length === 0 && (
                   <div className="py-8 text-center text-muted-foreground text-sm opacity-50">No delivered orders</div>
                 )}
               </div>
             </div>
-          )}
+            )
+          })()}
         </div>
       ) : (
         /* ── List View — powered by Design System DataTable ──────────────── */

@@ -15,7 +15,7 @@ export class OrderService {
     role: string | null,
     page: number = 1,
     limit: number = 20,
-    filters?: { status?: string, branch?: string, driverId?: string, search?: string, startDate?: string, endDate?: string, sortField?: string, sortOrder?: string, dueSoon?: boolean, hasIssues?: boolean, user?: any, liveOnly?: boolean }
+    filters?: { status?: string, branch?: string, driverId?: string, search?: string, startDate?: string, endDate?: string, sortField?: string, sortOrder?: string, dueSoon?: boolean, hasIssues?: boolean, user?: any, liveOnly?: boolean, pendingPayment?: boolean }
   ): Promise<{ data: OrderResponseDTO[], total: number }> {
     const db = prisma
     const skip = (page - 1) * limit
@@ -112,7 +112,9 @@ export class OrderService {
       whereClause.driverId = filters.driverId
     }
 
-    if (filters?.status) {
+    if (filters?.pendingPayment) {
+      whereClause.status = { notIn: ['CANCELLED', 'DRAFT', 'QUOTE_DRAFT', 'QUOTE_SENT', 'QUOTE_EXPIRED', 'QUOTE_REJECTED'] as any };
+    } else if (filters?.status) {
       const statuses = filters.status.split(',');
       if (statuses.length > 1) {
         whereClause.status = { in: statuses as any };
@@ -235,11 +237,12 @@ export class OrderService {
       orderBy.push({ id: 'asc' });
     }
 
+    const isPendingPaymentFilter = Boolean(filters?.pendingPayment);
     const [orders, total] = await Promise.all([
       db.order.findMany({
         where: whereClause,
-        skip,
-        take: limit,
+        skip: isPendingPaymentFilter ? 0 : skip,
+        take: isPendingPaymentFilter ? 250 : limit,
         orderBy,
         include: {
           customer: true,
@@ -445,6 +448,13 @@ export class OrderService {
           );
         })
       })).filter((o: any) => o.items.length > 0);
+    }
+
+    // Filter strictly to orders with remaining pending balance when requested
+    if (isPendingPaymentFilter) {
+      const unpaid = result.data.filter((o: any) => Number(o.pendingBalance || 0) > 0);
+      result.total = unpaid.length;
+      result.data = unpaid.slice(skip, skip + limit);
     }
 
     return result;
