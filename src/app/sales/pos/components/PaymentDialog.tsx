@@ -98,7 +98,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
   )
 
   // Payment
-  const [method, setMethod] = React.useState<'CASH' | 'CARD' | 'UPI'>('CASH')
+  const [method, setMethod] = React.useState<'CASH' | 'CARD' | 'UPI' | 'PENDING'>('CASH')
   const [paymentType, setPaymentType] = React.useState<'FULL' | 'PARTIAL'>('FULL')
   const [advanceAmount, setAdvanceAmount] = React.useState<string>('')
   
@@ -174,7 +174,8 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
       : 0
       
   const total = Math.max(0, subtotal - discountAmt) + deliveryCharge
-  const amountToPay = paymentType === 'FULL' ? total : (parseFloat(advanceAmount) || 0)
+  const isPendingPayment = method === 'PENDING'
+  const amountToPay = isPendingPayment ? 0 : (paymentType === 'FULL' ? total : (parseFloat(advanceAmount) || 0))
   const balanceDue = total - amountToPay
 
   React.useEffect(() => {
@@ -236,8 +237,8 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
         return
       }
 
-      // Validate PARTIAL payment amount bounds
-      if (paymentType === 'PARTIAL' && (amountToPay <= 0 || amountToPay > total)) {
+      // Validate PARTIAL payment amount bounds (not applicable when Pending / Pay Later is selected)
+      if (!isPendingPayment && paymentType === 'PARTIAL' && (amountToPay <= 0 || amountToPay > total)) {
         setCheckoutError(`Advance amount must be between ₹1 and ₹${total.toFixed(2)}.`)
         setIsSubmitting(false)
         return
@@ -302,13 +303,15 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
             requiredVendors: item.requiredVendors,
           };
         }),
-        payments: [
-          {
-            method,
-            amount: amountToPay
-          }
-        ],
-        paymentType,
+        payments: isPendingPayment
+          ? []
+          : [
+              {
+                method,
+                amount: amountToPay
+              }
+            ],
+        paymentType: isPendingPayment ? 'PENDING' : paymentType,
         targetDate: finalTargetISO,
         branchId: hasB2bItems ? 'varasiya' : activeBranch,
         deliveryType: orderType,
@@ -731,36 +734,53 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                 </div>
               </div>
 
-              {/* Payment Split */}
-              <div className="space-y-4">
-                <div className="flex bg-white rounded-full p-1 border border-border/40 shadow-sm">
-                  <button onClick={() => setPaymentType('FULL')} className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${paymentType === 'FULL' ? 'bg-primary text-primary-foreground' : 'text-foreground/50 hover:bg-secondary/10'}`}>Full Payment</button>
-                  <button onClick={() => setPaymentType('PARTIAL')} className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${paymentType === 'PARTIAL' ? 'bg-primary text-primary-foreground' : 'text-foreground/50 hover:bg-secondary/10'}`}>Advance Payment</button>
-                </div>
-                
-                {paymentType === 'PARTIAL' && (
-                  <div className="bg-white p-6 rounded-2xl border border-border/40 shadow-sm flex items-center justify-between animate-in slide-in-from-top-4 fade-in">
-                    <span className="text-xs font-bold uppercase tracking-widest text-foreground/60">Advance Amt:</span>
-                    <div className="relative w-40">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-serif text-2xl">₹</span>
-                      <input type="number" autoFocus min="0" max={total} value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} className="w-full pl-8 pr-3 py-2 bg-secondary/5 border-0 border-b-2 border-primary focus:ring-0 text-right font-serif text-3xl font-black rounded-t-lg" placeholder="0" />
-                    </div>
+              {/* Payment Split (hidden when Pending / Pay Later is selected) */}
+              {!isPendingPayment && (
+                <div className="space-y-4">
+                  <div className="flex bg-white rounded-full p-1 border border-border/40 shadow-sm">
+                    <button type="button" onClick={() => setPaymentType('FULL')} className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${paymentType === 'FULL' ? 'bg-primary text-primary-foreground' : 'text-foreground/50 hover:bg-secondary/10'}`}>Full Payment</button>
+                    <button type="button" onClick={() => setPaymentType('PARTIAL')} className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${paymentType === 'PARTIAL' ? 'bg-primary text-primary-foreground' : 'text-foreground/50 hover:bg-secondary/10'}`}>Advance Payment</button>
                   </div>
-                )}
-              </div>
+                  
+                  {paymentType === 'PARTIAL' && (
+                    <div className="bg-white p-6 rounded-2xl border border-border/40 shadow-sm flex items-center justify-between animate-in slide-in-from-top-4 fade-in">
+                      <span className="text-xs font-bold uppercase tracking-widest text-foreground/60">Advance Amt:</span>
+                      <div className="relative w-40">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground font-serif text-2xl">₹</span>
+                        <input type="number" autoFocus min="0" max={total} value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value)} className="w-full pl-8 pr-3 py-2 bg-secondary/5 border-0 border-b-2 border-primary focus:ring-0 text-right font-serif text-3xl font-black rounded-t-lg" placeholder="0" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
-              {/* Payment Method */}
-              <div className="grid grid-cols-3 gap-3">
-                <button onClick={() => setMethod('CASH')} className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all ${method === 'CASH' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
+              {/* Payment Method: Cash / UPI / Pending / Card */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" onClick={() => setMethod('CASH')} className={`flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${method === 'CASH' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
                   <MoneyArchive color="currentColor" className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">Cash</span>
                 </button>
-                <button onClick={() => setMethod('UPI')} className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all ${method === 'UPI' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
+                <button type="button" onClick={() => setMethod('UPI')} className={`flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${method === 'UPI' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
                   <Mobile color="currentColor" className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">UPI</span>
                 </button>
-                <button onClick={() => setMethod('CARD')} className={`flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all ${method === 'CARD' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
+                <button type="button" onClick={() => setMethod('PENDING')} className={`flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${method === 'PENDING' ? 'border-amber-600 bg-amber-50 text-amber-800 shadow-sm' : 'border-white bg-white hover:bg-amber-50/60 text-foreground/50'}`}>
+                  <Clock color="currentColor" className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">Pending</span>
+                </button>
+                <button type="button" onClick={() => setMethod('CARD')} className={`flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${method === 'CARD' ? 'border-primary bg-primary/10 text-primary shadow-sm' : 'border-white bg-white hover:bg-secondary/5 text-foreground/50'}`}>
                   <Card color="currentColor" className="w-6 h-6" /> <span className="font-bold text-[10px] uppercase tracking-widest">Card</span>
                 </button>
               </div>
+
+              {/* Pending Payment Notice */}
+              {isPendingPayment && (
+                <div className="bg-amber-50 border-2 border-amber-300 p-4 rounded-2xl text-amber-950 space-y-1 animate-in fade-in">
+                  <p className="font-black text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock color="currentColor" className="w-4 h-4 text-amber-700" /> Payment Pending (Pay Later)
+                  </p>
+                  <p className="text-xs font-medium text-amber-900/80">
+                    ₹0 collected now. Full balance of <strong>₹{total.toFixed(2)}</strong> will be tracked under Pending Payments in Sales &amp; Admin.
+                  </p>
+                </div>
+              )}
 
               {/* UPI QR Scanner Card */}
               {method === 'UPI' && (
@@ -799,7 +819,7 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                 <div className="flex justify-between text-2xl font-serif font-black pt-2 border-t border-border/40">
                   <span>Total</span><span>₹{total.toFixed(2)}</span>
                 </div>
-                {paymentType === 'PARTIAL' && (
+                {(isPendingPayment || paymentType === 'PARTIAL') && (
                   <div className="flex justify-between text-lg font-serif font-bold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-100 mt-2">
                     <span>Balance Due Later</span><span>₹{balanceDue.toFixed(2)}</span>
                   </div>
@@ -824,8 +844,14 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
 
         {/* Footer Actions */}
         <div className="p-6 md:p-8 border-t border-border/40 bg-white flex justify-end gap-4 shrink-0">
-          <button onClick={handleCheckout} disabled={isSubmitting || (paymentType === 'PARTIAL' && amountToPay <= 0)} className="w-full md:w-auto px-12 py-4 bg-foreground text-background rounded-full text-xs font-bold uppercase tracking-widest hover:bg-primary transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 disabled:opacity-50 disabled:pointer-events-none">
-            {isSubmitting ? 'Saving Order...' : checkoutError ? `Retry - Accept ₹${amountToPay.toFixed(2)}` : `Accept ₹${amountToPay.toFixed(2)}`}
+          <button onClick={handleCheckout} disabled={isSubmitting || (!isPendingPayment && paymentType === 'PARTIAL' && amountToPay <= 0)} className={`w-full md:w-auto px-12 py-4 rounded-full text-xs font-bold uppercase tracking-widest transition-all shadow-lg hover:shadow-xl hover:-translate-y-1 disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${isPendingPayment ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-foreground text-background hover:bg-primary'}`}>
+            {isSubmitting
+              ? 'Saving Order...'
+              : isPendingPayment
+              ? (checkoutError ? 'Retry - Place Order (Pending)' : 'Place Order (Payment Pending)')
+              : checkoutError
+              ? `Retry - Accept ₹${amountToPay.toFixed(2)}`
+              : `Accept ₹${amountToPay.toFixed(2)}`}
           </button>
         </div>
 

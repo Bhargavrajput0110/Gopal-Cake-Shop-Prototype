@@ -47,7 +47,7 @@ export interface CheckoutItem {
   frontendPrice?: number
   barcode?: string
   inventoryUnitId?: string
-  
+
   // Custom Production Additions
   designId?: string
   designCode?: string
@@ -76,6 +76,7 @@ export interface CheckoutPayload {
   internalNotes?: string
   paymentMethod: PaymentMethod
   paymentType: PaymentType
+  isPendingPayment?: boolean
   payments?: { method: PaymentMethod, amount: number }[]
   idempotencyKey?: string
   type?: 'ORDER' | 'QUOTE'
@@ -144,7 +145,7 @@ export class StorefrontEngine {
     } else {
       // First try to find by exact ID (if frontend sent a real CUID)
       branch = payload.branchId ? await prisma.branch.findUnique({ where: { id: payload.branchId } }) : null
-      
+
       if (!branch && payload.branchId) {
         // Find by mapping the canonical ID back to the real DB ID or Code (covers CUIDs & legacy codes KHD/VAR/ELL)
         const canonicalId = toBranchId(payload.branchId);
@@ -161,15 +162,15 @@ export class StorefrontEngine {
           ...(branchCodeCandidates[canonicalId] || []),
         ]));
         branch = await prisma.branch.findFirst({
-          where: { 
+          where: {
             OR: [
               { id: { in: candidates } },
               ...candidates.map(c => ({ code: { equals: c, mode: 'insensitive' as const } })),
-            ] 
+            ]
           }
         })
       }
-      
+
       if ((!branch || !branch.isActive) && context.source === OrderSource.WEBSITE) {
         // Fallback to central Uma branch only for public website when branch param is omitted/stale
         branch = await prisma.branch.findFirst({
@@ -286,7 +287,7 @@ export class StorefrontEngine {
 
       let product = products.find(p => p.id === item.productId)
       const design = designs.find(d => d.id === item.productId)
-      
+
       const isRealProduct = !!product;
 
       // MOCK product for designs, custom cakes, B2B wholesale items, inventory barcode items, brownies, and hot bakes
@@ -301,76 +302,76 @@ export class StorefrontEngine {
       );
 
       if (!product && (design || item.designId || item.productId === 'custom-cake-studio' || item.productId.startsWith('custom-') || item.productId.startsWith('b2b-') || isBarcodeOrCounterItem)) {
-         // SECURITY: On public WEBSITE non-quote orders, only DB-backed Design records are allowed;
-         // unbacked custom/counter/b2b items must never pull prices from frontend payload.
-         const isWebsiteNonQuote = context.source === OrderSource.WEBSITE && payload.type !== 'QUOTE';
-         if (isWebsiteNonQuote && !design) {
-           throw new Error(`Product ${item.productId} cannot be ordered directly online without a verified price quote.`);
-         }
+        // SECURITY: On public WEBSITE non-quote orders, only DB-backed Design records are allowed;
+        // unbacked custom/counter/b2b items must never pull prices from frontend payload.
+        const isWebsiteNonQuote = context.source === OrderSource.WEBSITE && payload.type !== 'QUOTE';
+        if (isWebsiteNonQuote && !design) {
+          throw new Error(`Product ${item.productId} cannot be ordered directly online without a verified price quote.`);
+        }
 
-         let autoRequiredVendors = Array.isArray((item as any).requiredVendors) ? [...(item as any).requiredVendors] : []
-         if ((design?.isPhotoCake || item.printImage || item.productId === 'custom-photo-cake') && !autoRequiredVendors.includes('VENDOR_PHOTO')) {
-            autoRequiredVendors.push('VENDOR_PHOTO')
-         }
-         
-         const defaultItemName = item.productId === 'brownie-piece'
-           ? 'Walnut Brownie Piece'
-           : item.productId?.startsWith('hot-bake-')
-           ? (extractHotBakeItemName({ productId: item.productId, name: (item as any).name, notes: item.notes }) || 'Fresh Hot Bake Puff')
-           : isBarcodeOrCounterItem
-           ? ((item as any).name || 'Counter Fresh Cake')
-           : item.productId.startsWith('b2b-')
-           ? 'B2B Wholesale Item'
-           : item.productId === 'custom-photo-cake'
-           ? ((item as any).name || 'Photo Cake')
-           : 'Custom Cake';
+        let autoRequiredVendors = Array.isArray((item as any).requiredVendors) ? [...(item as any).requiredVendors] : []
+        if ((design?.isPhotoCake || item.printImage || item.productId === 'custom-photo-cake') && !autoRequiredVendors.includes('VENDOR_PHOTO')) {
+          autoRequiredVendors.push('VENDOR_PHOTO')
+        }
 
-         const hasPermittedOverride = Boolean(
-           context.canOverridePrice &&
-           item.overridePrice !== undefined &&
-           context.source !== OrderSource.WEBSITE
-         );
+        const defaultItemName = item.productId === 'brownie-piece'
+          ? 'Walnut Brownie Piece'
+          : item.productId?.startsWith('hot-bake-')
+            ? (extractHotBakeItemName({ productId: item.productId, name: (item as any).name, notes: item.notes }) || 'Fresh Hot Bake Puff')
+            : isBarcodeOrCounterItem
+              ? ((item as any).name || 'Counter Fresh Cake')
+              : item.productId.startsWith('b2b-')
+                ? 'B2B Wholesale Item'
+                : item.productId === 'custom-photo-cake'
+                  ? ((item as any).name || 'Photo Cake')
+                  : 'Custom Cake';
 
-         let resolvedBasePrice: number | any;
-         if (context.source === OrderSource.WEBSITE) {
-           resolvedBasePrice = design?.basePrice || 0;
-         } else if (item.productId === 'brownie-piece') {
-           if (hasPermittedOverride) {
-             resolvedBasePrice = Math.max(0, Number(item.overridePrice));
-           } else {
-             if (item.frontendPrice !== undefined && item.frontendPrice <= 0) {
-               throw new Error('Invalid price for item brownie-piece: price must be greater than 0.');
-             }
-             // Enforce authoritative tray piecePrice when overridePrice is not explicitly provided
-             resolvedBasePrice = activeBrowniePiecePrice ?? 80;
-           }
-         } else if (hasPermittedOverride) {
-           resolvedBasePrice = Math.max(0, Number(item.overridePrice));
-         } else {
-           const itemBc = extractItemBarcode(item);
-           const matchedUnit = itemBc ? barcodeUnitMap.get(itemBc) : undefined;
-           if (item.frontendPrice !== undefined && item.frontendPrice <= 0) {
-             throw new Error(`Invalid price for item ${item.productId}: price must be greater than 0.`);
-           }
-           resolvedBasePrice =
-             (matchedUnit && Number(matchedUnit.sellingPrice) > 0 ? Number(matchedUnit.sellingPrice) : undefined) ??
-             item.frontendPrice ??
-             (design?.basePrice ? Number(design.basePrice) : 0);
-           if (payload.type !== 'QUOTE' && Number(resolvedBasePrice) <= 0) {
-             throw new Error(`Invalid price for item ${item.productId}: price must be greater than 0.`);
-           }
-         }
+        const hasPermittedOverride = Boolean(
+          context.canOverridePrice &&
+          item.overridePrice !== undefined &&
+          context.source !== OrderSource.WEBSITE
+        );
 
-         product = {
-            id: item.productId,
-            name: design?.name || item.designName || defaultItemName,
-            basePrice: resolvedBasePrice,
-            weightConfig: design?.weightConfig || null,
-            availableForSale: true,
-            isArchived: false,
-            thumbnail: design?.imageUrl || item.designImageUrl || null,
-            requiredVendors: autoRequiredVendors
-         } as any
+        let resolvedBasePrice: number | any;
+        if (context.source === OrderSource.WEBSITE) {
+          resolvedBasePrice = design?.basePrice || 0;
+        } else if (item.productId === 'brownie-piece') {
+          if (hasPermittedOverride) {
+            resolvedBasePrice = Math.max(0, Number(item.overridePrice));
+          } else {
+            if (item.frontendPrice !== undefined && item.frontendPrice <= 0) {
+              throw new Error('Invalid price for item brownie-piece: price must be greater than 0.');
+            }
+            // Enforce authoritative tray piecePrice when overridePrice is not explicitly provided
+            resolvedBasePrice = activeBrowniePiecePrice ?? 80;
+          }
+        } else if (hasPermittedOverride) {
+          resolvedBasePrice = Math.max(0, Number(item.overridePrice));
+        } else {
+          const itemBc = extractItemBarcode(item);
+          const matchedUnit = itemBc ? barcodeUnitMap.get(itemBc) : undefined;
+          if (item.frontendPrice !== undefined && item.frontendPrice <= 0) {
+            throw new Error(`Invalid price for item ${item.productId}: price must be greater than 0.`);
+          }
+          resolvedBasePrice =
+            (matchedUnit && Number(matchedUnit.sellingPrice) > 0 ? Number(matchedUnit.sellingPrice) : undefined) ??
+            item.frontendPrice ??
+            (design?.basePrice ? Number(design.basePrice) : 0);
+          if (payload.type !== 'QUOTE' && Number(resolvedBasePrice) <= 0) {
+            throw new Error(`Invalid price for item ${item.productId}: price must be greater than 0.`);
+          }
+        }
+
+        product = {
+          id: item.productId,
+          name: design?.name || item.designName || defaultItemName,
+          basePrice: resolvedBasePrice,
+          weightConfig: design?.weightConfig || null,
+          availableForSale: true,
+          isArchived: false,
+          thumbnail: design?.imageUrl || item.designImageUrl || null,
+          requiredVendors: autoRequiredVendors
+        } as any
       }
 
       if (!product || !product.availableForSale || product.isArchived) {
@@ -424,7 +425,7 @@ export class StorefrontEngine {
               usedWeightConfig = true;
             }
           }
-        } catch(e) {}
+        } catch (e) { }
       }
 
       if (!usedWeightConfig) {
@@ -436,7 +437,7 @@ export class StorefrontEngine {
           "7": 6600, "7.5": 7000, "8": 7450, "8.5": 7900, "9": 8300,
           "9.5": 8750, "10": 9200,
         };
-        
+
         let scale = 1;
         const weightStr = item.weight.toString();
         if (basePricesByWeight[weightStr]) {
@@ -445,7 +446,7 @@ export class StorefrontEngine {
           // Fallback linear scaling
           scale = item.weight / 0.5;
         }
-        
+
         unitPrice = Number(product.basePrice) * scale;
       }
 
@@ -473,7 +474,7 @@ export class StorefrontEngine {
 
       const lineTotal = unitPrice * item.quantity
       subtotal += lineTotal
-      
+
       // Calculate tax as INCLUSIVE (frontend prices already include tax)
       const lineTax = (lineTotal * gstRate) / (100 + gstRate)
       totalTax += lineTax
@@ -483,7 +484,7 @@ export class StorefrontEngine {
       // Vendor tasks are a back-office concern — only POS / admin staff trigger them explicitly.
       const parentItemId = crypto.randomUUID()
       const isWebsiteOrder = context.source === OrderSource.WEBSITE
-      
+
       const dbRequiredVendors = isWebsiteOrder ? [] : ((product as any)?.requiredVendors || [])
       const itemRequiredVendors = isWebsiteOrder ? [] : ((item as any).requiredVendors || [])
       const mergedRequiredVendors = Array.from(new Set([...dbRequiredVendors, ...itemRequiredVendors]))
@@ -827,6 +828,11 @@ export class StorefrontEngine {
               return 'PENDING';
             };
 
+            // Explicit Pending / Pay Later POS order: record ₹0 paid upfront so full amount stays as Pending Balance
+            if (payload.isPendingPayment) {
+              return {};
+            }
+
             if (payload.payments && payload.payments.length > 0) {
               const paymentsData = payload.payments.map(p => {
                 const status = getInitialStatus(p.method);
@@ -837,7 +843,7 @@ export class StorefrontEngine {
                   status
                 };
               });
-              
+
               const ledgerEntriesData = paymentsData
                 .filter(p => p.status === 'SUCCESS')
                 .map(p => ({
@@ -962,8 +968,8 @@ export class StorefrontEngine {
               context.canOverridePrice && item.overridePrice !== undefined
                 ? Math.max(0, Number(item.overridePrice))
                 : Number(unit.sellingPrice) > 0
-                ? Number(unit.sellingPrice)
-                : Math.max(0, Number((item as any).frontendPrice || 0));
+                  ? Number(unit.sellingPrice)
+                  : Math.max(0, Number((item as any).frontendPrice || 0));
 
             const unitUpdate = await tx.inventoryUnit.updateMany({
               where: { id: unit.id, status: 'IN_STOCK' },
@@ -994,8 +1000,8 @@ export class StorefrontEngine {
         }
 
         // 2. Brownie Piece Deduction (Multi-tray FIFO across active BrownieTrays at this branch)
-        const isBrownie = item.productId === 'brownie-piece' || 
-          item.productId.includes('brownie') || 
+        const isBrownie = item.productId === 'brownie-piece' ||
+          item.productId.includes('brownie') ||
           (item.notes && item.notes.toLowerCase().includes('brownie'));
 
         if (isBrownie && !barcodeText) {
@@ -1165,11 +1171,11 @@ export class StorefrontEngine {
       io.to('admin_global').emit('order_created');
 
       if (order.isFarDistance) {
-        const alertPayload = { 
-          orderId: order.id, 
-          orderNumber: order.orderNumber, 
-          distanceKm: order.deliveryDistanceKm, 
-          branchId: order.branchId 
+        const alertPayload = {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          distanceKm: order.deliveryDistanceKm,
+          branchId: order.branchId
         };
         // Emit to kitchen and delivery of that branch, plus global admins
         io.to(`branch_${order.branchId}_kitchen`).emit('far_distance_alert', alertPayload);

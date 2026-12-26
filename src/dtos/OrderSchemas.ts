@@ -50,7 +50,7 @@ export const PosCheckoutSchema = z.object({
   branchId: z.string().optional(), // Inferred from role, but DTO can accept it for explicit passing
   items: z.array(PosCheckoutItemSchema).min(1, 'Order must contain at least one item'),
   payments: z.array(PosCheckoutPaymentSchema).optional().default([]),
-  paymentType: z.enum(['FULL', 'PARTIAL']).optional().default('FULL'),
+  paymentType: z.enum(['FULL', 'PARTIAL', 'PENDING']).optional().default('FULL'),
   targetDate: z.string().optional(),
   discountCode: z.string().optional(),
   overrideDiscount: z.number().optional(),
