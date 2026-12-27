@@ -8,6 +8,7 @@ import NumberTicker from "@/components/magicui/NumberTicker";
 import { toBranchId, toBranchShortName } from "@/lib/branches";
 import { checkOrderVendorSla } from "@/lib/vendorSla";
 import { getISTDateKey, shiftISTDateKey, formatTime, formatDate } from "@/lib/formatTime";
+import { OrderEditModal } from "@/components/sales/OrderEditModal";
 import { useState, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import useSWR from "swr";
@@ -36,6 +37,7 @@ export default function SalesOverviewPage() {
 
   // Inline payment & discount collection state
   const [collectingId, setCollectingId] = useState<string | null>(null);
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>("");
   const [discountAmount, setDiscountAmount] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
@@ -501,7 +503,15 @@ export default function SalesOverviewPage() {
                         className="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0"
                         title="Edit / Add Discount"
                       >
-                        🏷️ Discount
+                        🏷️ Disc
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingOrder(order)}
+                        className="px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0"
+                        title="Edit Order (Date, Time, Flavour, Weight, Notes)"
+                      >
+                        ✏️ Edit
                       </button>
                     </div>
                   )}
@@ -717,6 +727,23 @@ export default function SalesOverviewPage() {
           </a>
         </div>
       </motion.div>
+
+      {/* Full Order Edit Modal */}
+      {editingOrder && (
+        <OrderEditModal
+          order={editingOrder}
+          onClose={() => setEditingOrder(null)}
+          onSuccess={async () => {
+            setEditingOrder(null);
+            setPaymentToast("Order updated successfully!");
+            setTimeout(() => setPaymentToast(null), 3000);
+            await refetchOrders();
+            if (dateFilter === "PICK_DATE") {
+              await mutatePickedDate();
+            }
+          }}
+        />
+      )}
 
     </motion.div>
   );

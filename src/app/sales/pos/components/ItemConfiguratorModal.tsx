@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useQuery } from "@tanstack/react-query"
 import { fetchClient } from "@/lib/api/client"
 import { ALL_FLAVOURS, getFlavourSurcharge } from "@/lib/flavours"
+import { SearchableFlavourPicker } from "@/components/ui/SearchableFlavourPicker"
 import CloudinaryUploader from "@/components/ui/CloudinaryUploader"
 import { isFlowerOrBouquetItem, isHotBakeOrSavouriesItem } from "@/lib/itemUtils"
 
@@ -208,22 +209,19 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
                 )}
               </div>
 
-              {/* Flavor (Only for Cakes) */}
+              {/* Flavor (Only for Cakes) — Searchable so typing e.g. "swiss" filters instantly */}
               {isCake && (
                 <div className="space-y-1.5">
                   <label className="text-sm font-bold text-rose-600">Flavor *</label>
-                  <select
+                  <SearchableFlavourPicker
                     value={flavor}
-                    onChange={e => { setFlavor(e.target.value); setFlavorError(false); }}
-                    className={`w-full p-2.5 bg-background border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${flavorError ? 'border-rose-500 ring-2 ring-rose-500/20' : 'border-input'}`}
-                  >
-                    <option value="" disabled>Select a Flavor (Required)</option>
-                    {ALL_FLAVOURS.map((f, i) => (
-                      <option key={`${f.id}-${i}`} value={f.name}>
-                        {f.name} {f.surchargePerHalfKg ? `(+₹${f.surchargePerHalfKg}/500g)` : ""}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => {
+                      setFlavor(val);
+                      setFlavorError(false);
+                    }}
+                    hasError={flavorError}
+                    placeholder="Type flavour (e.g. Swiss, Truffle, Rasmalai)..."
+                  />
                   {flavorError && <p className="text-[10px] text-rose-600 font-bold">Please select a flavor before adding to cart.</p>}
                 </div>
               )}

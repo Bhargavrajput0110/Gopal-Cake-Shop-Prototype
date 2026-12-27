@@ -44,9 +44,13 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 })
     }
 
-    const lockedStatuses = ['CHEF_ACCEPTED','MAKING','DECORATING','READY_FOR_PICKUP','PENDING_ASSIGNMENT','ASSIGNED_TO_DRIVER','PICKED_UP','ON_THE_WAY','DELIVERED','COMPLETED','CANCELLED'];
+    // Allow ADMIN & MANAGER to edit any non-cancelled order (even after chef accepted/ready);
+    // allow SALESPERSON to edit any active order before completion/delivery/cancellation.
+    const lockedStatuses = ['ADMIN', 'MANAGER'].includes(role)
+      ? ['CANCELLED']
+      : ['DELIVERED', 'COMPLETED', 'CANCELLED'];
     if (lockedStatuses.includes(existingOrder.status)) {
-      return NextResponse.json({ error: 'Order is locked and cannot be edited. A chef has already accepted it.' }, { status: 400 })
+      return NextResponse.json({ error: `Order is ${existingOrder.status.toLowerCase()} and cannot be edited.` }, { status: 400 })
     }
 
     // Validate & normalize customerPhone if provided
@@ -74,6 +78,17 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       if (new Date(updates.timeTarget).getTime() !== new Date(existingOrder.targetDate).getTime()) {
         changes.targetDate = { old: existingOrder.targetDate, new: new Date(updates.timeTarget) }
       }
+    }
+
+    if (updates.deliveryType !== undefined) {
+      const nextDeliveryType = String(updates.deliveryType).toUpperCase();
+      if ((nextDeliveryType === 'PICKUP' || nextDeliveryType === 'DELIVERY') && nextDeliveryType !== existingOrder.deliveryType) {
+        changes.deliveryType = { old: existingOrder.deliveryType, new: nextDeliveryType };
+      }
+    }
+
+    if (updates.deliveryAddress !== undefined && updates.deliveryAddress !== existingOrder.deliveryAddress) {
+      changes.deliveryAddress = { old: existingOrder.deliveryAddress, new: updates.deliveryAddress };
     }
 
     // Process Customer Details
@@ -110,12 +125,70 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       }
     }
 
-    // Process Items Media
+    // Process Items (weight, flavor, messageOnCake, quantity, notes, productName + media)
     if (updates.items && Array.isArray(updates.items)) {
       for (const updatedItem of updates.items) {
         if (!updatedItem.id) continue;
         const existingItem = existingOrder.items.find(i => i.id === updatedItem.id);
         if (existingItem) {
+          const itemUpdateData: Record<string, any> = {};
+
+          if (updatedItem.weight !== undefined) {
+            const rawW = String(updatedItem.weight).trim().toLowerCase();
+            let parsedWeight: number | null = null;
+            if (rawW === '' || rawW === '0') {
+              parsedWeight = 0;
+            } else if (rawW.includes('g') && !rawW.includes('kg')) {
+              const g = parseFloat(rawW);
+              if (Number.isFinite(g) && g >= 0) parsedWeight = g / 1000;
+            } else {
+              const kg = parseFloat(rawW);
+              if (Number.isFinite(kg) && kg >= 0) parsedWeight = kg;
+            }
+            if (parsedWeight !== null && parsedWeight !== Number(existingItem.weight || 0)) {
+              itemUpdateData.weight = parsedWeight;
+              changes[`item_${existingItem.id}_weight`] = { old: existingItem.weight, new: parsedWeight };
+            }
+          }
+
+          if (updatedItem.flavor !== undefined && updatedItem.flavor !== (existingItem.flavor || '')) {
+            itemUpdateData.flavor = updatedItem.flavor || null;
+            changes[`item_${existingItem.id}_flavor`] = { old: existingItem.flavor, new: updatedItem.flavor };
+          }
+
+          if (updatedItem.messageOnCake !== undefined && updatedItem.messageOnCake !== (existingItem.messageOnCake || '')) {
+            itemUpdateData.messageOnCake = updatedItem.messageOnCake || null;
+            changes[`item_${existingItem.id}_messageOnCake`] = { old: existingItem.messageOnCake, new: updatedItem.messageOnCake };
+          }
+
+          if (updatedItem.notes !== undefined && updatedItem.notes !== (existingItem.notes || '')) {
+            itemUpdateData.notes = updatedItem.notes || null;
+            changes[`item_${existingItem.id}_notes`] = { old: existingItem.notes, new: updatedItem.notes };
+          }
+
+          if (updatedItem.qty !== undefined || updatedItem.quantity !== undefined) {
+            const nextQty = Number(updatedItem.qty ?? updatedItem.quantity);
+            if (Number.isFinite(nextQty) && nextQty >= 1 && nextQty !== existingItem.quantity) {
+              itemUpdateData.quantity = Math.floor(nextQty);
+              changes[`item_${existingItem.id}_quantity`] = { old: existingItem.quantity, new: Math.floor(nextQty) };
+            }
+          }
+
+          if (updatedItem.productName !== undefined || updatedItem.name !== undefined) {
+            const nextName = String(updatedItem.productName ?? updatedItem.name).trim();
+            if (nextName && nextName !== existingItem.productName) {
+              itemUpdateData.productName = nextName;
+              changes[`item_${existingItem.id}_productName`] = { old: existingItem.productName, new: nextName };
+            }
+          }
+
+          if (Object.keys(itemUpdateData).length > 0) {
+            await prisma.orderItem.update({
+              where: { id: existingItem.id },
+              data: itemUpdateData,
+            });
+          }
+
           // Check for referenceImages
           const existingRefs = existingItem.media.filter(m => m.type === 'REFERENCE').map(m => m.url);
           const newRefs = sanitizeMediaUrls(updatedItem.referenceImages);
@@ -184,6 +257,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       data: {
         customerNotes: updates.customerInstructions !== undefined ? updates.customerInstructions : undefined,
         targetDate: updates.timeTarget !== undefined && updates.timeTarget !== null ? new Date(updates.timeTarget) : undefined,
+        deliveryType:
+          updates.deliveryType && ['PICKUP', 'DELIVERY'].includes(String(updates.deliveryType).toUpperCase())
+            ? (String(updates.deliveryType).toUpperCase() as any)
+            : undefined,
+        deliveryAddress: updates.deliveryAddress !== undefined ? updates.deliveryAddress : undefined,
         subtotal: newSubtotal !== undefined ? newSubtotal : undefined,
         totalAmount: newTotal !== undefined ? newTotal : undefined,
       }

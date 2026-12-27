@@ -3,7 +3,7 @@ import { Order, useOrders } from "@/context/OrderContext";
 import { CloseSquare, Save2 } from "iconsax-react";
 import { motion } from "framer-motion";
 import CloudinaryUploader from "@/components/ui/CloudinaryUploader";
-import { ALL_FLAVOURS } from "@/lib/flavours";
+import { SearchableFlavourPicker } from "@/components/ui/SearchableFlavourPicker";
 import { isPieceOrNonWeightItem } from "@/lib/itemUtils";
 
 interface OrderEditModalProps {
@@ -30,15 +30,26 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
   const [timeTarget, setTimeTarget] = useState(formatForInput(order.timeTarget));
   const [customerInstructions, setCustomerInstructions] = useState(order.customerInstructions || "");
 
+  // ── Delivery Type & Address ───────────────────────────────────────────────
+  const [deliveryType, setDeliveryType] = useState<"PICKUP" | "DELIVERY">(
+    String(order.orderType || "pickup").toUpperCase() === "DELIVERY" ? "DELIVERY" : "PICKUP"
+  );
+  const [deliveryAddress, setDeliveryAddress] = useState(
+    order.deliveryAddress || order.delivery?.address || ""
+  );
+
   // ── Pricing ───────────────────────────────────────────────────────────────
   const [grandTotal, setGrandTotal] = useState(order.grandTotal || 0);
 
-  // ── Per-item edits (weight, flavor, message on cake) ──────────────────────
+  // ── Per-item edits (name, qty, weight, flavor, message on cake, notes) ────
   const [itemEdits, setItemEdits] = useState(
     (order.items || []).map(item => ({
+      name: item.name || "",
+      qty: item.qty || 1,
       weight: (item as any).weight || "",
       flavor: (item as any).flavor || "",
       messageOnCake: (item as any).messageOnCake || "",
+      notes: (item as any).notes || "",
     }))
   );
 
@@ -59,6 +70,12 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
     if (customerPhone !== order.customerPhone) updates.customerPhone = customerPhone;
     if (customerInstructions !== (order.customerInstructions || "")) updates.customerInstructions = customerInstructions;
 
+    const origDeliveryType = String(order.orderType || "pickup").toUpperCase() === "DELIVERY" ? "DELIVERY" : "PICKUP";
+    if (deliveryType !== origDeliveryType) (updates as any).deliveryType = deliveryType;
+    if (deliveryAddress !== (order.deliveryAddress || order.delivery?.address || "")) {
+      updates.deliveryAddress = deliveryAddress;
+    }
+
     if (timeTarget) {
       const newTime = new Date(timeTarget).toISOString();
       if (newTime !== order.timeTarget) updates.timeTarget = newTime;
@@ -73,14 +90,17 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
       updates.pendingBalance = Math.max(0, grandTotal - (order.advancePaid || 0));
     }
 
-    // Per-item changes (weight, flavor, messageOnCake, images)
+    // Per-item changes (name, qty, weight, flavor, messageOnCake, notes, images)
     const itemsChanged = order.items?.some((item, idx) => {
       const edit = itemEdits[idx];
       const img = itemImages[idx];
       return (
+        item.name !== edit.name ||
+        item.qty !== edit.qty ||
         (item as any).weight !== edit.weight ||
         (item as any).flavor !== edit.flavor ||
         (item as any).messageOnCake !== edit.messageOnCake ||
+        (item as any).notes !== edit.notes ||
         JSON.stringify(item.referenceImages || []) !== JSON.stringify(img?.referenceImages || []) ||
         JSON.stringify(item.printImages || []) !== JSON.stringify(img?.printImages || [])
       );
@@ -89,9 +109,12 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
     if (itemsChanged && order.items) {
       updates.items = order.items.map((item, idx) => ({
         ...item,
-        weight: itemEdits[idx]?.weight || (item as any).weight,
-        flavor: itemEdits[idx]?.flavor || (item as any).flavor,
+        name: itemEdits[idx]?.name || item.name,
+        qty: Math.max(1, Number(itemEdits[idx]?.qty) || item.qty || 1),
+        weight: itemEdits[idx]?.weight ?? (item as any).weight,
+        flavor: itemEdits[idx]?.flavor ?? (item as any).flavor,
         messageOnCake: itemEdits[idx]?.messageOnCake,
+        notes: itemEdits[idx]?.notes,
         referenceImages: itemImages[idx]?.referenceImages || [],
         printImages: itemImages[idx]?.printImages || [],
       })) as any;
@@ -178,16 +201,44 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
             <p className="text-xs font-black uppercase tracking-widest text-[#C5A059]">Cake Details</p>
             {order.items?.map((item, idx) => (
               <div key={idx} className="space-y-3 p-4 border rounded-xl bg-gray-50">
-                <p className="text-sm font-black text-gray-900">📦 {item.name}</p>
+                <div className="flex gap-2 items-end">
+                  <div className="flex-1">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Item Name</label>
+                    <input
+                      type="text"
+                      value={itemEdits[idx]?.name || ""}
+                      onChange={(e) => {
+                        const next = [...itemEdits];
+                        next[idx] = { ...next[idx], name: e.target.value };
+                        setItemEdits(next);
+                      }}
+                      className="w-full border border-border rounded-lg px-3 py-2 text-sm font-black text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+                    />
+                  </div>
+                  <div className="w-20">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Qty</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={itemEdits[idx]?.qty || 1}
+                      onChange={(e) => {
+                        const next = [...itemEdits];
+                        next[idx] = { ...next[idx], qty: Math.max(1, parseInt(e.target.value, 10) || 1) };
+                        setItemEdits(next);
+                      }}
+                      className="w-full border border-border rounded-lg px-2.5 py-2 text-sm font-black text-center bg-white focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+                    />
+                  </div>
+                </div>
 
-                {/* Weight + Flavor side by side (only for cakes) */}
+                {/* Weight + Searchable Flavor (only for cakes) */}
                 {!isPieceOrNonWeightItem(item) && (
-                  <div className="flex gap-3">
-                    <div className="flex-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
                       <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">Weight (kg)</label>
                       <input
                         type="text"
-                        placeholder="e.g. 1, 1.5, 2"
+                        placeholder="e.g. 0.5, 1, 1.5, 2"
                         value={itemEdits[idx]?.weight || ""}
                         onChange={(e) => {
                           const next = [...itemEdits];
@@ -197,24 +248,19 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
                         className="w-full border border-border rounded-lg px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#C5A059] bg-white"
                       />
                     </div>
-                    <div className="flex-1">
-                      <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">Flavor</label>
-                      <select
+                    <div>
+                      <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">Flavor (Search)</label>
+                      <SearchableFlavourPicker
                         value={itemEdits[idx]?.flavor || ""}
-                        onChange={(e) => {
+                        onChange={(val) => {
                           const next = [...itemEdits];
-                          next[idx] = { ...next[idx], flavor: e.target.value };
+                          next[idx] = { ...next[idx], flavor: val };
                           setItemEdits(next);
                         }}
-                        className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A059] bg-white"
-                      >
-                        <option value="">Standard Flavor</option>
-                        {ALL_FLAVOURS.map((f, i) => (
-                          <option key={`${f.id}-${i}`} value={f.name}>
-                            {f.name} {f.surchargePerHalfKg ? `(+₹${f.surchargePerHalfKg}/500g)` : ""}
-                          </option>
-                        ))}
-                      </select>
+                        allowEmpty={true}
+                        emptyLabel="Standard Flavor"
+                        placeholder="Type flavour (e.g. Swiss)..."
+                      />
                     </div>
                   </div>
                 )}
@@ -229,6 +275,22 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
                     onChange={(e) => {
                       const next = [...itemEdits];
                       next[idx] = { ...next[idx], messageOnCake: e.target.value };
+                      setItemEdits(next);
+                    }}
+                    className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A059] bg-white"
+                  />
+                </div>
+
+                {/* Item Notes */}
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">Item / Kitchen Note</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Less cream, blue ki jagah pink..."
+                    value={itemEdits[idx]?.notes || ""}
+                    onChange={(e) => {
+                      const next = [...itemEdits];
+                      next[idx] = { ...next[idx], notes: e.target.value };
                       setItemEdits(next);
                     }}
                     className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A059] bg-white"
@@ -268,9 +330,45 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
             ))}
           </div>
 
-          {/* ── TIMING ── */}
+          {/* ── TIMING & DELIVERY ── */}
           <div className="space-y-4 border-t pt-4">
-            <p className="text-xs font-black uppercase tracking-widest text-[#C5A059]">Timing & Notes</p>
+            <p className="text-xs font-black uppercase tracking-widest text-[#C5A059]">Delivery, Timing & Notes</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setDeliveryType("PICKUP")}
+                className={`flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                  deliveryType === "PICKUP"
+                    ? "bg-[#3E2723] text-white border-[#3E2723]"
+                    : "bg-gray-50 text-gray-600 border-border hover:bg-gray-100"
+                }`}
+              >
+                🛍️ Store Pickup
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeliveryType("DELIVERY")}
+                className={`flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-wider border transition-all cursor-pointer ${
+                  deliveryType === "DELIVERY"
+                    ? "bg-[#3E2723] text-white border-[#3E2723]"
+                    : "bg-gray-50 text-gray-600 border-border hover:bg-gray-100"
+                }`}
+              >
+                🛵 Home Delivery
+              </button>
+            </div>
+            {deliveryType === "DELIVERY" && (
+              <div>
+                <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">Delivery Address</label>
+                <textarea
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  rows={2}
+                  placeholder="Full delivery address..."
+                  className="w-full border border-border rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A059] bg-gray-50/50 resize-none"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-xs font-black uppercase tracking-widest text-muted-foreground mb-1">Target Delivery / Pickup Time</label>
               <input
