@@ -80,7 +80,14 @@ export function isHotBakeOrSavouriesItem(item: ItemLike | null | undefined): boo
   if (catName.includes('hot bake') || catName.includes('savouries') || catName.includes('puff')) return true;
   if (name.includes('puff') || name.includes('bake') || name.includes('samosa') || name.includes('patty')) return true;
   if (!name.includes('cake') && !catName.includes('cake')) {
-    if (name.includes('bread') || name.includes('biscuit') || name.includes('bun') || name.includes('pizza')) return true;
+    if (
+      name.includes('bread') || name.includes('biscuit') || name.includes('bun') || name.includes('pizza') ||
+      name.includes('soupstick') || name.includes('panini') || name.includes('khari') || name.includes('toast') ||
+      name.includes('makhaniya') || name.includes('nankhatai') || name.includes('lavash') || name.includes('vol-au-vent') ||
+      name.includes('cream roll') || name.includes('butter roll') || name.includes('box roll') || name.includes('falafel') ||
+      name.includes('bruschetta') || name.includes('kulcha') || name.includes('frankie') || name.includes('nachos') ||
+      name.includes('paratha') || name.includes('pav') || name.includes('loaf') || name.includes('pita') || name.includes('bakery point')
+    ) return true;
     if (catName.includes('bread') || catName.includes('biscuit') || catName.includes('bun') || catName.includes('pizza')) return true;
   }
   if (variant === 'piece') return true;

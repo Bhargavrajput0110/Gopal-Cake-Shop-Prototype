@@ -45,7 +45,7 @@ export default function POSPage() {
     queryKey: ['pos-products'],
     queryFn: async () => {
       try {
-        const res = await fetchClient<any>('/products')
+        const res = await fetchClient<any>('/products?limit=250')
         const payload = res.data || res;
         const items = payload.items || payload;
         const filtered = (Array.isArray(items) ? items : []).filter((p: any) => p.availableForSale !== false && !p.isArchived);

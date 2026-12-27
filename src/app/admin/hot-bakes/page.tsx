@@ -28,6 +28,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { MediaGallery } from "@/components/admin/media/MediaGallery";
 import CloudinaryUploader from "@/components/ui/CloudinaryUploader";
 import { QuickInwardStockModal, StockBranchOption } from "@/components/admin/inventory/QuickInwardStockModal";
+import { HOT_BAKE_GROUPS, HotBakeGroup, getHotBakeGroup } from "@/lib/hotBakesGroups";
 import { motion, AnimatePresence } from "framer-motion";
 
 // Known canonical category ID for Hot Bakes
@@ -56,6 +57,7 @@ export default function HotBakesAdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState<HotBakeGroup>("All");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
 
@@ -142,7 +144,7 @@ export default function HotBakesAdminPage() {
       }
 
       // Query products for this category
-      const res = await fetch(`/api/v1/products?categoryId=${catId}&limit=100`);
+      const res = await fetch(`/api/v1/products?categoryId=${catId}&limit=200`);
       if (!res.ok) throw new Error("Failed to load Hot Bakes products");
       
       const data = await res.json();
@@ -204,9 +206,12 @@ export default function HotBakesAdminPage() {
         (statusFilter === "active" && p.availableForSale) ||
         (statusFilter === "inactive" && !p.availableForSale);
 
-      return matchesSearch && matchesStatus;
+      const matchesGroup =
+        groupFilter === "All" || getHotBakeGroup(p.name, p.description) === groupFilter;
+
+      return matchesSearch && matchesStatus && matchesGroup;
     });
-  }, [products, searchQuery, statusFilter]);
+  }, [products, searchQuery, statusFilter, groupFilter]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -501,6 +506,27 @@ export default function HotBakesAdminPage() {
             {stockSummary.hotBakesTotalInStock} <span className="text-xs font-bold text-amber-700">pcs ({stockSummary.hotBakesActiveBatches} batches)</span>
           </div>
         </div>
+      </div>
+
+      {/* Easy-Wording Group Filter Pills */}
+      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+        {HOT_BAKE_GROUPS.map((grp) => {
+          const count = grp === "All" ? products.length : products.filter((p) => getHotBakeGroup(p.name, p.description) === grp).length;
+          return (
+            <button
+              key={grp}
+              type="button"
+              onClick={() => setGroupFilter(grp)}
+              className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${
+                groupFilter === grp
+                  ? "bg-[#3E2723] text-white border-[#3E2723] shadow-xs"
+                  : "bg-white text-[#3E2723]/80 border-black/10 hover:bg-amber-50"
+              }`}
+            >
+              {grp} ({count})
+            </button>
+          );
+        })}
       </div>
 
       {/* Search & Filter Toolbar */}

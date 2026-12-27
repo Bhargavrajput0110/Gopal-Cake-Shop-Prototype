@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react"
 import { QuickBuyForm } from "@/components/menu/QuickBuyForm"
 import { useCart } from "@/context/CartContext"
 import { toBranchId } from "@/lib/branches"
+import { HOT_BAKE_GROUPS, HotBakeGroup, getHotBakeGroup, getHotBakeIcon } from "@/lib/hotBakesGroups"
 import { getOptimizedImageUrl } from "@/lib/media/optimizeMedia"
 
 type Product = {
@@ -45,6 +46,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
   const [selectedCategory, setSelectedCategory] = React.useState<string | null>(null)
   const [selectedProduct, setSelectedProduct] = React.useState<any>(null)
   const [addedNotice, setAddedNotice] = React.useState<string | null>(null)
+  const [hotBakeGroup, setHotBakeGroup] = React.useState<HotBakeGroup>("All")
   const [hotBakeStockMap, setHotBakeStockMap] = React.useState<Record<string, { total: number; byBranch: Record<string, number> }>>({})
 
   const activeUserBranchId = (session?.user as any)?.branchId as string | undefined
@@ -117,9 +119,9 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
         id: `hot-bake-${slug}`,
         catalogProductId: p.id,
         name: p.name,
-        price: Number(p.basePrice ?? p.price ?? 30),
-        icon: k.includes('bread') ? '🥖' : k.includes('brownie') ? '🍫' : '🥐',
-        category: 'Hot Bakes',
+        price: Number(p.basePrice ?? p.price ?? 0),
+        icon: getHotBakeIcon(p.name),
+        category: getHotBakeGroup(p.name),
         variant: 'Piece',
         notes: `[HOT_BAKE:${p.name}]`,
       })
@@ -330,8 +332,33 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                 )}
               </div>
               
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-                {quickCounterItems.map((item) => {
+              {/* Easy-Wording Group Pills for Instant Counter Bakes */}
+              <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2 scrollbar-hide">
+                {HOT_BAKE_GROUPS.map((grp) => (
+                  <button
+                    key={grp}
+                    type="button"
+                    onClick={() => setHotBakeGroup(grp)}
+                    className={`px-3 py-1 rounded-full text-[10px] font-black whitespace-nowrap border transition-all ${
+                      hotBakeGroup === grp
+                        ? "bg-amber-600 text-white border-amber-600 shadow-2xs"
+                        : "bg-white text-amber-900 border-amber-200 hover:bg-amber-100"
+                    }`}
+                  >
+                    {grp}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 max-h-[260px] overflow-y-auto pr-1">
+                {quickCounterItems
+                  .filter((item) => {
+                    const q = search.trim().toLowerCase()
+                    const matchesSearch = !q || item.name.toLowerCase().includes(q)
+                    const matchesGrp = hotBakeGroup === "All" || item.category === hotBakeGroup || getHotBakeGroup(item.name) === hotBakeGroup
+                    return matchesSearch && matchesGrp
+                  })
+                  .map((item) => {
                   const stockInfo = item.catalogProductId ? hotBakeStockMap[item.catalogProductId] : undefined
                   const branchStock = stockInfo
                     ? (activeCanonBranch ? (stockInfo.byBranch[activeCanonBranch] || 0) : stockInfo.total)
@@ -407,7 +434,14 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                   Sends directly to Warasiya Hot Bakes Chefs (auto driver transfer when Ready) • Does not deduct branch counter inventory
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {hotBakeProducts.map(product => (
+                  {hotBakeProducts
+                    .filter((p) => {
+                      const q = search.trim().toLowerCase()
+                      const matchesSearch = !q || p.name.toLowerCase().includes(q)
+                      const matchesGrp = hotBakeGroup === "All" || getHotBakeGroup(p.name) === hotBakeGroup
+                      return matchesSearch && matchesGrp
+                    })
+                    .map(product => (
                     <button
                       key={product.id}
                       onClick={() => setSelectedProduct({
