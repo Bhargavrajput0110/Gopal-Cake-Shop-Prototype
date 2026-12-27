@@ -62,8 +62,8 @@ export const SALES_NAV_CONFIG: AppConfig = {
     {
       items: [
         { name: "Command Center",        href: "/sales",          icon: Activity },
-        { name: "All Orders",            href: "/sales/orders",   icon: ClipboardText },
-        { name: "Orders",                href: "/sales/pos",       icon: Shop },
+        { name: "Orders",                href: "/sales/orders",   icon: ClipboardText },
+        { name: "New Orders",            href: "/sales/pos",       icon: Shop },
         { name: "Purchase Bills",        href: "/sales/purchases", icon: Receipt21 },
         { name: "Live Inventory",        href: "/admin/inventory", icon: ScanBarcode },
         { name: "Delivery Assignment",   href: "/sales/delivery", icon: Car },
@@ -93,8 +93,8 @@ export const MANAGER_NAV_CONFIG: AppConfig = {
       label: "Sales Tasks",
       items: [
         { name: "Sales Overview",      href: "/sales",           icon: Activity },
-        { name: "All Orders",          href: "/sales/orders",    icon: ClipboardText },
-        { name: "Orders",              href: "/sales/pos",       icon: Shop },
+        { name: "Orders",              href: "/sales/orders",    icon: ClipboardText },
+        { name: "New Orders",          href: "/sales/pos",       icon: Shop },
         { name: "Delivery Assignment", href: "/sales/delivery",  icon: Car },
         { name: "Vendor Dispatch",     href: "/sales/vendors",   icon: TruckFast },
         { name: "Payments",            href: "/sales/payments",  icon: Card },

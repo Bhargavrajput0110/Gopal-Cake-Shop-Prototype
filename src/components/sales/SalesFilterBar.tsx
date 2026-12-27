@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { SearchNormal1, CloseSquare } from "iconsax-react";
 
-export const SALES_FILTERS = ["All", "Pending Payment", "Pending Verification", "Due Soon", "Issues", "Waiting for Chef", "In Kitchen", "Ready", "Delivery"];
+export const SALES_FILTERS = ["All", "Pending Orders", "Pending Payment", "Pending Verification", "Due Soon", "Issues", "Waiting for Chef", "In Kitchen", "Ready", "Delivery"];
 export const DATE_FILTERS = [
   { id: "today", label: "Today" },
   { id: "tomorrow", label: "Tomorrow" },
@@ -156,7 +156,7 @@ export function SalesFilterBar(props: SalesFilterBarProps = {}) {
               key={f} 
               type="button"
               onClick={() => handleStatusChange(f)}
-              className={`snap-start px-4 py-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-all duration-200 active:scale-95 touch-manipulation ${
+              className={`snap-start shrink-0 px-4 py-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-all duration-200 active:scale-95 touch-manipulation ${
                 isActive
                   ? "bg-[#3E2723] text-white shadow-md shadow-[#3E2723]/20 scale-100 ring-1 ring-[#3E2723]"
                   : "bg-black/[0.05] text-muted-foreground hover:bg-black/[0.08] hover:text-foreground"

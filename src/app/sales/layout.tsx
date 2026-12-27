@@ -28,8 +28,8 @@ function SalesLayoutInner({ children }: { children: React.ReactNode }) {
   const bottomNavItems = useMemo(() => {
     const items: { name: string; href: string; icon: any; exact?: boolean; granted?: boolean }[] = [
       { name: "Overview", href: "/sales", icon: Shop, exact: true },
-      { name: "All Orders", href: "/sales/orders", icon: ClipboardText },
-      { name: "Orders", href: "/sales/pos", icon: Monitor },
+      { name: "Orders", href: "/sales/orders", icon: ClipboardText },
+      { name: "New Orders", href: "/sales/pos", icon: Monitor },
       { name: "Purchases", href: "/sales/purchases", icon: Receipt21 },
       { name: "Delivery", href: "/sales/delivery", icon: Location },
       { name: "Vendors", href: "/sales/vendors", icon: Routing },

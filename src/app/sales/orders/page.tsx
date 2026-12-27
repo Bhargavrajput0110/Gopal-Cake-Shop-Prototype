@@ -177,7 +177,8 @@ function SalesDashboardContent() {
       }
 
       let statusParams = "";
-      if (effectiveFilter === "Pending Verification") statusParams = "NEW,QUOTE_DRAFT,QUOTE_SENT";
+      if (effectiveFilter === "Pending Orders") statusParams = "NEW,WAITING_FOR_CHEF";
+      else if (effectiveFilter === "Pending Verification") statusParams = "NEW,QUOTE_DRAFT,QUOTE_SENT";
       else if (effectiveFilter === "Waiting for Chef") statusParams = "WAITING_FOR_CHEF";
       else if (effectiveFilter === "In Kitchen") statusParams = "CHEF_ACCEPTED,MAKING,DECORATING";
       else if (effectiveFilter === "Ready") statusParams = "READY_FOR_PICKUP";
