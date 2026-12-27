@@ -1524,7 +1524,7 @@ export default function InventoryPage() {
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-md shadow-amber-600/20 transition-all active:scale-95"
               >
                 <AddCircle size={16} variant="Bold" color="currentColor" />
-                <span>Add Puffs</span>
+                <span>Add Hot Bakes</span>
               </button>
             )}
 
@@ -1583,7 +1583,7 @@ export default function InventoryPage() {
             >
               <span className="flex items-center gap-1 sm:gap-1.5 truncate">
                 <span>🥐</span>
-                <span className="truncate">Fresh Puffs</span>
+                <span className="truncate">Hot Bakes</span>
               </span>
               <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${activeTab === "HOT_BAKES" ? "bg-white/20 text-white" : "bg-[#FAF5EE] dark:bg-zinc-800 text-muted-foreground"}`}>
                 {batches.filter((b) => b.category === "HOT_BAKES").length}
@@ -2257,17 +2257,17 @@ export default function InventoryPage() {
             <div>
               <h3 className="font-black text-sm text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
                 <Flash color="currentColor" size={18} variant="Bold" />
-                <span>Quantity-Based Hot Bakes Tracking (No Barcodes Required)</span>
+                <span>Hot Bakes — Breads, Biscuits, Bun, Pizza &amp; Puffs</span>
               </h3>
               <p className="text-xs text-amber-800/80 dark:text-amber-400 mt-0.5">
-                Puffs and patties are sold quickly by quantity. When sales staff ring them up at POS, stock auto-deducts until 0.
+                Simple quantity tracking for Breads, Biscuits, Bun, Pizza &amp; Puffs (no barcode needed). Auto-deducts on POS sale.
               </p>
             </div>
             <button
               onClick={handleOpenHotBakes}
               className="px-4 py-2 bg-amber-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm hover:bg-amber-700 shrink-0"
             >
-              + Inward Puffs Batch
+              + Add Hot Bakes
             </button>
           </div>
 
@@ -2901,9 +2901,16 @@ export default function InventoryPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <label className="font-bold text-foreground block">Size / Weight</label>
+                  <label className="font-bold text-foreground block">
+                    {cakeShelfLifeDays === 3 || /tea\s*cake|dry\s*cake|muffin/i.test(itemTitle)
+                      ? "Tea Cake Size / Weight"
+                      : "Size / Weight"}
+                  </label>
                   <div className="flex flex-wrap gap-1.5">
-                    {["250g", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"].map((w) => (
+                    {(cakeShelfLifeDays === 3 || /tea\s*cake|dry\s*cake|muffin/i.test(itemTitle)
+                      ? ["250 gm", "Muffin", "500 gm", "1kg", "1.5 kg", "2kg"]
+                      : ["250g", "Muffin", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"]
+                    ).map((w) => (
                       <button
                         key={w}
                         type="button"
@@ -3032,7 +3039,7 @@ export default function InventoryPage() {
             <div className="flex items-center justify-between border-b border-border/50 pb-3 gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Flash color="currentColor" size={20} className="text-amber-600 shrink-0" variant="Bold" />
-                <h3 className="font-black text-base sm:text-lg text-foreground truncate">Inward Hot Bakes (Puffs)</h3>
+                <h3 className="font-black text-base sm:text-lg text-foreground truncate">Add Hot Bakes</h3>
               </div>
               <button
                 onClick={() => setShowHotBakesModal(false)}
@@ -3096,10 +3103,27 @@ export default function InventoryPage() {
                 </div>
               )}
 
-              <div>
-                <label className="font-bold text-foreground mb-1 block">Item Name</label>
+              <div className="space-y-1.5">
+                <label className="font-bold text-foreground block">Item Name</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {["Breads", "Biscuits", "Bun", "Pizza", "Puff"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setHotBakeName(preset)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${
+                        hotBakeName.toLowerCase() === preset.toLowerCase()
+                          ? "bg-amber-600 text-white border-amber-600"
+                          : "bg-amber-50/70 dark:bg-zinc-800 border-amber-200 dark:border-zinc-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
                 <input
                   type="text"
+                  placeholder="e.g. Breads, Biscuits, Bun, Pizza, Veg Puff"
                   value={hotBakeName}
                   onChange={(e) => setHotBakeName(e.target.value)}
                   className="w-full px-3 py-2 bg-secondary/40 border border-border rounded-xl text-foreground font-bold"
@@ -3188,7 +3212,7 @@ export default function InventoryPage() {
                   disabled={submitting}
                   className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold uppercase tracking-wider text-xs shadow-md active:scale-95 transition-all"
                 >
-                  {submitting ? "Saving..." : `Inward ${hotBakeQty} Puffs`}
+                  {submitting ? "Saving..." : `Add ${hotBakeQty} pcs`}
                 </button>
               </div>
             </form>
@@ -4327,9 +4351,9 @@ export default function InventoryPage() {
                 {eodStep === 1 && (
                   <div className="space-y-4 text-xs">
                     <div>
-                      <p className="font-bold text-foreground text-sm">Review Hot Bakes & Puffs Leftover</p>
+                      <p className="font-bold text-foreground text-sm">Review Hot Bakes Leftover</p>
                       <p className="text-muted-foreground text-[11px] mt-0.5">
-                        Choose what happens to unsold puffs at 10:30 PM counter close:
+                        Choose what happens to unsold Breads, Biscuits, Bun, Pizza &amp; Puffs at 10:30 PM counter close:
                       </p>
                     </div>
 

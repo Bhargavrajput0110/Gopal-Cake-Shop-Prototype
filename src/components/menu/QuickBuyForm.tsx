@@ -36,7 +36,21 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
     catName.includes('hot bakes') ||
     catName.includes('savouries') ||
     catName.includes('puff') ||
-    prodName.includes('puff')
+    prodName.includes('puff') ||
+    (!catName.includes('cake') && !prodName.includes('cake') && (
+      catName.includes('bread') || catName.includes('biscuit') || catName.includes('bun') || catName.includes('pizza') ||
+      prodName.includes('bread') || prodName.includes('biscuit') || prodName.includes('bun') || prodName.includes('pizza')
+    ))
+  );
+
+  const isTeaCake = Boolean(
+    catName.includes('tea cake') ||
+    catSlug.includes('tea-cake') ||
+    catName.includes('dry cake') ||
+    prodName.includes('tea cake') ||
+    prodName.includes('dry cake') ||
+    prodName.includes('mawa cake') ||
+    prodName.includes('muffin')
   );
 
   const isMerchandiseOrAccessory = Boolean(
@@ -44,8 +58,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
     catName.includes('accessories') ||
     catName.includes('merchandise') ||
     catName.includes('candle') ||
-    catName.includes('topper') ||
-    catName.includes('bread')
+    catName.includes('topper')
   );
 
   const isCake = !isFlowerOrBouquet && !isHotBake && !isMerchandiseOrAccessory;
@@ -60,16 +73,28 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
     };
   }, [isModal]);
   
-  let initialAvailableWeights = isCake 
-    ? [...WEIGHT_OPTIONS] 
-    : [{ value: isFlowerOrBouquet ? '1 Bouquet' : isHotBake ? 'Piece' : 'Unit', label: isFlowerOrBouquet ? 'Fresh Arrangement' : isHotBake ? '1 Piece' : '1 Unit' }];
-  let initialDefaultWeight = isCake ? "500g" : (isFlowerOrBouquet ? "1 Bouquet" : isHotBake ? "Piece" : "Unit");
+  const TEA_CAKE_WEIGHT_OPTIONS = [
+    { value: "250 gm", label: "250 gm" },
+    { value: "Muffin", label: "Muffin" },
+    { value: "500 gm", label: "500 gm" },
+    { value: "1kg", label: "1kg" },
+    { value: "1.5 kg", label: "1.5 kg" },
+    { value: "2kg", label: "2kg" },
+  ];
+
+  let initialAvailableWeights = isTeaCake
+    ? [...TEA_CAKE_WEIGHT_OPTIONS]
+    : isCake 
+      ? [...WEIGHT_OPTIONS] 
+      : [{ value: isFlowerOrBouquet ? '1 Bouquet' : isHotBake ? 'Piece' : 'Unit', label: isFlowerOrBouquet ? 'Fresh Arrangement' : isHotBake ? '1 Piece' : '1 Unit' }];
+  let initialDefaultWeight = isTeaCake ? "250 gm" : isCake ? "500g" : (isFlowerOrBouquet ? "1 Bouquet" : isHotBake ? "Piece" : "Unit");
   let wc: any = null;
   
   // Parse weight utility
   const parseWeight = (w: string) => {
     if (!w) return 0;
     const lower = String(w).toLowerCase();
+    if (lower.includes('muffin')) return 0.15;
     if (lower.includes('kg')) return parseFloat(lower) || 0;
     if (lower.includes('g')) return (parseFloat(lower) || 0) / 1000;
     const num = parseFloat(lower);
@@ -223,14 +248,16 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
       currentPrice = Number(selectedOption.price);
     } else if (!(wc && typeof wc === 'object' && Object.keys(wc).length > 0)) {
       const basePrices: Record<string, number> = {
-        "250g": 350, "500g": 600, "750g": 850, "1kg": 1100,
+        "muffin": 100,
+        "250g": 350, "250gm": 350, "500g": 600, "500gm": 600, "750g": 850, "1kg": 1100,
         "1.5kg": 1600, "2kg": 2100, "2.5kg": 2600, "3kg": 3000,
         "3.5kg": 3500, "4kg": 4000, "4.5kg": 4400, "5kg": 4800,
         "5.5kg": 5250, "6kg": 5700, "6.5kg": 6150, "7kg": 6600,
         "7.5kg": 7000, "8kg": 7450, "8.5kg": 7900, "9kg": 8300, "9.5kg": 8750, "10kg": 9200,
       };
-      if (selectedWeight && basePrices[selectedWeight]) {
-        const scale = basePrices[selectedWeight] / basePrices["500g"];
+      const normSelectedWeight = String(selectedWeight || "").toLowerCase().replace(/\s+/g, '');
+      if (normSelectedWeight && basePrices[normSelectedWeight]) {
+        const scale = basePrices[normSelectedWeight] / basePrices["500g"];
         currentPrice = Math.round(currentPrice * scale);
       }
     }

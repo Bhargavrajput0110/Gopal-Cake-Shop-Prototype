@@ -153,7 +153,7 @@ export function QuickInwardStockModal({
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-black text-[#3E2723] truncate">
-                {isFresh ? "Add Counter Cake Stock" : "Inward Hot Bake Batch"}
+                {isFresh ? "Add Counter Cake Stock" : "Add Hot Bakes Stock"}
               </h3>
               <p className="text-xs text-muted-foreground truncate">{product.name}</p>
             </div>
@@ -257,7 +257,10 @@ export function QuickInwardStockModal({
                   onChange={(e) => setWeight(e.target.value)}
                   className="w-full px-3 py-2 bg-black/[0.03] border border-black/10 rounded-xl font-bold text-[#3E2723]"
                 >
-                  {["250g", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"].map((w) => (
+                  {(/tea\s*cake|dry\s*cake|muffin/i.test(product.name)
+                    ? ["250 gm", "Muffin", "500 gm", "1kg", "1.5 kg", "2kg"]
+                    : ["250g", "Muffin", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"]
+                  ).map((w) => (
                     <option key={w} value={w}>
                       {w}
                     </option>

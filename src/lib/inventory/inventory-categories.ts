@@ -150,8 +150,8 @@ export const INVENTORY_CATEGORY_META: InventoryCategoryMeta[] = [
 
   // ── 3. Counter Bakes, Chocolates & Party Shop ──
   { name: 'Ready-made Cakes & Bakery Items', emoji: '🧁', description: 'Brownies, macarons, tea cakes, mawa cakes, cupcakes & pastries', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
-  { name: 'Cookies & Biscuits (Ready to Sell)', emoji: '🍪', description: 'Nankhatai, butter/jeera cookies & flavoured cookies', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
-  { name: 'Savoury Bakery Items', emoji: '🥖', description: 'Garlic bread, French loaf, khari, toast & kulcha', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
+  { name: 'Cookies & Biscuits (Ready to Sell)', emoji: '🍪', description: 'Biscuits, Nankhatai, butter/jeera & flavoured cookies', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
+  { name: 'Savoury Bakery Items', emoji: '🥖', description: 'Breads, Bun, Pizza, garlic bread, khari, toast & kulcha', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
   { name: 'Pizza Bases', emoji: '🍕', description: '6", 8", 10" & 12" pizza bases', superGroupId: 'COUNTER_PARTY', storeSection: 'INGREDIENTS' },
   { name: 'Branded Chocolates & Biscuits', emoji: '🍬', description: 'Ferrero Rocher, Dairy Milk/Silk, KitKat, Oreo & snacks', superGroupId: 'COUNTER_PARTY', storeSection: 'READY_COUNTER' },
   { name: 'Party Decoration Items', emoji: '🎉', description: 'Party poppers, sprays, balloons, butterflies, knives & sparklers', superGroupId: 'COUNTER_PARTY', storeSection: 'PARTY_SHOP' },

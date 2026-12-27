@@ -320,7 +320,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
                     <h3 className="font-ui text-xs font-black uppercase tracking-wider text-amber-950 flex items-center gap-2">
                       Instant Counter Bakes (1-Tap Add)
                     </h3>
-                    <p className="text-[10px] text-amber-800/80 font-medium">Branch shelf stock • Auto-deducts counter inventory • Never sent to kitchen</p>
+                    <p className="text-[10px] text-amber-800/80 font-medium">Breads, Biscuits, Bun, Pizza &amp; Puffs • Branch shelf stock • Never sent to kitchen</p>
                   </div>
                 </div>
                 {addedNotice && (
@@ -401,7 +401,7 @@ export function ProductGrid({ products, categories = [], designs = [], isLoading
             {hotBakeProducts.length > 0 && (!selectedCategory || selectedCategory === 'hot-bakes' || categories.find(c => c.categoryId === selectedCategory)?.name?.toLowerCase().includes('hot bakes')) && (
               <div>
                 <h3 className="font-ui text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground mb-1 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Hot Fresh Bakes 🔥 — Bake Fresh at Warasiya
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Hot Bakes 🔥 — Breads, Biscuits, Bun, Pizza &amp; Puffs (Bake Fresh at Warasiya)
                 </h3>
                 <p className="text-[11px] text-muted-foreground mb-4">
                   Sends directly to Warasiya Hot Bakes Chefs (auto driver transfer when Ready) • Does not deduct branch counter inventory

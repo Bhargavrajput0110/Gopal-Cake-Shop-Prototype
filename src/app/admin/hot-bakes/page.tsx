@@ -416,7 +416,7 @@ export default function HotBakesAdminPage() {
                 </span>
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-                Manage freshly baked savory items (Puffs, Baked Snacks) prepared at Warasiya Factory for counter sales & inter-branch transfer.
+                Manage Hot Bakes — Breads, Biscuits, Bun, Pizza &amp; Puffs prepared at Warasiya Factory for counter sales &amp; inter-branch transfer.
               </p>
             </div>
           </div>
@@ -512,7 +512,7 @@ export default function HotBakesAdminPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search puff name, SKU..."
+            placeholder="Search Breads, Biscuits, Bun, Pizza, Puff..."
             className="w-full pl-10 pr-9 py-2 bg-black/[0.03] border border-black/5 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#C5A059]/40 focus:bg-white transition-all font-medium"
           />
           {searchQuery && (
@@ -931,12 +931,24 @@ export default function HotBakesAdminPage() {
                   <label className="text-xs font-bold text-[#3E2723] uppercase tracking-wider">
                     Product Name *
                   </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {["Breads", "Biscuits", "Bun", "Pizza", "Puff"].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setFormName((prev) => (prev.trim() ? prev : preset))}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-all"
+                      >
+                        + {preset}
+                      </button>
+                    ))}
+                  </div>
                   <input
                     type="text"
                     required
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder="e.g. Cheese Corn Puff, Paneer Tikka Puff"
+                    placeholder="e.g. Breads, Biscuits, Bun, Pizza, Veg Puff"
                     className="w-full px-3.5 py-2.5 bg-black/[0.02] border border-black/10 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#C5A059]/50 focus:bg-white"
                   />
                 </div>
@@ -982,7 +994,7 @@ export default function HotBakesAdminPage() {
                     rows={2}
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
-                    placeholder="Flaky multi-layered puff stuffed with seasoned fillings."
+                    placeholder="e.g. Freshly baked at Warasiya Factory (Breads, Biscuits, Bun, Pizza, Puff)."
                     className="w-full px-3.5 py-2 bg-black/[0.02] border border-black/10 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#C5A059]/50 focus:bg-white resize-none"
                   />
                 </div>

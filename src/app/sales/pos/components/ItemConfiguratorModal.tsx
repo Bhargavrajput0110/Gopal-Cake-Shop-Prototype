@@ -22,6 +22,9 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
 
   const isFlowerOrBouquet = isFlowerOrBouquetItem(item)
   const isHotBake = isHotBakeOrSavouriesItem(item)
+  const isTeaCake = Boolean(
+    item && /tea\s*cake|dry\s*cake|mawa\s*cake|muffin/i.test(`${item.name || ''} ${item.variant || ''}`)
+  )
   const isCake = !isFlowerOrBouquet && !isHotBake
 
   // Base price per kg — used to auto-recalculate when weight changes
@@ -176,22 +179,32 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
                       onChange={e => handleWeightChange(e.target.value)}
                       className="w-full p-2 bg-background border border-input rounded-lg text-lg font-black focus:outline-none focus:ring-2 focus:ring-primary/40"
                     />
-                    {/* Preset Pills: 250g, 500g, 750g, 1kg, 1.5kg, 2kg, 2.5kg, 3kg, 5kg, 10kg */}
+                    {/* Preset Pills — Tea Cakes use exact 250 gm, Muffin, 500 gm, 1kg, 1.5 kg, 2kg */}
                     <div className="flex flex-wrap gap-1 pt-1">
-                      {[
-                        { label: "250g", val: "0.25" },
-                        { label: "500g", val: "0.5" },
-                        { label: "750g", val: "0.75" },
-                        { label: "1kg", val: "1" },
-                        { label: "1.5kg", val: "1.5" },
-                        { label: "2kg", val: "2" },
-                        { label: "2.5kg", val: "2.5" },
-                        { label: "3kg", val: "3" },
-                        { label: "5kg", val: "5" },
-                        { label: "10kg", val: "10" },
-                      ].map(preset => (
+                      {(isTeaCake
+                        ? [
+                            { label: "250 gm", val: "0.25" },
+                            { label: "Muffin", val: "0.15" },
+                            { label: "500 gm", val: "0.5" },
+                            { label: "1kg", val: "1" },
+                            { label: "1.5 kg", val: "1.5" },
+                            { label: "2kg", val: "2" },
+                          ]
+                        : [
+                            { label: "250g", val: "0.25" },
+                            { label: "500g", val: "0.5" },
+                            { label: "750g", val: "0.75" },
+                            { label: "1kg", val: "1" },
+                            { label: "1.5kg", val: "1.5" },
+                            { label: "2kg", val: "2" },
+                            { label: "2.5kg", val: "2.5" },
+                            { label: "3kg", val: "3" },
+                            { label: "5kg", val: "5" },
+                            { label: "10kg", val: "10" },
+                          ]
+                      ).map(preset => (
                         <button
-                          key={preset.val}
+                          key={preset.label}
                           type="button"
                           onClick={() => handleWeightChange(preset.val)}
                           className={`text-[10px] font-bold px-1.5 py-0.5 rounded border transition-colors ${

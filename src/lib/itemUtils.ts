@@ -76,9 +76,13 @@ export function isHotBakeOrSavouriesItem(item: ItemLike | null | undefined): boo
   const name = (item.productName || item.name || item.designName || '').toLowerCase();
   const variant = (item.variant || '').toLowerCase();
 
-  if (catSlug === 'hot-bakes' || catSlug === 'savouries' || catSlug === 'puff') return true;
+  if (catSlug === 'hot-bakes' || catSlug === 'savouries' || catSlug === 'puff' || catSlug === 'breads') return true;
   if (catName.includes('hot bake') || catName.includes('savouries') || catName.includes('puff')) return true;
   if (name.includes('puff') || name.includes('bake') || name.includes('samosa') || name.includes('patty')) return true;
+  if (!name.includes('cake') && !catName.includes('cake')) {
+    if (name.includes('bread') || name.includes('biscuit') || name.includes('bun') || name.includes('pizza')) return true;
+    if (catName.includes('bread') || catName.includes('biscuit') || catName.includes('bun') || catName.includes('pizza')) return true;
+  }
   if (variant === 'piece') return true;
 
   return false;

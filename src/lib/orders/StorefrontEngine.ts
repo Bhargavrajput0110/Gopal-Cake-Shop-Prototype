@@ -25,7 +25,7 @@ import {
 } from '@/lib/inventory/hotBakesInventorySync'
 
 const ALLOWED_CAKE_WEIGHTS = new Set([
-  0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10
+  0.15, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10
 ])
 
 export interface CheckoutContext {
@@ -827,11 +827,6 @@ export class StorefrontEngine {
               // Website, Admin, etc all start as pending
               return 'PENDING';
             };
-
-            // Explicit Pending / Pay Later POS order: record ₹0 paid upfront so full amount stays as Pending Balance
-            if (payload.isPendingPayment) {
-              return {};
-            }
 
             if (payload.payments && payload.payments.length > 0) {
               const paymentsData = payload.payments.map(p => {
