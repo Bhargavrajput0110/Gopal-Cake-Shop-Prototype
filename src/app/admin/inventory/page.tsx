@@ -2902,14 +2902,25 @@ export default function InventoryPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <label className="font-bold text-foreground block">
-                    {cakeShelfLifeDays === 3 || /tea\s*cake|dry\s*cake|muffin/i.test(itemTitle)
+                    {/\bmuffin\b/i.test(itemTitle) && !/tea\s*cake/i.test(itemTitle)
+                      ? "Muffin Size (Fixed)"
+                      : /plum\s*cake/i.test(itemTitle)
+                      ? "Plum Cake Size (0.25 kg – 2kg)"
+                      : cakeShelfLifeDays === 3 || /tea\s*cake|dry\s*cake/i.test(itemTitle)
                       ? "Tea Cake Size / Weight"
                       : "Size / Weight"}
                   </label>
+                  {/\bmuffin\b/i.test(itemTitle) && !/tea\s*cake/i.test(itemTitle) ? (
+                    <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-black">
+                      Muffin (Fixed Size)
+                    </div>
+                  ) : (
                   <div className="flex flex-wrap gap-1.5">
-                    {(cakeShelfLifeDays === 3 || /tea\s*cake|dry\s*cake|muffin/i.test(itemTitle)
-                      ? ["250 gm", "Muffin", "500 gm", "1kg", "1.5 kg", "2kg"]
-                      : ["250g", "Muffin", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"]
+                    {(/plum\s*cake/i.test(itemTitle)
+                      ? ["250 gm", "500 gm", "750 gm", "1kg", "1.5 kg", "2kg"]
+                      : cakeShelfLifeDays === 3 || /tea\s*cake|dry\s*cake/i.test(itemTitle)
+                      ? ["250 gm", "Muffin (Fixed)", "500 gm", "1kg", "1.5 kg", "2kg"]
+                      : ["250g", "Muffin (Fixed)", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"]
                     ).map((w) => (
                       <button
                         key={w}
@@ -2924,6 +2935,7 @@ export default function InventoryPage() {
                       </button>
                     ))}
                   </div>
+                  )}
                 </div>
 
                 <div>

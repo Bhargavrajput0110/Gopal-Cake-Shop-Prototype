@@ -257,9 +257,13 @@ export function QuickInwardStockModal({
                   onChange={(e) => setWeight(e.target.value)}
                   className="w-full px-3 py-2 bg-black/[0.03] border border-black/10 rounded-xl font-bold text-[#3E2723]"
                 >
-                  {(/tea\s*cake|dry\s*cake|muffin/i.test(product.name)
-                    ? ["250 gm", "Muffin", "500 gm", "1kg", "1.5 kg", "2kg"]
-                    : ["250g", "Muffin", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"]
+                  {(/\bmuffin\b/i.test(product.name) && !/tea\s*cake/i.test(product.name)
+                    ? ["Muffin (Fixed)"]
+                    : /plum\s*cake/i.test(product.name)
+                    ? ["250 gm", "500 gm", "750 gm", "1kg", "1.5 kg", "2kg"]
+                    : /tea\s*cake|dry\s*cake/i.test(product.name)
+                    ? ["250 gm", "Muffin (Fixed)", "500 gm", "1kg", "1.5 kg", "2kg"]
+                    : ["250g", "Muffin (Fixed)", "500g", "750g", "1kg", "1.5kg", "2kg", "Pastry"]
                   ).map((w) => (
                     <option key={w} value={w}>
                       {w}

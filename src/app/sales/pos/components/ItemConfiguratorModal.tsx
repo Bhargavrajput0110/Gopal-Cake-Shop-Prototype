@@ -22,8 +22,14 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
 
   const isFlowerOrBouquet = isFlowerOrBouquetItem(item)
   const isHotBake = isHotBakeOrSavouriesItem(item)
+  const isMuffin = Boolean(
+    item && /\bmuffin\b/i.test(`${item.name || ''}`) && !/tea\s*cake/i.test(`${item.name || ''}`)
+  )
+  const isPlumCake = Boolean(
+    item && /plum\s*cake/i.test(`${item.name || ''}`)
+  )
   const isTeaCake = Boolean(
-    item && /tea\s*cake|dry\s*cake|mawa\s*cake|muffin/i.test(`${item.name || ''} ${item.variant || ''}`)
+    !isMuffin && !isPlumCake && item && /tea\s*cake|dry\s*cake|mawa\s*cake/i.test(`${item.name || ''} ${item.variant || ''}`)
   )
   const isCake = !isFlowerOrBouquet && !isHotBake
 
@@ -159,32 +165,51 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
                   {isCake && <p className="text-[10px] text-amber-700">₹{basePricePerKg.current.toFixed(0)}/kg</p>}
                 </div>
 
-                {/* Weight (Only for Cakes) */}
+                {/* Weight (Fixed for Muffin, 0.25–2kg for Plum Cake, custom presets for Tea Cake & Cakes) */}
                 {isCake && (
                   <div className="flex-1 space-y-1.5 bg-background border border-input p-3 rounded-xl">
+                    {isMuffin ? (
+                      <div className="flex flex-col justify-center h-full space-y-1.5">
+                        <label className="text-xs font-bold block">Size</label>
+                        <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm font-black">
+                          Muffin (Fixed Size)
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">Standard fixed muffin size</p>
+                      </div>
+                    ) : (
+                      <>
                     <div className="flex justify-between items-center">
                       <label className="text-xs font-bold block">Weight (kg)</label>
                       <span className="text-[11px] font-bold text-primary font-mono">
-                        {parseFloat(weight) < 1 ? `${Math.round(parseFloat(weight) * 1000)}g` : `${weight}kg`}
+                        {parseFloat(weight) === 0.15 ? 'Muffin' : parseFloat(weight) < 1 ? `${Math.round(parseFloat(weight) * 1000)}g` : `${weight}kg`}
                       </span>
                     </div>
                     <input
                       type="number"
                       step="0.25"
                       min="0.25"
-                      max="10"
+                      max={isPlumCake || isTeaCake ? "2" : "10"}
                       value={weight}
                       onFocus={e => { if (e.target.value === '1') setWeight('') }}
                       onBlur={e => { if (!e.target.value || parseFloat(e.target.value) <= 0) { setWeight('1'); handleWeightChange('1') } }}
                       onChange={e => handleWeightChange(e.target.value)}
                       className="w-full p-2 bg-background border border-input rounded-lg text-lg font-black focus:outline-none focus:ring-2 focus:ring-primary/40"
                     />
-                    {/* Preset Pills — Tea Cakes use exact 250 gm, Muffin, 500 gm, 1kg, 1.5 kg, 2kg */}
+                    {/* Preset Pills — Plum Cake: 0.25–2kg; Tea Cake: 250 gm, Muffin (Fixed), 500 gm, 1kg, 1.5 kg, 2kg */}
                     <div className="flex flex-wrap gap-1 pt-1">
-                      {(isTeaCake
+                      {(isPlumCake
                         ? [
                             { label: "250 gm", val: "0.25" },
-                            { label: "Muffin", val: "0.15" },
+                            { label: "500 gm", val: "0.5" },
+                            { label: "750 gm", val: "0.75" },
+                            { label: "1kg", val: "1" },
+                            { label: "1.5 kg", val: "1.5" },
+                            { label: "2kg", val: "2" },
+                          ]
+                        : isTeaCake
+                        ? [
+                            { label: "250 gm", val: "0.25" },
+                            { label: "Muffin (Fixed)", val: "0.15" },
                             { label: "500 gm", val: "0.5" },
                             { label: "1kg", val: "1" },
                             { label: "1.5 kg", val: "1.5" },
@@ -218,6 +243,8 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
                       ))}
                     </div>
                     <p className="text-[10px] text-muted-foreground">Changes price automatically</p>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

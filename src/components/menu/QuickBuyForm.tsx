@@ -43,14 +43,26 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
     ))
   );
 
+  const isMuffin = Boolean(
+    (catName.includes('muffin') || prodName.includes('muffin')) &&
+    !catName.includes('tea cake') && !prodName.includes('tea cake')
+  );
+
+  const isPlumCake = Boolean(
+    catName.includes('plum cake') ||
+    catSlug.includes('plum-cake') ||
+    prodName.includes('plum cake')
+  );
+
   const isTeaCake = Boolean(
-    catName.includes('tea cake') ||
-    catSlug.includes('tea-cake') ||
-    catName.includes('dry cake') ||
-    prodName.includes('tea cake') ||
-    prodName.includes('dry cake') ||
-    prodName.includes('mawa cake') ||
-    prodName.includes('muffin')
+    !isMuffin && !isPlumCake && (
+      catName.includes('tea cake') ||
+      catSlug.includes('tea-cake') ||
+      catName.includes('dry cake') ||
+      prodName.includes('tea cake') ||
+      prodName.includes('dry cake') ||
+      prodName.includes('mawa cake')
+    )
   );
 
   const isMerchandiseOrAccessory = Boolean(
@@ -75,19 +87,38 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   
   const TEA_CAKE_WEIGHT_OPTIONS = [
     { value: "250 gm", label: "250 gm" },
-    { value: "Muffin", label: "Muffin" },
+    { value: "Muffin", label: "Muffin (Fixed)" },
     { value: "500 gm", label: "500 gm" },
     { value: "1kg", label: "1kg" },
     { value: "1.5 kg", label: "1.5 kg" },
     { value: "2kg", label: "2kg" },
   ];
 
-  let initialAvailableWeights = isTeaCake
-    ? [...TEA_CAKE_WEIGHT_OPTIONS]
-    : isCake 
-      ? [...WEIGHT_OPTIONS] 
-      : [{ value: isFlowerOrBouquet ? '1 Bouquet' : isHotBake ? 'Piece' : 'Unit', label: isFlowerOrBouquet ? 'Fresh Arrangement' : isHotBake ? '1 Piece' : '1 Unit' }];
-  let initialDefaultWeight = isTeaCake ? "250 gm" : isCake ? "500g" : (isFlowerOrBouquet ? "1 Bouquet" : isHotBake ? "Piece" : "Unit");
+  const PLUM_CAKE_WEIGHT_OPTIONS = [
+    { value: "250 gm", label: "250 gm (0.25 kg)" },
+    { value: "500 gm", label: "500 gm (0.5 kg)" },
+    { value: "750 gm", label: "750 gm (0.75 kg)" },
+    { value: "1kg", label: "1kg" },
+    { value: "1.5 kg", label: "1.5 kg" },
+    { value: "2kg", label: "2kg" },
+  ];
+
+  let initialAvailableWeights = isMuffin
+    ? [{ value: "Muffin", label: "Muffin (Fixed Size)" }]
+    : isPlumCake
+      ? [...PLUM_CAKE_WEIGHT_OPTIONS]
+      : isTeaCake
+        ? [...TEA_CAKE_WEIGHT_OPTIONS]
+        : isCake 
+          ? [...WEIGHT_OPTIONS] 
+          : [{ value: isFlowerOrBouquet ? '1 Bouquet' : isHotBake ? 'Piece' : 'Unit', label: isFlowerOrBouquet ? 'Fresh Arrangement' : isHotBake ? '1 Piece' : '1 Unit' }];
+  let initialDefaultWeight = isMuffin
+    ? "Muffin"
+    : (isPlumCake || isTeaCake)
+      ? "250 gm"
+      : isCake
+        ? "500g"
+        : (isFlowerOrBouquet ? "1 Bouquet" : isHotBake ? "Piece" : "Unit");
   let wc: any = null;
   
   // Parse weight utility
@@ -242,7 +273,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   // Calculate dynamic price based on weight
   let currentPrice = Number(product?.basePrice || product?.price || 600);
   
-  if (isCake) {
+  if (isCake && !isMuffin) {
     const selectedOption = availableWeights.find((w: any) => w.value === selectedWeight);
     if (selectedOption && Number(selectedOption.price) > 0) {
       currentPrice = Number(selectedOption.price);
@@ -387,7 +418,13 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
         {/* If it's a Cake: Show Weight & Flavour Selection */}
         {isCake && (
           <>
-            {/* Weight Selection */}
+            {/* Weight Selection (Fixed badge for Muffin, dropdown for Cakes/Tea Cakes/Plum Cakes) */}
+            {isMuffin ? (
+              <div className="p-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl flex items-center justify-between">
+                <span className="font-ui text-xs font-bold uppercase tracking-wider text-amber-900">Size</span>
+                <span className="px-3 py-1 rounded-full bg-amber-600 text-white text-xs font-black">Muffin (Fixed Size)</span>
+              </div>
+            ) : (
             <div className="space-y-3">
               <label className="font-ui text-xs font-bold uppercase tracking-wider text-foreground">
                 Select Weight
@@ -407,6 +444,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                 </SelectContent>
               </Select>
             </div>
+            )}
 
             {/* Dedicated Photo Cake Upload (Only when item is explicitly a Photo Cake) */}
             {isPhotoCake && (
