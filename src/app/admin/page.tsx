@@ -120,9 +120,10 @@ export default function OwnerDashboard() {
   const [collectingOrderId, setCollectingOrderId] = useState<string | null>(null)
   const [collectAmount, setCollectAmount] = useState<string>("")
   const [collectDiscount, setCollectDiscount] = useState<string>("")
-  const [collectMethod, setCollectMethod] = useState<"CASH" | "UPI" | "CARD">("CASH")
+  const [collectMethod, setCollectMethod] = useState<"CASH" | "UPI" | "PENDING" | "CARD">("CASH")
   const [isCollecting, setIsCollecting] = useState(false)
   const [paymentToast, setPaymentToast] = useState<string | null>(null)
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null)
   const branches = ["All", "Khanderao", "Uma", "Warasiya", "Ellora"]
 
   const fetchAnalytics = useCallback(async () => {
@@ -311,9 +312,17 @@ ${ d.pendingBalances.length > 0 ? `
   const yesterdayIso = shiftISTDateKey(todayIso, -1)
 
   const handleAdminCollectPayment = async (orderId: string) => {
-    const amt = parseFloat(collectAmount || "0") || 0
+    const isPendingSelected = collectMethod === "PENDING"
+    const amt = isPendingSelected ? 0 : (parseFloat(collectAmount || "0") || 0)
     const disc = parseFloat(collectDiscount || "0") || 0
     if (amt <= 0 && disc <= 0) {
+      if (isPendingSelected) {
+        setCollectingOrderId(null)
+        setCollectDiscount("")
+        setPaymentToast("Order kept as Pending Payment.")
+        setTimeout(() => setPaymentToast(null), 2500)
+        return
+      }
       alert("Enter a payment amount or discount")
       return
     }
@@ -322,7 +331,7 @@ ${ d.pendingBalances.length > 0 ? `
       const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: amt, discount: disc, method: collectMethod }),
+        body: JSON.stringify({ amount: amt, discount: disc, method: isPendingSelected ? "CASH" : collectMethod }),
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
@@ -704,6 +713,23 @@ ${ d.pendingBalances.length > 0 ? `
                         )}
                       </div>
 
+                      {Array.isArray(item.images) && item.images.length > 0 && (
+                        <div className="flex gap-2 overflow-x-auto pb-2 mb-2">
+                          {item.images.slice(0, 4).map((img: string, imgIdx: number) => (
+                            <button
+                              key={imgIdx}
+                              type="button"
+                              onClick={() => setZoomedImage(img)}
+                              className="w-16 h-16 rounded-xl overflow-hidden border border-amber-200 shrink-0 hover:opacity-90 cursor-pointer"
+                              title="Tap to view cake photo"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={img} alt="Cake" className="w-full h-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
                       <div className="flex items-center justify-between gap-2 text-xs mb-1">
                         <span className="font-bold text-foreground truncate">{item.customerName || "Customer"}</span>
                         {item.customerPhone && item.customerPhone !== "N/A" && (
@@ -773,11 +799,16 @@ ${ d.pendingBalances.length > 0 ? `
                           />
                           <select
                             value={collectMethod}
-                            onChange={(e) => setCollectMethod(e.target.value as "CASH" | "UPI" | "CARD")}
+                            onChange={(e) => {
+                              const m = e.target.value as "CASH" | "UPI" | "PENDING" | "CARD"
+                              setCollectMethod(m)
+                              if (m === "PENDING") setCollectAmount("0")
+                            }}
                             className="px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none"
                           >
                             <option value="CASH">Cash</option>
                             <option value="UPI">UPI</option>
+                            <option value="PENDING">Pending</option>
                             <option value="CARD">Card</option>
                           </select>
                         </div>
@@ -1257,6 +1288,16 @@ ${ d.pendingBalances.length > 0 ? `
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Fullscreen Cake Image Preview */}
+      {zoomedImage && (
+        <div
+          onClick={() => setZoomedImage(null)}
+          className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoomedImage} alt="Cake Preview" className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl" />
         </div>
       )}
     </div>

@@ -104,6 +104,12 @@ export const GET = withApiHandler(async (ctx) => {
       include: {
         customer: { select: { name: true, phone: true } },
         branch: { select: { name: true } },
+        items: {
+          include: {
+            media: { select: { url: true, type: true } },
+            product: { select: { thumbnail: true } },
+          },
+        },
         ledgerEntries: true,
         payments: true
       }
@@ -175,6 +181,18 @@ export const GET = withApiHandler(async (ctx) => {
         const finSummary = await FinancialService.calculateFinancialSummary(o);
         if (finSummary.outstandingAmount > 0) {
           balanceDue += finSummary.outstandingAmount;
+          const orderImages = Array.from(
+            new Set(
+              ((o as any).items || [])
+                .flatMap((i: any) => [
+                  ...(i.media || []).map((m: any) => m.url),
+                  i.designImageUrl,
+                  i.image,
+                  i.product?.thumbnail,
+                ])
+                .filter(Boolean)
+            )
+          );
           pendingBalancesList.push({
             orderId: o.id,
             orderNumber: o.orderNumber || o.id.slice(0, 8),
@@ -183,6 +201,7 @@ export const GET = withApiHandler(async (ctx) => {
             customerName: o.customer?.name || 'Customer',
             customerPhone: o.customer?.phone || 'N/A',
             branchName: o.branch?.name || o.branchId || 'Store',
+            images: orderImages,
             totalAmount: finSummary.totalAmount,
             paidAmount: finSummary.paidAmount,
             discount: Number((o as any).discount || 0) + Number(finSummary.waivedAmount || 0),

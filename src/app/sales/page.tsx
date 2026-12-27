@@ -40,9 +40,10 @@ export default function SalesOverviewPage() {
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>("");
   const [discountAmount, setDiscountAmount] = useState<string>("");
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "PENDING" | "CARD">("CASH");
   const [isSavingPayment, setIsSavingPayment] = useState(false);
   const [paymentToast, setPaymentToast] = useState<string | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   const rawPerms = (session?.user as any)?.customPermissions;
   const customPerms: Record<string, boolean> = useMemo(() => {
@@ -107,9 +108,17 @@ export default function SalesOverviewPage() {
   }, [pendingPaymentOrders]);
 
   const handleCollectPayment = async (orderId: string) => {
-    const amt = parseFloat(paymentAmount || "0") || 0;
+    const isPendingSelected = paymentMethod === "PENDING";
+    const amt = isPendingSelected ? 0 : (parseFloat(paymentAmount || "0") || 0);
     const disc = parseFloat(discountAmount || "0") || 0;
     if (amt <= 0 && disc <= 0) {
+      if (isPendingSelected) {
+        setCollectingId(null);
+        setDiscountAmount("");
+        setPaymentToast("Order kept as Pending Payment.");
+        setTimeout(() => setPaymentToast(null), 2500);
+        return;
+      }
       alert("Please enter a payment amount or discount.");
       return;
     }
@@ -118,7 +127,7 @@ export default function SalesOverviewPage() {
       const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: amt, discount: disc, method: paymentMethod }),
+        body: JSON.stringify({ amount: amt, discount: disc, method: isPendingSelected ? "CASH" : paymentMethod }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -356,6 +365,19 @@ export default function SalesOverviewPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {pendingPaymentOrders.map((order) => {
               const isCollecting = collectingId === order.id;
+              const orderImages = Array.from(
+                new Set(
+                  [
+                    ...(order.cakeImage ? [order.cakeImage] : []),
+                    ...(order.items || []).flatMap((i: any) => [
+                      ...(i.referenceImages || []),
+                      ...(i.printImages || []),
+                      i.image,
+                      i.designImageUrl,
+                    ]),
+                  ].filter(Boolean) as string[]
+                )
+              );
               return (
                 <div
                   key={order.id}
@@ -377,6 +399,23 @@ export default function SalesOverviewPage() {
                         </span>
                       )}
                     </div>
+
+                    {orderImages.length > 0 && (
+                      <div className="flex gap-2 overflow-x-auto pb-2 mb-2">
+                        {orderImages.slice(0, 4).map((img, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setZoomedImage(img)}
+                            className="w-16 h-16 rounded-xl overflow-hidden border border-amber-200 shrink-0 hover:opacity-90 cursor-pointer"
+                            title="Tap to view cake photo"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={img} alt="Cake" className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between gap-2 text-xs mb-3">
                       <span className="font-bold text-foreground truncate">{order.customerName || "Walk-in"}</span>
@@ -444,11 +483,16 @@ export default function SalesOverviewPage() {
                         />
                         <select
                           value={paymentMethod}
-                          onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "UPI" | "CARD")}
+                          onChange={(e) => {
+                            const m = e.target.value as "CASH" | "UPI" | "PENDING" | "CARD";
+                            setPaymentMethod(m);
+                            if (m === "PENDING") setPaymentAmount("0");
+                          }}
                           className="px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none"
                         >
                           <option value="CASH">Cash</option>
                           <option value="UPI">UPI</option>
+                          <option value="PENDING">Pending</option>
                           <option value="CARD">Card</option>
                         </select>
                       </div>
@@ -743,6 +787,17 @@ export default function SalesOverviewPage() {
             }
           }}
         />
+      )}
+
+      {/* Fullscreen Cake Image Preview */}
+      {zoomedImage && (
+        <div
+          onClick={() => setZoomedImage(null)}
+          className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoomedImage} alt="Cake Preview" className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl" />
+        </div>
       )}
 
     </motion.div>

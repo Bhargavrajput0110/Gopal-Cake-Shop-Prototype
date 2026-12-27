@@ -55,9 +55,10 @@ export default function PaymentTrackingPage() {
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>("");
   const [discountAmount, setDiscountAmount] = useState<string>("");
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "PENDING" | "CARD">("CASH");
   const [isSaving, setIsSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   const userRole = ((session?.user as any)?.role || "").toUpperCase();
   const isAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
@@ -177,9 +178,17 @@ export default function PaymentTrackingPage() {
     formatDate(`${pickedDate}T00:00:00+05:30`);
 
   const handleCollect = async (orderId: string) => {
-    const amount = parseFloat(paymentAmount || "0") || 0;
+    const isPendingSelected = paymentMethod === "PENDING";
+    const amount = isPendingSelected ? 0 : (parseFloat(paymentAmount || "0") || 0);
     const discount = parseFloat(discountAmount || "0") || 0;
     if (amount <= 0 && discount <= 0) {
+      if (isPendingSelected) {
+        setCollectingId(null);
+        setDiscountAmount("");
+        setToastMsg("Order kept as Pending Payment.");
+        setTimeout(() => setToastMsg(null), 2500);
+        return;
+      }
       alert("Please enter a payment amount or discount.");
       return;
     }
@@ -188,7 +197,7 @@ export default function PaymentTrackingPage() {
       const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount, discount, method: paymentMethod }),
+        body: JSON.stringify({ amount, discount, method: isPendingSelected ? "CASH" : paymentMethod }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || "Failed to record payment");
@@ -463,12 +472,37 @@ export default function PaymentTrackingPage() {
               const itemsText = (order.items || [])
                 .map((i) => `${i.qty > 1 ? `${i.qty}x ` : ""}${i.name}`)
                 .join(", ");
+              const orderImages = Array.from(
+                new Set(
+                  [
+                    ...(order.cakeImage ? [order.cakeImage] : []),
+                    ...(order.items || []).flatMap((i: any) => [
+                      ...(i.referenceImages || []),
+                      ...(i.printImages || []),
+                      i.image,
+                      i.designImageUrl,
+                    ]),
+                  ].filter(Boolean) as string[]
+                )
+              );
 
               return (
                 <div key={order.id} className="p-4 sm:p-5 hover:bg-secondary/20 transition-colors space-y-3">
                   {/* Top Row: Order #, Date/Time, Status Badge */}
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-start gap-3 min-w-0">
+                      {orderImages.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setZoomedImage(orderImages[0])}
+                          className="w-14 h-14 rounded-xl overflow-hidden border border-amber-200 shrink-0 hover:opacity-90 cursor-pointer"
+                          title="Tap to view cake photo"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={orderImages[0]} alt="Cake" className="w-full h-full object-cover" />
+                        </button>
+                      )}
+                      <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-black text-base text-[#3E2723]">
                           #{order.orderNumber || order.id.slice(-6)}
@@ -498,6 +532,7 @@ export default function PaymentTrackingPage() {
                           🎂 {itemsText}
                         </p>
                       )}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -598,11 +633,16 @@ export default function PaymentTrackingPage() {
                           />
                           <select
                             value={paymentMethod}
-                            onChange={(e) => setPaymentMethod(e.target.value as "CASH" | "UPI" | "CARD")}
+                            onChange={(e) => {
+                              const m = e.target.value as "CASH" | "UPI" | "PENDING" | "CARD";
+                              setPaymentMethod(m);
+                              if (m === "PENDING") setPaymentAmount("0");
+                            }}
                             className="px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white"
                           >
                             <option value="CASH">Cash</option>
                             <option value="UPI">UPI</option>
+                            <option value="PENDING">Pending</option>
                             <option value="CARD">Card</option>
                           </select>
                           <button
@@ -686,6 +726,16 @@ export default function PaymentTrackingPage() {
             </button>
             <ReceiptStub orderId={receiptId} onClose={() => setReceiptId(null)} />
           </div>
+        </div>
+      )}
+      {/* Fullscreen Cake Image Preview */}
+      {zoomedImage && (
+        <div
+          onClick={() => setZoomedImage(null)}
+          className="fixed inset-0 z-[10000] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoomedImage} alt="Cake Preview" className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl" />
         </div>
       )}
     </div>
