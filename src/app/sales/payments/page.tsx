@@ -617,26 +617,35 @@ export default function PaymentTrackingPage() {
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setDiscountAmount(val);
-                                const discNum = Math.max(0, Math.min(Number(order.pendingBalance || 0), parseFloat(val) || 0));
-                                setPaymentAmount(String(Math.max(0, Math.round(Number(order.pendingBalance || 0) - discNum))));
+                                if (paymentMethod !== "PENDING") {
+                                  const discNum = Math.max(0, Math.min(Number(order.pendingBalance || 0), parseFloat(val) || 0));
+                                  setPaymentAmount(String(Math.max(0, Math.round(Number(order.pendingBalance || 0) - discNum))));
+                                }
                               }}
                             />
                           </div>
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            className="w-24 px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white"
-                            placeholder="Collect ₹"
-                            value={paymentAmount}
-                            onChange={(e) => setPaymentAmount(e.target.value)}
-                          />
+                          {paymentMethod !== "PENDING" && (
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              className="w-24 px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white"
+                              placeholder="Collect ₹"
+                              value={paymentAmount}
+                              onChange={(e) => setPaymentAmount(e.target.value)}
+                            />
+                          )}
                           <select
                             value={paymentMethod}
                             onChange={(e) => {
                               const m = e.target.value as "CASH" | "UPI" | "PENDING" | "CARD";
                               setPaymentMethod(m);
-                              if (m === "PENDING") setPaymentAmount("0");
+                              if (m === "PENDING") {
+                                setPaymentAmount("0");
+                              } else {
+                                const discNum = Math.max(0, Math.min(Number(order.pendingBalance || 0), parseFloat(discountAmount) || 0));
+                                setPaymentAmount(String(Math.max(0, Math.round(Number(order.pendingBalance || 0) - discNum))));
+                              }
                             }}
                             className="px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white"
                           >
@@ -689,7 +698,7 @@ export default function PaymentTrackingPage() {
                               setCollectingId(order.id);
                               setDiscountAmount("");
                               setPaymentAmount("0");
-                              setPaymentMethod("CASH");
+                              setPaymentMethod("PENDING");
                             }}
                             className="text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-2 rounded-xl font-black uppercase tracking-wider hover:bg-emerald-100 cursor-pointer"
                           >

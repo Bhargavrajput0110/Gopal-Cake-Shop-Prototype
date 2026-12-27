@@ -780,31 +780,40 @@ ${ d.pendingBalances.length > 0 ? `
                             onChange={(e) => {
                               const val = e.target.value
                               setCollectDiscount(val)
-                              const discNum = Math.max(0, Math.min(Number(item.balanceDue || 0), parseFloat(val) || 0))
-                              setCollectAmount(String(Math.max(0, Math.round(Number(item.balanceDue || 0) - discNum))))
+                              if (collectMethod !== "PENDING") {
+                                const discNum = Math.max(0, Math.min(Number(item.balanceDue || 0), parseFloat(val) || 0))
+                                setCollectAmount(String(Math.max(0, Math.round(Number(item.balanceDue || 0) - discNum))))
+                              }
                             }}
                             placeholder="0"
                             className="flex-1 px-2.5 py-1.5 text-xs font-bold border border-emerald-300 rounded-lg bg-emerald-50/40 outline-none focus:ring-2 focus:ring-emerald-400"
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={collectAmount}
-                            onChange={(e) => setCollectAmount(e.target.value)}
-                            placeholder="Collect ₹"
-                            className="flex-1 px-3 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-amber-400"
-                          />
+                          {collectMethod !== "PENDING" && (
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={collectAmount}
+                              onChange={(e) => setCollectAmount(e.target.value)}
+                              placeholder="Collect ₹"
+                              className="flex-1 px-3 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-amber-400"
+                            />
+                          )}
                           <select
                             value={collectMethod}
                             onChange={(e) => {
                               const m = e.target.value as "CASH" | "UPI" | "PENDING" | "CARD"
                               setCollectMethod(m)
-                              if (m === "PENDING") setCollectAmount("0")
+                              if (m === "PENDING") {
+                                setCollectAmount("0")
+                              } else {
+                                const discNum = Math.max(0, Math.min(Number(item.balanceDue || 0), parseFloat(collectDiscount) || 0))
+                                setCollectAmount(String(Math.max(0, Math.round(Number(item.balanceDue || 0) - discNum))))
+                              }
                             }}
-                            className="px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none"
+                            className={`${collectMethod === "PENDING" ? "flex-1" : ""} px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none`}
                           >
                             <option value="CASH">Cash</option>
                             <option value="UPI">UPI</option>
@@ -858,7 +867,7 @@ ${ d.pendingBalances.length > 0 ? `
                             setCollectingOrderId(item.orderId)
                             setCollectDiscount("")
                             setCollectAmount("0")
-                            setCollectMethod("CASH")
+                            setCollectMethod("PENDING")
                           }}
                           className="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0"
                           title="Edit / Add Discount"
