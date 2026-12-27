@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { OrderItemStatus } from '@prisma/client';
 import { TimelineService } from '@/services/TimelineService';
 import { toBranchId } from '@/lib/branches';
+import { runAfterResponse } from '@/lib/backgroundTask';
 
 export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
   const { appRole, user, params } = ctx;
@@ -81,6 +82,11 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
           return NextResponse.json({ error: 'Forbidden: Item does not match vendor specialty' }, { status: 403 });
         }
       }
+    }
+
+    // Idempotency guard: if this vendor (or staff) already transitioned this item to the target state, return 200 cleanly
+    if (item.status === orderItemStatus && (isStaff || !item.assignedVendorId || item.assignedVendorId === user.id)) {
+      return NextResponse.json({ success: true, idempotent: true, data: item });
     }
 
     const allowedItemSources: Record<string, OrderItemStatus[]> = {
@@ -185,57 +191,60 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
       );
     }
 
-    // When vendor marks READY_FOR_PICKUP, notify all delivery staff to come and pick up
+    // When vendor marks READY_FOR_PICKUP, notify delivery staff in the background so vendor UI responds instantly
     if (action === 'READY_FOR_PICKUP') {
-      try {
-        const { toBranchId } = await import('@/lib/branches');
-        const targetCanonBranch = item.order.branchId ? toBranchId(item.order.branchId) : null;
-        const allDrivers = await prisma.user.findMany({
-          where: { role: 'DELIVERY', status: 'ACTIVE' },
-          select: { id: true, branchId: true, deliveryScope: true },
-        });
-        const deliveryUsers = allDrivers.filter((d) => {
-          if (!targetCanonBranch) return true;
-          const scope = (d.deliveryScope || '').trim();
-          const scopeUpper = scope.toUpperCase();
-          if (scopeUpper === 'ALL_BRANCHES' || scopeUpper === 'GLOBAL' || (!d.branchId && !scope)) return true;
-          if (scope.includes(',')) {
-            return scope.split(',').some((s) => s.trim() && toBranchId(s.trim()) === targetCanonBranch);
-          }
-          if (scope && toBranchId(scope) === targetCanonBranch) return true;
-          return Boolean(d.branchId && toBranchId(d.branchId) === targetCanonBranch);
-        });
-        if (deliveryUsers.length > 0) {
-          const branchName = item.order.branch?.name || 'the branch';
-          const productName = item.productName || 'vendor item';
-          const { PushNotificationService } = await import('@/services/notifications/PushNotificationService');
-          await PushNotificationService.sendToUsers(
-            deliveryUsers.map(d => d.id),
-            {
-              title: `📦 Vendor Pickup Ready!`,
-              body: `${user.name || 'A vendor'} has ${productName} ready for pickup → deliver to ${branchName}. Check Driver Dashboard.`,
-              url: '/driver',
-              tag: `vendor-pickup-${item.id}`,
+      runAfterResponse(async () => {
+        try {
+          const { toBranchId } = await import('@/lib/branches');
+          const targetCanonBranch = item.order.branchId ? toBranchId(item.order.branchId) : null;
+          const allDrivers = await prisma.user.findMany({
+            where: { role: 'DELIVERY', status: 'ACTIVE' },
+            select: { id: true, branchId: true, deliveryScope: true },
+          });
+          const deliveryUsers = allDrivers.filter((d) => {
+            if (!targetCanonBranch) return true;
+            const scope = (d.deliveryScope || '').trim();
+            const scopeUpper = scope.toUpperCase();
+            if (scopeUpper === 'ALL_BRANCHES' || scopeUpper === 'GLOBAL' || (!d.branchId && !scope)) return true;
+            if (scope.includes(',')) {
+              return scope.split(',').some((s) => s.trim() && toBranchId(s.trim()) === targetCanonBranch);
             }
-          );
-
-          // Also create in-app notification for each driver
-          for (const driver of deliveryUsers) {
-            await prisma.inAppNotification.create({
-              data: {
-                eventId: `vendor-ready-${item.id}-${driver.id}`,
-                userId: driver.id,
-                title: `📦 Vendor Ready for Pickup`,
-                message: `${user.name || 'Vendor'} has "${productName}" ready. Collect and deliver to ${branchName}.`,
-                priority: 'HIGH',
-                linkUrl: '/driver',
+            if (scope && toBranchId(scope) === targetCanonBranch) return true;
+            return Boolean(d.branchId && toBranchId(d.branchId) === targetCanonBranch);
+          });
+          if (deliveryUsers.length > 0) {
+            const branchName = item.order.branch?.name || 'the branch';
+            const productName = item.productName || 'vendor item';
+            const { PushNotificationService } = await import('@/services/notifications/PushNotificationService');
+            await PushNotificationService.sendToUsers(
+              deliveryUsers.map(d => d.id),
+              {
+                title: `📦 Vendor Pickup Ready!`,
+                body: `${user.name || 'A vendor'} has ${productName} ready for pickup → deliver to ${branchName}. Check Driver Dashboard.`,
+                url: '/driver',
+                tag: `vendor-pickup-${item.id}`,
               }
-            }).catch(() => {/* ignore duplicate */});
+            );
+
+            await Promise.allSettled(
+              deliveryUsers.map((driver) =>
+                prisma.inAppNotification.create({
+                  data: {
+                    eventId: `vendor-ready-${item.id}-${driver.id}`,
+                    userId: driver.id,
+                    title: `📦 Vendor Ready for Pickup`,
+                    message: `${user.name || 'Vendor'} has "${productName}" ready. Collect and deliver to ${branchName}.`,
+                    priority: 'HIGH',
+                    linkUrl: '/driver',
+                  }
+                })
+              )
+            );
           }
+        } catch (notifErr) {
+          console.warn('[vendor-task-ready] Push to drivers failed (non-fatal):', notifErr);
         }
-      } catch (notifErr) {
-        console.warn('[vendor-task-ready] Push to drivers failed (non-fatal):', notifErr);
-      }
+      }, 'vendor-item-ready-notify-drivers');
     }
 
     return NextResponse.json({ success: true, data: updated });
@@ -265,6 +274,16 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
     }
 
     const currentTaskStatus = (vendorTask.status || '').toUpperCase();
+    // Idempotency guard: if this vendor (or staff) already moved the task to the target state, return 200 cleanly
+    const targetUpper = nextStatus.toUpperCase();
+    const isAlreadyInTarget =
+      currentTaskStatus === targetUpper ||
+      (action === 'MAKING' && ['IN_PRODUCTION', 'IN_PROGRESS', 'MAKING'].includes(currentTaskStatus)) ||
+      (action === 'READY_FOR_PICKUP' && ['READY', 'READY_FOR_PICKUP', 'COMPLETED', 'DELIVERED'].includes(currentTaskStatus));
+    if (isAlreadyInTarget && (isStaff || !vendorTask.vendorId || vendorTask.vendorId === user.id)) {
+      return NextResponse.json({ success: true, idempotent: true, data: vendorTask });
+    }
+
     const allowedVendorTaskSources: Record<string, string[]> = {
       ACCEPTED: ['PENDING', 'ASSIGNED'],
       MAKING: ['ACCEPTED'],
@@ -326,54 +345,58 @@ export const PATCH = withApiHandler(async (ctx: HandlerContext) => {
       );
     }
 
-    // Same: notify drivers when VendorTask is marked ready
+    // Notify drivers in the background when VendorTask is marked ready so vendor UI responds instantly
     if (action === 'READY_FOR_PICKUP') {
-      try {
-        const { toBranchId } = await import('@/lib/branches');
-        const targetCanonBranch = vendorTask.order.branchId ? toBranchId(vendorTask.order.branchId) : null;
-        const allDrivers = await prisma.user.findMany({
-          where: { role: 'DELIVERY', status: 'ACTIVE' },
-          select: { id: true, branchId: true, deliveryScope: true },
-        });
-        const deliveryUsers = allDrivers.filter((d) => {
-          if (!targetCanonBranch) return true;
-          const scope = (d.deliveryScope || '').trim();
-          const scopeUpper = scope.toUpperCase();
-          if (scopeUpper === 'ALL_BRANCHES' || scopeUpper === 'GLOBAL' || (!d.branchId && !scope)) return true;
-          if (scope.includes(',')) {
-            return scope.split(',').some((s) => s.trim() && toBranchId(s.trim()) === targetCanonBranch);
-          }
-          if (scope && toBranchId(scope) === targetCanonBranch) return true;
-          return Boolean(d.branchId && toBranchId(d.branchId) === targetCanonBranch);
-        });
-        if (deliveryUsers.length > 0) {
-          const branchName = vendorTask.order.branch?.name || 'the branch';
-          const { PushNotificationService } = await import('@/services/notifications/PushNotificationService');
-          await PushNotificationService.sendToUsers(
-            deliveryUsers.map(d => d.id),
-            {
-              title: `📦 Vendor Pickup Ready!`,
-              body: `${user.name || 'A vendor'} is ready. Collect from vendor → deliver to ${branchName}. Check Driver Dashboard.`,
-              url: '/driver',
-              tag: `vendor-pickup-vt-${vendorTask.id}`,
+      runAfterResponse(async () => {
+        try {
+          const { toBranchId } = await import('@/lib/branches');
+          const targetCanonBranch = vendorTask.order.branchId ? toBranchId(vendorTask.order.branchId) : null;
+          const allDrivers = await prisma.user.findMany({
+            where: { role: 'DELIVERY', status: 'ACTIVE' },
+            select: { id: true, branchId: true, deliveryScope: true },
+          });
+          const deliveryUsers = allDrivers.filter((d) => {
+            if (!targetCanonBranch) return true;
+            const scope = (d.deliveryScope || '').trim();
+            const scopeUpper = scope.toUpperCase();
+            if (scopeUpper === 'ALL_BRANCHES' || scopeUpper === 'GLOBAL' || (!d.branchId && !scope)) return true;
+            if (scope.includes(',')) {
+              return scope.split(',').some((s) => s.trim() && toBranchId(s.trim()) === targetCanonBranch);
             }
-          );
-          for (const driver of deliveryUsers) {
-            await prisma.inAppNotification.create({
-              data: {
-                eventId: `vendor-pickup-vt-${vendorTask.id}-${driver.id}`,
-                userId: driver.id,
-                title: `📦 Vendor Ready for Pickup`,
-                message: `${user.name || 'Vendor'} has "${vendorTask.vendorType || 'vendor item'}" ready. Collect and deliver to ${branchName}.`,
-                priority: 'HIGH',
-                linkUrl: '/driver',
+            if (scope && toBranchId(scope) === targetCanonBranch) return true;
+            return Boolean(d.branchId && toBranchId(d.branchId) === targetCanonBranch);
+          });
+          if (deliveryUsers.length > 0) {
+            const branchName = vendorTask.order.branch?.name || 'the branch';
+            const { PushNotificationService } = await import('@/services/notifications/PushNotificationService');
+            await PushNotificationService.sendToUsers(
+              deliveryUsers.map(d => d.id),
+              {
+                title: `📦 Vendor Pickup Ready!`,
+                body: `${user.name || 'A vendor'} is ready. Collect from vendor → deliver to ${branchName}. Check Driver Dashboard.`,
+                url: '/driver',
+                tag: `vendor-pickup-vt-${vendorTask.id}`,
               }
-            }).catch(() => {});
+            );
+            await Promise.allSettled(
+              deliveryUsers.map((driver) =>
+                prisma.inAppNotification.create({
+                  data: {
+                    eventId: `vendor-pickup-vt-${vendorTask.id}-${driver.id}`,
+                    userId: driver.id,
+                    title: `📦 Vendor Ready for Pickup`,
+                    message: `${user.name || 'Vendor'} has "${vendorTask.vendorType || 'vendor item'}" ready. Collect and deliver to ${branchName}.`,
+                    priority: 'HIGH',
+                    linkUrl: '/driver',
+                  }
+                })
+              )
+            );
           }
+        } catch (notifErr) {
+          console.warn('[vendor-task-ready] Push to drivers failed (non-fatal):', notifErr);
         }
-      } catch (notifErr) {
-        console.warn('[vendor-task-ready] Push to drivers failed (non-fatal):', notifErr);
-      }
+      }, 'vendor-item-ready-notify-drivers');
     }
 
     return NextResponse.json({ success: true, data: updatedTask });

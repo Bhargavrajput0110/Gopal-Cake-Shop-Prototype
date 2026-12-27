@@ -118,6 +118,11 @@ export default function VendorTasks() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
   const prevTaskIdsRef = useRef<string[]>([]);
+  const fetchSeqRef = useRef(0);
+  const mutationSeqRef = useRef(0);
+  const inFlightMutationsRef = useRef(0);
+  const updatingTaskIdsRef = useRef<Set<string>>(new Set());
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     soundEnabledRef.current = soundEnabled;
@@ -139,12 +144,36 @@ export default function VendorTasks() {
     }
   }, [session, status, router]);
 
-  const fetchTasks = async (showLoading = false) => {
+  const fetchTasks = async (showLoading = false, force = false) => {
+    // Never let a background poll run while a mutation is in flight
+    if (!force && inFlightMutationsRef.current > 0) return;
+    if (force && abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const mySeq = ++fetchSeqRef.current;
+    const myMutationSeq = mutationSeqRef.current;
+
     if (showLoading) setIsLoading(true);
     try {
-      const res = await fetch(`/api/v1/vendor/tasks`, { cache: 'no-store' });
+      const res = await fetch(`/api/v1/vendor/tasks?_t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
       const json = await res.json();
-      
+
+      // Discard stale poll if a newer fetch or mutation occurred while this GET was in flight
+      if (
+        mySeq !== fetchSeqRef.current ||
+        myMutationSeq !== mutationSeqRef.current ||
+        inFlightMutationsRef.current > 0
+      ) {
+        return;
+      }
+
       if (json.success) {
         // Check for new tasks to trigger chime and push notification (uses live refs to avoid stale polling closure)
         const currentIds = json.data.map((item: any) => item.id);
@@ -197,10 +226,14 @@ export default function VendorTasks() {
         });
         setTasks(mapped);
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return;
       console.error(e);
       if (showLoading) setToastMessage("Failed to load tasks");
     } finally {
+      if (mySeq === fetchSeqRef.current && abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       if (showLoading) setIsLoading(false);
     }
   };
@@ -229,11 +262,18 @@ export default function VendorTasks() {
   }, [activeVendor]);
 
   const onUpdate = async (id: string, action: string, mediaUrl?: string) => {
-    // Optimistic Update
-    const originalTasks = [...tasks];
-    let nextStatus = action === 'ACCEPTED' ? 'accepted' : action === 'MAKING' ? 'in_production' : 'ready';
-    
-    setTasks(tasks.map(t => t.id === id ? { ...t, status: nextStatus } : t));
+    // Synchronous ref lock prevents rapid double-taps on phones
+    if (updatingTaskIdsRef.current.has(id)) return;
+    updatingTaskIdsRef.current.add(id);
+    mutationSeqRef.current += 1;
+    inFlightMutationsRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+
+    const nextStatus = action === 'ACCEPTED' ? 'accepted' : action === 'MAKING' ? 'in_production' : 'ready';
+    setTasks(prev => prev.map(t => t.id === id ? { ...t, status: nextStatus } : t));
 
     try {
       const res = await fetch(`/api/v1/vendor/tasks/${id}`, {
@@ -243,19 +283,21 @@ export default function VendorTasks() {
         body: JSON.stringify({ action, mediaUrl })
       });
       const data = await res.json();
-      if (!data.success) throw new Error(data.error);
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to update status");
 
       if (action === 'READY_FOR_PICKUP') {
         setToastMessage(`Masterpiece submitted successfully!`);
       } else {
         setToastMessage(action === 'ACCEPTED' ? `Assignment Accepted.` : `Production Started.`);
       }
-      fetchTasks();
     } catch (e) {
       console.error(e);
-      setTasks(originalTasks); // Rollback
       setToastMessage("Failed to update status");
     } finally {
+      updatingTaskIdsRef.current.delete(id);
+      inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+      // Force-sync authoritative server state so stale polls can never snap the card back
+      await fetchTasks(false, true);
       setTimeout(() => setToastMessage(null), 3000);
     }
   };
@@ -500,13 +542,19 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
   };
 
   const [isUpdating, setIsUpdating] = useState(false);
+  const isUpdatingRef = useRef(false);
   const [proofUrl, setProofUrl] = useState<string | undefined>(undefined);
 
   const handleUpdate = async () => {
-    if (isUpdating || isCompleted) return;
+    if (isUpdatingRef.current || isUpdating || isCompleted) return;
+    isUpdatingRef.current = true;
     setIsUpdating(true);
-    await onUpdate(task.id, btnAction, proofUrl);
-    setIsUpdating(false);
+    try {
+      await onUpdate(task.id, btnAction, proofUrl);
+    } finally {
+      isUpdatingRef.current = false;
+      setIsUpdating(false);
+    }
   };
 
   return (
@@ -754,9 +802,10 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
             </div>
           ) : (
             <button 
+              type="button"
               disabled={isCompleted || isUpdating}
               onClick={handleUpdate}
-              className={`w-full py-5 rounded-2xl font-ui text-[11px] uppercase tracking-[0.2em] font-black transition-all duration-300 active:scale-[0.98] shadow-lg flex items-center justify-center gap-2 ${
+              className={`w-full py-5 rounded-2xl font-ui text-[11px] uppercase tracking-[0.2em] font-black transition-all duration-300 active:scale-[0.98] touch-manipulation select-none shadow-lg flex items-center justify-center gap-2 ${
                 isUpdating ? 'opacity-50 cursor-not-allowed bg-gray-500 text-white' :
                 btnAction === 'ACCEPTED' 
                   ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20' 
