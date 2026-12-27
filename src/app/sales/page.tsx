@@ -34,9 +34,10 @@ export default function SalesOverviewPage() {
   const [dateFilter, setDateFilter] = useState<"TODAY" | "YESTERDAY" | "TOMORROW" | "ALL" | "PICK_DATE">("TODAY");
   const [pickedDate, setPickedDate] = useState<string>(todayStr);
 
-  // Inline payment collection state
+  // Inline payment & discount collection state
   const [collectingId, setCollectingId] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>("");
+  const [discountAmount, setDiscountAmount] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
   const [isSavingPayment, setIsSavingPayment] = useState(false);
   const [paymentToast, setPaymentToast] = useState<string | null>(null);
@@ -104,9 +105,10 @@ export default function SalesOverviewPage() {
   }, [pendingPaymentOrders]);
 
   const handleCollectPayment = async (orderId: string) => {
-    const amt = parseFloat(paymentAmount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      alert("Please enter a valid payment amount.");
+    const amt = parseFloat(paymentAmount || "0") || 0;
+    const disc = parseFloat(discountAmount || "0") || 0;
+    if (amt <= 0 && disc <= 0) {
+      alert("Please enter a payment amount or discount.");
       return;
     }
     setIsSavingPayment(true);
@@ -114,7 +116,7 @@ export default function SalesOverviewPage() {
       const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: amt, method: paymentMethod }),
+        body: JSON.stringify({ amount: amt, discount: disc, method: paymentMethod }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -122,8 +124,15 @@ export default function SalesOverviewPage() {
       }
       setCollectingId(null);
       setPaymentAmount("");
+      setDiscountAmount("");
       setPaymentMethod("CASH");
-      setPaymentToast(`Recorded ₹${amt.toFixed(0)} (${paymentMethod}) payment!`);
+      const msg =
+        amt > 0 && disc > 0
+          ? `Applied ₹${Math.round(disc)} discount & collected ₹${Math.round(amt)} (${paymentMethod})!`
+          : disc > 0
+          ? `Applied ₹${Math.round(disc)} discount!`
+          : `Recorded ₹${Math.round(amt)} (${paymentMethod}) payment!`;
+      setPaymentToast(msg);
       setTimeout(() => setPaymentToast(null), 3500);
       await refetchOrders();
       if (dateFilter === "PICK_DATE") {
@@ -394,18 +403,41 @@ export default function SalesOverviewPage() {
                         <p className="text-sm font-black text-rose-600">₹{Math.round(order.pendingBalance || 0)}</p>
                       </div>
                     </div>
+                    {Number(order.discount || 0) > 0 && (
+                      <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-black">
+                        🏷️ Discount Given: -₹{Math.round(Number(order.discount || 0))}
+                      </div>
+                    )}
                   </div>
 
                   {isCollecting ? (
                     <div className="space-y-2 pt-2 border-t border-amber-100">
                       <div className="flex items-center gap-2">
+                        <label className="text-[10px] font-black uppercase text-emerald-800 shrink-0">🏷️ Discount ₹</label>
                         <input
                           type="number"
-                          min="1"
+                          min="0"
+                          max={Math.round(order.pendingBalance || 0)}
+                          step="1"
+                          value={discountAmount}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDiscountAmount(val);
+                            const discNum = Math.max(0, Math.min(Number(order.pendingBalance || 0), parseFloat(val) || 0));
+                            setPaymentAmount(String(Math.max(0, Math.round(Number(order.pendingBalance || 0) - discNum))));
+                          }}
+                          placeholder="0"
+                          className="flex-1 px-2.5 py-1.5 text-xs font-bold border border-emerald-300 rounded-lg bg-emerald-50/40 outline-none focus:ring-2 focus:ring-emerald-400"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="0"
                           step="1"
                           value={paymentAmount}
                           onChange={(e) => setPaymentAmount(e.target.value)}
-                          placeholder="Amount (₹)"
+                          placeholder="Collect ₹"
                           className="flex-1 px-3 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-amber-400"
                         />
                         <select
@@ -425,12 +457,19 @@ export default function SalesOverviewPage() {
                           onClick={() => handleCollectPayment(order.id)}
                           className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50 cursor-pointer"
                         >
-                          {isSavingPayment ? "Saving..." : "Confirm Paid"}
+                          {isSavingPayment
+                            ? "Saving..."
+                            : (parseFloat(paymentAmount || "0") || 0) > 0
+                            ? "Confirm Paid"
+                            : "Apply Discount"}
                         </button>
                         <button
                           type="button"
                           disabled={isSavingPayment}
-                          onClick={() => setCollectingId(null)}
+                          onClick={() => {
+                            setCollectingId(null);
+                            setDiscountAmount("");
+                          }}
                           className="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
                         >
                           Cancel
@@ -438,17 +477,33 @@ export default function SalesOverviewPage() {
                       </div>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCollectingId(order.id);
-                        setPaymentAmount(String(Math.round(order.pendingBalance || 0)));
-                        setPaymentMethod("CASH");
-                      }}
-                      className="w-full py-2.5 rounded-xl bg-[#4A3B35] hover:bg-[#382b26] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
-                    >
-                      Collect ₹{Math.round(order.pendingBalance || 0)}
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCollectingId(order.id);
+                          setDiscountAmount("");
+                          setPaymentAmount(String(Math.round(order.pendingBalance || 0)));
+                          setPaymentMethod("CASH");
+                        }}
+                        className="flex-1 py-2.5 rounded-xl bg-[#4A3B35] hover:bg-[#382b26] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
+                      >
+                        Collect ₹{Math.round(order.pendingBalance || 0)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCollectingId(order.id);
+                          setDiscountAmount("");
+                          setPaymentAmount("0");
+                          setPaymentMethod("CASH");
+                        }}
+                        className="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0"
+                        title="Edit / Add Discount"
+                      >
+                        🏷️ Discount
+                      </button>
+                    </div>
                   )}
                 </div>
               );

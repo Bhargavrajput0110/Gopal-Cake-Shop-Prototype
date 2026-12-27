@@ -12,19 +12,27 @@ export const POST = withApiHandler(async (ctx) => {
   }
   const { id } = ctx.params
 
-  // Parse body safely — always cast amount to Number so '2' === 2
+  // Parse body safely — always cast amount & discount to Number so '2' === 2
   let body: any = {};
   try { body = await ctx.req.json(); } catch { /* empty body */ }
   const { method } = body;
-  const amount = Number(body.amount);
+  const amount = Number(body.amount || 0);
+  const discount = Number(body.discount || 0);
+  const discountNote = typeof body.discountNote === 'string' ? body.discountNote.trim() : '';
 
-  if (!Number.isFinite(amount) || amount <= 0 || !method || !Object.values(PaymentMethod).includes(method)) {
-    return NextResponse.json({ success: false, error: 'amount (positive number) and valid payment method are required' }, { status: 400 })
+  if (!Number.isFinite(amount) || amount < 0 || !Number.isFinite(discount) || discount < 0) {
+    return NextResponse.json({ success: false, error: 'Invalid payment or discount amount' }, { status: 400 })
+  }
+  if (amount <= 0 && discount <= 0) {
+    return NextResponse.json({ success: false, error: 'Enter a payment amount or discount greater than 0' }, { status: 400 })
+  }
+  if (amount > 0 && (!method || !Object.values(PaymentMethod).includes(method))) {
+    return NextResponse.json({ success: false, error: 'Valid payment method (CASH, UPI, CARD) is required' }, { status: 400 })
   }
 
   const order = await db.order.findUnique({
     where: { id },
-    select: { id: true, branchId: true, deliveryType: true, status: true }
+    select: { id: true, branchId: true, deliveryType: true, status: true, subtotal: true, totalAmount: true, discount: true }
   })
 
   if (!order) {
@@ -41,19 +49,60 @@ export const POST = withApiHandler(async (ctx) => {
   // Idempotency: client can pass x-transaction-id header to prevent duplicates
   const referenceId = ctx.req.headers.get('x-transaction-id') || undefined
 
-  // Balance check, cap-to-outstanding, and overpayment prevention execute atomically inside FinancialService lock
-  let payment;
+  let discountEntry: any = null;
+  let payment: any = null;
+
   try {
-    payment = await FinancialService.recordLedgerEntry({
-      orderId: id,
-      type: 'PAYMENT',
-      amount,
-      method,
-      referenceId,
-      actorId: ctx.user?.id || 'SYSTEM',
-      role: ctx.appRole as Role,
-      capToOutstanding: true,
-    });
+    // 1. Apply optional counter discount as a WAIVER ledger entry (reduces remaining balance cleanly)
+    if (discount > 0) {
+      const currentSummary = await FinancialService.calculateFinancialSummary(id);
+      if (currentSummary.outstandingAmount <= 0) {
+        return NextResponse.json({ success: false, error: 'This order is already fully paid.' }, { status: 409 });
+      }
+      if (discount > currentSummary.outstandingAmount + 0.01) {
+        return NextResponse.json(
+          { success: false, error: `Discount ₹${discount} cannot exceed pending balance ₹${currentSummary.outstandingAmount}` },
+          { status: 400 }
+        );
+      }
+
+      // Salesperson discount cap: total discount (existing + waived + new) max 25% of order value
+      if (ctx.appRole === 'SALESPERSON') {
+        const baseValue = Math.max(Number(order.subtotal || 0), Number(order.totalAmount || 0));
+        const existingTotalDiscount = Number(order.discount || 0) + Number(currentSummary.waivedAmount || 0);
+        const maxAllowed = baseValue * 0.25;
+        if (baseValue > 0 && existingTotalDiscount + discount > maxAllowed + 0.05) {
+          return NextResponse.json(
+            { success: false, error: `Salesperson discount is capped at 25% max (₹${Math.floor(maxAllowed)}). Ask Admin (Rishi Bhai) for a higher discount.` },
+            { status: 400 }
+          );
+        }
+      }
+
+      discountEntry = await FinancialService.recordLedgerEntry({
+        orderId: id,
+        type: 'WAIVER',
+        amount: Math.min(discount, currentSummary.outstandingAmount),
+        method: PaymentMethod.MANUAL,
+        notes: discountNote ? `Discount: ${discountNote}` : 'Counter discount applied',
+        actorId: ctx.user?.id || 'SYSTEM',
+        role: ctx.appRole as Role,
+      });
+    }
+
+    // 2. Record payment if amount > 0 (capped atomically to remaining outstanding balance)
+    if (amount > 0) {
+      payment = await FinancialService.recordLedgerEntry({
+        orderId: id,
+        type: 'PAYMENT',
+        amount,
+        method,
+        referenceId,
+        actorId: ctx.user?.id || 'SYSTEM',
+        role: ctx.appRole as Role,
+        capToOutstanding: true,
+      });
+    }
   } catch (err: any) {
     console.error('[Payments] recordLedgerEntry failed:', err.message, err.stack);
     if (err.status === 409 || err.status === 404 || err.status === 400) {
@@ -62,7 +111,7 @@ export const POST = withApiHandler(async (ctx) => {
     return NextResponse.json({ success: false, error: 'Failed to record payment' }, { status: 500 });
   }
 
-  // Auto-handover: re-fetch fresh summary AFTER payment is recorded
+  // Auto-handover: re-fetch fresh summary AFTER discount/payment is recorded
   let handedOver = false;
   if (order.deliveryType === 'PICKUP' && order.status === 'READY_FOR_PICKUP') {
     try {
@@ -83,5 +132,5 @@ export const POST = withApiHandler(async (ctx) => {
     }
   }
 
-  return NextResponse.json({ success: true, data: payment, handedOver })
+  return NextResponse.json({ success: true, data: payment || discountEntry, discountEntry, payment, handedOver })
 })

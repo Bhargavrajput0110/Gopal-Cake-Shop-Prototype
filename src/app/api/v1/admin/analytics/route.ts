@@ -185,6 +185,7 @@ export const GET = withApiHandler(async (ctx) => {
             branchName: o.branch?.name || o.branchId || 'Store',
             totalAmount: finSummary.totalAmount,
             paidAmount: finSummary.paidAmount,
+            discount: Number((o as any).discount || 0) + Number(finSummary.waivedAmount || 0),
             balanceDue: finSummary.outstandingAmount
           });
         }

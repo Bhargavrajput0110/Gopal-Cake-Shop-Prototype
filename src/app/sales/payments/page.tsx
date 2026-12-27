@@ -54,6 +54,7 @@ export default function PaymentTrackingPage() {
   const [collectingId, setCollectingId] = useState<string | null>(null);
   const [receiptId, setReceiptId] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState<string>("");
+  const [discountAmount, setDiscountAmount] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
   const [isSaving, setIsSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -176,9 +177,10 @@ export default function PaymentTrackingPage() {
     formatDate(`${pickedDate}T00:00:00+05:30`);
 
   const handleCollect = async (orderId: string) => {
-    const amount = parseFloat(paymentAmount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      alert("Please enter a valid payment amount.");
+    const amount = parseFloat(paymentAmount || "0") || 0;
+    const discount = parseFloat(discountAmount || "0") || 0;
+    if (amount <= 0 && discount <= 0) {
+      alert("Please enter a payment amount or discount.");
       return;
     }
     setIsSaving(true);
@@ -186,14 +188,21 @@ export default function PaymentTrackingPage() {
       const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount, method: paymentMethod }),
+        body: JSON.stringify({ amount, discount, method: paymentMethod }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || "Failed to record payment");
       setCollectingId(null);
       setPaymentAmount("");
+      setDiscountAmount("");
       setPaymentMethod("CASH");
-      setToastMsg(`Collected ₹${Math.round(amount).toLocaleString("en-IN")} (${paymentMethod})!`);
+      const msg =
+        amount > 0 && discount > 0
+          ? `Applied ₹${Math.round(discount)} discount & collected ₹${Math.round(amount)} (${paymentMethod})!`
+          : discount > 0
+          ? `Applied ₹${Math.round(discount)} discount!`
+          : `Collected ₹${Math.round(amount).toLocaleString("en-IN")} (${paymentMethod})!`;
+      setToastMsg(msg);
       setTimeout(() => setToastMsg(null), 3500);
       await refetchOrders();
       if (dateFilter === "PICK_DATE") await mutatePickedDate();
@@ -523,6 +532,11 @@ export default function PaymentTrackingPage() {
                       <p className={`text-sm sm:text-base font-black ${isFullyPaid ? "text-muted-foreground" : "text-rose-600"}`}>
                         ₹{Math.round(order.pendingBalance || 0).toLocaleString("en-IN")}
                       </p>
+                      {Number(order.discount || 0) > 0 && (
+                        <p className="text-[10px] font-black text-emerald-700 mt-0.5">
+                          🏷️ Disc: -₹{Math.round(Number(order.discount || 0))}
+                        </p>
+                      )}
                     </div>
                     <div className="col-span-3 sm:col-span-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#E8D5C4]/60">
                       <p className="text-[10px] font-bold uppercase text-muted-foreground mb-1">Payment Details</p>
@@ -555,12 +569,30 @@ export default function PaymentTrackingPage() {
                     {!isFullyPaid && (
                       isCollecting ? (
                         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] font-black text-emerald-800">🏷️ Disc ₹</span>
+                            <input
+                              type="number"
+                              min="0"
+                              max={Math.round(order.pendingBalance || 0)}
+                              step="1"
+                              className="w-20 px-2 py-1.5 text-xs font-bold border border-emerald-300 rounded-lg bg-emerald-50/40"
+                              placeholder="0"
+                              value={discountAmount}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDiscountAmount(val);
+                                const discNum = Math.max(0, Math.min(Number(order.pendingBalance || 0), parseFloat(val) || 0));
+                                setPaymentAmount(String(Math.max(0, Math.round(Number(order.pendingBalance || 0) - discNum))));
+                              }}
+                            />
+                          </div>
                           <input
                             type="number"
-                            min="1"
+                            min="0"
                             step="1"
                             className="w-24 px-2.5 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white"
-                            placeholder="Amount"
+                            placeholder="Collect ₹"
                             value={paymentAmount}
                             onChange={(e) => setPaymentAmount(e.target.value)}
                           />
@@ -579,29 +611,51 @@ export default function PaymentTrackingPage() {
                             onClick={() => handleCollect(order.id)}
                             className="text-xs bg-emerald-600 text-white px-3.5 py-1.5 rounded-lg font-black hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                           >
-                            {isSaving ? "Saving..." : "Confirm Paid"}
+                            {isSaving
+                              ? "Saving..."
+                              : (parseFloat(paymentAmount || "0") || 0) > 0
+                              ? "Confirm Paid"
+                              : "Apply Discount"}
                           </button>
                           <button
                             type="button"
                             disabled={isSaving}
-                            onClick={() => setCollectingId(null)}
+                            onClick={() => {
+                              setCollectingId(null);
+                              setDiscountAmount("");
+                            }}
                             className="text-xs bg-gray-100 text-gray-700 px-3 py-1.5 rounded-lg font-bold hover:bg-gray-200 cursor-pointer"
                           >
                             Cancel
                           </button>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCollectingId(order.id);
-                            setPaymentAmount(String(Math.round(order.pendingBalance || 0)));
-                            setPaymentMethod("CASH");
-                          }}
-                          className="text-xs bg-[#3E2723] text-white px-4 py-2 rounded-xl font-black uppercase tracking-wider hover:bg-[#2c1c19] cursor-pointer"
-                        >
-                          Collect ₹{Math.round(order.pendingBalance || 0)}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCollectingId(order.id);
+                              setDiscountAmount("");
+                              setPaymentAmount(String(Math.round(order.pendingBalance || 0)));
+                              setPaymentMethod("CASH");
+                            }}
+                            className="text-xs bg-[#3E2723] text-white px-4 py-2 rounded-xl font-black uppercase tracking-wider hover:bg-[#2c1c19] cursor-pointer"
+                          >
+                            Collect ₹{Math.round(order.pendingBalance || 0)}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCollectingId(order.id);
+                              setDiscountAmount("");
+                              setPaymentAmount("0");
+                              setPaymentMethod("CASH");
+                            }}
+                            className="text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-2 rounded-xl font-black uppercase tracking-wider hover:bg-emerald-100 cursor-pointer"
+                          >
+                            🏷️ Discount
+                          </button>
+                        </>
                       )
                     )}
                     <button

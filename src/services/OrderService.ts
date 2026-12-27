@@ -368,6 +368,7 @@ export class OrderService {
           customerInstructions: (o as any).customerNotes || undefined,
           pendingBalance: finSummary.outstandingAmount,
           advancePaid: finSummary.paidAmount,
+          discount: Number((o as any).discount || 0) + Number(finSummary.waivedAmount || 0),
           financialStatus: finSummary.paymentStatus,
           payments: [
             ...((o as any).ledgerEntries || [])

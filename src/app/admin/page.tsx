@@ -119,6 +119,7 @@ export default function OwnerDashboard() {
   const [dashboardDate, setDashboardDate] = useState<string>(() => getISTDateKey())
   const [collectingOrderId, setCollectingOrderId] = useState<string | null>(null)
   const [collectAmount, setCollectAmount] = useState<string>("")
+  const [collectDiscount, setCollectDiscount] = useState<string>("")
   const [collectMethod, setCollectMethod] = useState<"CASH" | "UPI" | "CARD">("CASH")
   const [isCollecting, setIsCollecting] = useState(false)
   const [paymentToast, setPaymentToast] = useState<string | null>(null)
@@ -310,9 +311,10 @@ ${ d.pendingBalances.length > 0 ? `
   const yesterdayIso = shiftISTDateKey(todayIso, -1)
 
   const handleAdminCollectPayment = async (orderId: string) => {
-    const amt = parseFloat(collectAmount)
-    if (!Number.isFinite(amt) || amt <= 0) {
-      alert("Enter a valid amount")
+    const amt = parseFloat(collectAmount || "0") || 0
+    const disc = parseFloat(collectDiscount || "0") || 0
+    if (amt <= 0 && disc <= 0) {
+      alert("Enter a payment amount or discount")
       return
     }
     setIsCollecting(true)
@@ -320,7 +322,7 @@ ${ d.pendingBalances.length > 0 ? `
       const res = await fetch(`/api/v1/orders/${orderId}/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: amt, method: collectMethod }),
+        body: JSON.stringify({ amount: amt, discount: disc, method: collectMethod }),
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
@@ -328,8 +330,15 @@ ${ d.pendingBalances.length > 0 ? `
       }
       setCollectingOrderId(null)
       setCollectAmount("")
+      setCollectDiscount("")
       setCollectMethod("CASH")
-      setPaymentToast(`Recorded ₹${Math.round(amt).toLocaleString("en-IN")} (${collectMethod}) payment!`)
+      const toastText =
+        amt > 0 && disc > 0
+          ? `Applied ₹${Math.round(disc)} discount & collected ₹${Math.round(amt)} (${collectMethod})!`
+          : disc > 0
+          ? `Applied ₹${Math.round(disc)} discount!`
+          : `Recorded ₹${Math.round(amt).toLocaleString("en-IN")} (${collectMethod}) payment!`
+      setPaymentToast(toastText)
       setTimeout(() => setPaymentToast(null), 3500)
       await fetchAnalytics()
     } catch (err: any) {
@@ -725,18 +734,41 @@ ${ d.pendingBalances.length > 0 ? `
                           <p className="text-sm font-black text-rose-600">₹{Math.round(item.balanceDue || 0)}</p>
                         </div>
                       </div>
+                      {Number(item.discount || 0) > 0 && (
+                        <div className="mt-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-black">
+                          🏷️ Discount Given: -₹{Math.round(Number(item.discount || 0))}
+                        </div>
+                      )}
                     </div>
 
                     {isEditing && item.orderId ? (
                       <div className="space-y-2 pt-2 border-t border-amber-100">
                         <div className="flex items-center gap-2">
+                          <label className="text-[10px] font-black uppercase text-emerald-800 shrink-0">🏷️ Discount ₹</label>
                           <input
                             type="number"
-                            min="1"
+                            min="0"
+                            max={Math.round(item.balanceDue || 0)}
+                            step="1"
+                            value={collectDiscount}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setCollectDiscount(val)
+                              const discNum = Math.max(0, Math.min(Number(item.balanceDue || 0), parseFloat(val) || 0))
+                              setCollectAmount(String(Math.max(0, Math.round(Number(item.balanceDue || 0) - discNum))))
+                            }}
+                            placeholder="0"
+                            className="flex-1 px-2.5 py-1.5 text-xs font-bold border border-emerald-300 rounded-lg bg-emerald-50/40 outline-none focus:ring-2 focus:ring-emerald-400"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="0"
                             step="1"
                             value={collectAmount}
                             onChange={(e) => setCollectAmount(e.target.value)}
-                            placeholder="Amount (₹)"
+                            placeholder="Collect ₹"
                             className="flex-1 px-3 py-1.5 text-xs font-bold border border-amber-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-amber-400"
                           />
                           <select
@@ -756,12 +788,19 @@ ${ d.pendingBalances.length > 0 ? `
                             onClick={() => handleAdminCollectPayment(item.orderId)}
                             className="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider disabled:opacity-50 cursor-pointer"
                           >
-                            {isCollecting ? "Saving..." : "Confirm Paid"}
+                            {isCollecting
+                              ? "Saving..."
+                              : (parseFloat(collectAmount || "0") || 0) > 0
+                              ? "Confirm Paid"
+                              : "Apply Discount"}
                           </button>
                           <button
                             type="button"
                             disabled={isCollecting}
-                            onClick={() => setCollectingOrderId(null)}
+                            onClick={() => {
+                              setCollectingOrderId(null)
+                              setCollectDiscount("")
+                            }}
                             className="px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
                           >
                             Cancel
@@ -769,17 +808,33 @@ ${ d.pendingBalances.length > 0 ? `
                         </div>
                       </div>
                     ) : item.orderId ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCollectingOrderId(item.orderId)
-                          setCollectAmount(String(Math.round(item.balanceDue || 0)))
-                          setCollectMethod("CASH")
-                        }}
-                        className="w-full py-2.5 rounded-xl bg-[#3E2723] hover:bg-[#2c1c19] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
-                      >
-                        Collect ₹{Math.round(item.balanceDue || 0)}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCollectingOrderId(item.orderId)
+                            setCollectDiscount("")
+                            setCollectAmount(String(Math.round(item.balanceDue || 0)))
+                            setCollectMethod("CASH")
+                          }}
+                          className="flex-1 py-2.5 rounded-xl bg-[#3E2723] hover:bg-[#2c1c19] text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
+                        >
+                          Collect ₹{Math.round(item.balanceDue || 0)}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCollectingOrderId(item.orderId)
+                            setCollectDiscount("")
+                            setCollectAmount("0")
+                            setCollectMethod("CASH")
+                          }}
+                          className="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer shrink-0"
+                          title="Edit / Add Discount"
+                        >
+                          🏷️ Discount
+                        </button>
+                      </div>
                     ) : null}
                   </div>
                 )
