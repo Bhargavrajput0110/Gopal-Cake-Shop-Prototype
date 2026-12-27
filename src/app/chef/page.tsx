@@ -8,7 +8,10 @@ import { BackButton } from "@/components/ui/BackButton";
 import { Reserve, Warning2, TickCircle, Clock, CloseSquare, Danger, Bag, Refresh2, User, TruckFast, Location, Call } from "iconsax-react";
 import { ChefHat } from "lucide-react";
 import { toBranchId, BRANCHES, BranchId, toBranchShortName } from "@/lib/branches";
-import { formatTime, formatDate, formatDayLabel, matchesDayFilter } from "@/lib/formatTime";
+import { formatTime, formatDate, formatDayLabel, matchesDayFilter, getISTDateKey } from "@/lib/formatTime";
+import useSWR from "swr";
+
+const kdsFetcher = (url: string) => fetch(url, { cache: "no-store" }).then((r) => r.json());
 import { isPieceOrNonWeightItem } from "@/lib/itemUtils";
 import { isHotBakesChefUser } from "@/lib/staffUtils";
 
@@ -426,9 +429,18 @@ export default function ChefDashboardPage() {
     return "khanderao";
   });
   const [activeTab, setActiveTab] = useState<"queue" | "myTasks" | "ready" | "all">("queue");
-  const [dayFilter, setDayFilter] = useState<'YESTERDAY' | 'TODAY' | 'TOMORROW' | 'ALL'>('TODAY');
+  const [dayFilter, setDayFilter] = useState<'YESTERDAY' | 'TODAY' | 'TOMORROW' | 'PICK_DATE' | 'ALL'>('TODAY');
+  const [pickedDate, setPickedDate] = useState<string>(() => getISTDateKey(new Date()));
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Fetch exact date from API when chef picks a custom calendar date
+  const { data: pickedDateRes, mutate: mutatePickedDate, isLoading: isPickedDateLoading } = useSWR(
+    dayFilter === "PICK_DATE" && pickedDate
+      ? `/api/v1/orders?startDate=${encodeURIComponent(pickedDate)}&endDate=${encodeURIComponent(pickedDate)}&sortField=targetDate&sortOrder=asc&limit=250`
+      : null,
+    kdsFetcher
+  );
 
   // Always refresh orders on mount so the chef gets the latest orders immediately
   useEffect(() => {
@@ -439,6 +451,9 @@ export default function ChefDashboardPage() {
     setIsRefreshing(true);
     try {
       await refetchOrders();
+      if (dayFilter === "PICK_DATE") {
+        await mutatePickedDate();
+      }
       showToast("Tickets refreshed!");
     } finally {
       setIsRefreshing(false);
@@ -485,17 +500,25 @@ export default function ChefDashboardPage() {
 
   // Filtering orders for the active branch
   const isHotBakeChef = isHotBakesChefUser(session?.user as any);
-  const branchOrders = orders.filter(o => 
+  const sourceOrders: Order[] = dayFilter === "PICK_DATE" ? (pickedDateRes?.data || []) : orders;
+  const branchOrders = sourceOrders.filter(o => 
     KITCHEN_ALLOWED_STATUSES.has(o.status) &&
     (isHotBakeChef || effectiveBranch === "all" || toBranchId(o.branch) === effectiveBranch)
   );
 
-  // Queue: ONLY orders waiting for chef for the selected day (strict — no overdue carry-forward)
+  const matchesSelectedDay = (timeTarget: string | undefined) => {
+    if (dayFilter === 'ALL') return true;
+    if (dayFilter === 'PICK_DATE') {
+      return Boolean(timeTarget && getISTDateKey(timeTarget) === pickedDate);
+    }
+    return matchesDayFilter(timeTarget, dayFilter);
+  };
+
+  // Pending: ONLY orders waiting for chef for the selected day
   const queueOrders = branchOrders
     .filter(o => {
       if (o.status !== "WAITING_FOR_CHEF") return false;
-      if (dayFilter === 'ALL') return true;
-      return matchesDayFilter(o.timeTarget, dayFilter);
+      return matchesSelectedDay(o.timeTarget);
     })
     .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime());
   
@@ -506,8 +529,7 @@ export default function ChefDashboardPage() {
       if (!isAdmin && o.assignedChefId && currentUserId && o.assignedChefId !== currentUserId) {
         return false;
       }
-      if (dayFilter === 'ALL') return true;
-      return matchesDayFilter(o.timeTarget, dayFilter);
+      return matchesSelectedDay(o.timeTarget);
     })
     .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime());
     
@@ -518,7 +540,7 @@ export default function ChefDashboardPage() {
       if (!isAdmin && o.assignedChefId && currentUserId && o.assignedChefId !== currentUserId) {
         return false;
       }
-      return matchesDayFilter(o.timeTarget, dayFilter);
+      return matchesSelectedDay(o.timeTarget);
     })
     .sort((a, b) => new Date(a.timeTarget).getTime() - new Date(b.timeTarget).getTime());
 
@@ -526,8 +548,7 @@ export default function ChefDashboardPage() {
   const totalOrders = branchOrders
     .filter(o => {
       if (o.status === 'CANCELLED') return false;
-      if (dayFilter === 'ALL') return true;
-      return matchesDayFilter(o.timeTarget, dayFilter);
+      return matchesSelectedDay(o.timeTarget);
     })
     .sort((a, b) => {
       // Pending orders first so chef sees new tickets to accept immediately
@@ -688,6 +709,9 @@ export default function ChefDashboardPage() {
     try {
       const ok = await transitionOrderAction(order.id, "chef-accept");
       if (ok) {
+        if (dayFilter === "PICK_DATE") {
+          await mutatePickedDate();
+        }
         showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} moved to Ongoing!`);
       }
     } finally {
@@ -698,7 +722,7 @@ export default function ChefDashboardPage() {
         return next;
       });
     }
-  }, [transitionOrderAction, showToast]);
+  }, [transitionOrderAction, showToast, dayFilter, mutatePickedDate]);
 
   const handleMarkReady = useCallback(async (order: Order) => {
     if (updatingOrderIdsRef.current.has(order.id)) return;
@@ -707,6 +731,9 @@ export default function ChefDashboardPage() {
     try {
       const ok = await transitionOrderAction(order.id, "ready");
       if (ok) {
+        if (dayFilter === "PICK_DATE") {
+          await mutatePickedDate();
+        }
         showToast(`Ticket ${order.orderNumber ? order.orderNumber : order.id.slice(-6)} complete!`);
       }
     } finally {
@@ -717,7 +744,7 @@ export default function ChefDashboardPage() {
         return next;
       });
     }
-  }, [transitionOrderAction, showToast]);
+  }, [transitionOrderAction, showToast, dayFilter, mutatePickedDate]);
 
   const handleSubmitMissingIngredients = async () => {
     if (!showMissingModal || selectedIngredients.length === 0) return;
@@ -801,9 +828,9 @@ export default function ChefDashboardPage() {
             <button 
               onClick={() => setActiveTab("queue")}
               className="flex flex-col items-center hover:opacity-80 transition-opacity cursor-pointer group px-1"
-              title="View Pending Incoming Orders"
+              title="View Pending Orders"
             >
-              <span className="text-[8px] sm:text-[9px] text-rose-300 group-hover:text-rose-200 font-bold uppercase tracking-wider">Incoming</span>
+              <span className="text-[8px] sm:text-[9px] text-rose-300 group-hover:text-rose-200 font-bold uppercase tracking-wider">Pending</span>
               <span className="text-xs sm:text-base font-black text-rose-400">{statsPending}</span>
             </button>
             <div className="w-px h-5 bg-gray-700"></div>
@@ -861,7 +888,7 @@ export default function ChefDashboardPage() {
         {/* Sub-Header Bar: Day Filters & Status Tabs */}
         <div className="px-3 sm:px-6 py-1.5 bg-gray-950 border-t border-gray-800 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-2">
           
-          {/* Day Filters */}
+          {/* Day Filters + Custom Date Picker */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
             <span className="text-[9px] font-black uppercase tracking-wider text-amber-400/90 shrink-0 mr-0.5 flex items-center gap-1">
               📅 DATE:
@@ -870,7 +897,7 @@ export default function ChefDashboardPage() {
               <button
                 key={f}
                 onClick={() => setDayFilter(f)}
-                className={`px-2.5 py-1 rounded-lg font-black text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shrink-0 ${
+                className={`px-2.5 py-1 rounded-lg font-black text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shrink-0 cursor-pointer ${
                   dayFilter === f
                     ? f === 'YESTERDAY' ? 'bg-gray-600 text-white shadow-xs ring-1 ring-gray-400'
                     : f === 'TODAY' ? 'bg-amber-500 text-white shadow-xs ring-1 ring-amber-300'
@@ -882,53 +909,72 @@ export default function ChefDashboardPage() {
                 {f === 'ALL' ? 'ALL DATES' : f}
               </button>
             ))}
+
+            {/* Custom Calendar Date Picker */}
+            <div className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border shrink-0 transition-all ${
+              dayFilter === 'PICK_DATE'
+                ? 'bg-emerald-600 text-white border-emerald-400 ring-1 ring-emerald-300'
+                : 'bg-gray-800/90 text-gray-300 border-gray-700 hover:border-gray-500'
+            }`}>
+              <button
+                type="button"
+                onClick={() => setDayFilter('PICK_DATE')}
+                className="text-[10px] font-black uppercase tracking-wider cursor-pointer"
+              >
+                Pick:
+              </button>
+              <input
+                type="date"
+                value={pickedDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setPickedDate(e.target.value);
+                    setDayFilter('PICK_DATE');
+                  }
+                }}
+                aria-label="Pick specific date"
+                className="bg-transparent outline-none text-[10px] sm:text-[11px] font-black text-white [color-scheme:dark] cursor-pointer"
+              />
+            </div>
           </div>
 
           {/* Ticket State Tabs */}
           <div className="flex bg-gray-800 p-0.5 rounded-xl w-full md:w-auto shrink-0 gap-1 overflow-x-auto">
             <button 
               onClick={() => setActiveTab("queue")} 
-              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all ${activeTab === 'queue' ? 'bg-rose-600 text-white shadow-xs' : 'text-gray-400 hover:text-white'}`}
+              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'queue' ? 'bg-rose-600 text-white shadow-xs' : 'text-gray-300 hover:text-white'}`}
             >
-              Incoming
-              {queueOrders.length > 0 && (
-                <span className={`px-1.5 py-0.2 rounded text-[9px] ${activeTab === 'queue' ? 'bg-white text-rose-700 animate-pulse font-black' : 'bg-rose-500 text-white'}`}>
-                  {queueOrders.length}
-                </span>
-              )}
+              Pending
+              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black ${activeTab === 'queue' ? 'bg-white text-rose-700' : queueOrders.length > 0 ? 'bg-rose-500 text-white animate-pulse' : 'bg-gray-700 text-gray-300'}`}>
+                {queueOrders.length}
+              </span>
             </button>
             <button 
               onClick={() => setActiveTab("myTasks")} 
-              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all ${activeTab === 'myTasks' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-400 hover:text-white'}`}
+              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'myTasks' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-300 hover:text-white'}`}
             >
               Ongoing 
-              {myTasksOrders.length > 0 && (
-                <span className={`px-1.5 py-0.2 rounded text-[9px] ${activeTab === 'myTasks' ? 'bg-gray-900 text-white font-black' : 'bg-gray-700 text-gray-300'}`}>
-                  {myTasksOrders.length}
-                </span>
-              )}
+              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black ${activeTab === 'myTasks' ? 'bg-gray-900 text-white' : 'bg-gray-700 text-gray-300'}`}>
+                {myTasksOrders.length}
+              </span>
             </button>
             <button 
               onClick={() => setActiveTab("ready")} 
-              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all ${activeTab === 'ready' ? 'bg-emerald-500 text-white shadow-xs' : 'text-gray-400 hover:text-white'}`}
+              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'ready' ? 'bg-emerald-500 text-white shadow-xs' : 'text-gray-300 hover:text-white'}`}
             >
               Ready
-              {readyOrders.length > 0 && (
-                <span className={`px-1.5 py-0.2 rounded text-[9px] ${activeTab === 'ready' ? 'bg-white text-emerald-800 font-black' : 'bg-gray-700 text-gray-300'}`}>
-                  {readyOrders.length}
-                </span>
-              )}
+              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black ${activeTab === 'ready' ? 'bg-white text-emerald-800' : 'bg-gray-700 text-gray-300'}`}>
+                {readyOrders.length}
+              </span>
             </button>
             <button 
               onClick={() => setActiveTab("all")} 
-              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all ${activeTab === 'all' ? 'bg-gray-700 text-white shadow-xs' : 'text-gray-400 hover:text-white'}`}
+              className={`flex-1 md:flex-none flex justify-center items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'all' ? 'bg-gray-700 text-white shadow-xs' : 'text-gray-300 hover:text-white'}`}
             >
               All
-              {totalOrders.length > 0 && (
-                <span className={`px-1.5 py-0.2 rounded text-[9px] ${activeTab === 'all' ? 'bg-gray-900 text-white font-black' : 'bg-gray-700 text-gray-300'}`}>
-                  {totalOrders.length}
-                </span>
-              )}
+              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black ${activeTab === 'all' ? 'bg-gray-900 text-white' : 'bg-gray-700 text-gray-300'}`}>
+                {totalOrders.length}
+              </span>
             </button>
           </div>
 
