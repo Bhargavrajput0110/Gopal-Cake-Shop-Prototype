@@ -595,7 +595,10 @@ function SalesDashboardContent() {
           <OrderEditModal
             order={editOrder}
             onClose={() => setEditOrder(null)}
-            onSuccess={() => setToastData({ show: true, msg: "Order updated successfully", rec: editOrder.customerPhone })}
+            onSuccess={() => {
+              setToastData({ show: true, msg: "Order updated successfully", rec: editOrder.customerPhone });
+              fetchOrders();
+            }}
           />
         )}
       </AnimatePresence>
@@ -732,8 +735,9 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   const animation = useOrderTransitionAnimation(order.id, order.status);
   const animationClass = animationToClass(animation);
 
-  const isLocked = ["CHEF_ACCEPTED", "MAKING", "DECORATING", "READY_FOR_PICKUP", "PENDING_ASSIGNMENT", "ASSIGNED_TO_DRIVER", "PICKED_UP", "ON_THE_WAY", "DELIVERED", "COMPLETED", "CANCELLED"].includes(order.status as string);
-  const canEdit = !isLocked;
+  // Sales & Admin can edit ANY order (including reverting accidentally completed orders)
+  const canEdit = true;
+  const canAssignVendor = !["DELIVERED", "COMPLETED", "CANCELLED"].includes(order.status as string);
 
   const handleNotifyReady = async () => {
     if (isNotifyingReady) return;
@@ -998,11 +1002,6 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             {order.isSurprise && (
               <span className="bg-purple-100 text-purple-700 border border-purple-200 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                 <Gift size={12} color="#7C3AED" variant="Bold" /> Surprise
-              </span>
-            )}
-            {isLocked && !(["COMPLETED", "CANCELLED"] as string[]).includes(order.status as string) && (
-              <span className="bg-slate-100 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                <Lock1 size={12} color="#64748B" variant="Bold" /> Locked
               </span>
             )}
           </div>
@@ -1636,7 +1635,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
 
           {/* Desktop Secondary Buttons */}
           <div className="hidden md:flex gap-2 flex-1">
-            {canEdit && (
+            {canAssignVendor && (
               <button onClick={onAssignVendor} className="flex-1 bg-purple-600 text-white px-3 py-2 rounded-lg text-xs font-bold hover:bg-purple-700 flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-95">
                 <Reserve color="currentColor" className="w-3.5 h-3.5" /> Assign Vendor
               </button>
@@ -1668,7 +1667,14 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             </button>
           </div>
 
-          {/* Mobile Menu for Edit / Timeline / Vendor */}
+          {/* Mobile Quick Edit + More Actions Menu */}
+          <button
+            type="button"
+            onClick={onEdit}
+            className="md:hidden px-3 py-3 bg-blue-50 text-blue-700 border border-blue-200 rounded-xl font-black text-xs flex items-center justify-center gap-1 transition-colors active:scale-95 shadow-sm shrink-0"
+          >
+            <Edit2 color="currentColor" className="w-4 h-4" /> Edit
+          </button>
           <button onClick={() => setShowMoreActions(true)} className="md:hidden px-3.5 py-3 bg-gray-100 text-gray-800 rounded-xl font-bold flex items-center justify-center transition-colors active:scale-95 shadow-sm border border-gray-200">
             <span className="text-xl leading-none -mt-1 font-serif">&#8942;</span>
           </button>
@@ -1692,7 +1698,7 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                     </div>
                   </button>
                 )}
-                {canEdit && (
+                {canAssignVendor && (
                   <button onClick={() => { setShowMoreActions(false); onAssignVendor(); }} className="w-full bg-purple-50 text-purple-700 py-4 rounded-2xl font-bold flex items-center gap-3 px-4 border border-purple-200 active:scale-95 transition-transform text-left">
                     <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center shrink-0"><Reserve color="currentColor" className="w-5 h-5 text-purple-600" /></div>
                     <div>

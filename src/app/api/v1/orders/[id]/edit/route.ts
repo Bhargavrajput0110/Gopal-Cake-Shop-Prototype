@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
-import { TimelineEventType } from '@prisma/client'
+import { TimelineEventType, OrderStatus, OrderItemStatus } from '@prisma/client'
 import { TimelineService } from '@/services/TimelineService'
 import { toBranchId } from '@/lib/branches'
 
@@ -44,13 +44,17 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 })
     }
 
-    // Allow ADMIN & MANAGER to edit any non-cancelled order (even after chef accepted/ready);
-    // allow SALESPERSON to edit any active order before completion/delivery/cancellation.
-    const lockedStatuses = ['ADMIN', 'MANAGER'].includes(role)
-      ? ['CANCELLED']
-      : ['DELIVERED', 'COMPLETED', 'CANCELLED'];
-    if (lockedStatuses.includes(existingOrder.status)) {
-      return NextResponse.json({ error: `Order is ${existingOrder.status.toLowerCase()} and cannot be edited.` }, { status: 400 })
+    // Allow ADMIN, MANAGER, and SALESPERSON to edit any order (including reverting accidentally completed/delivered orders)
+    const ALLOWED_STATUS_VALUES = new Set<string>(Object.values(OrderStatus));
+    let requestedNextStatus: OrderStatus | undefined = undefined;
+    if (updates.status !== undefined && updates.status !== null && String(updates.status).trim() !== '') {
+      const normStatus = String(updates.status).trim().toUpperCase();
+      if (!ALLOWED_STATUS_VALUES.has(normStatus)) {
+        return NextResponse.json({ error: `Invalid order status: ${updates.status}` }, { status: 400 });
+      }
+      if (normStatus !== existingOrder.status) {
+        requestedNextStatus = normStatus as OrderStatus;
+      }
     }
 
     // Validate & normalize customerPhone if provided
@@ -70,6 +74,10 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     // Determine what changed for the Audit Log
     const changes: any = {}
     
+    if (requestedNextStatus) {
+      changes.status = { old: existingOrder.status, new: requestedNextStatus };
+    }
+
     if (updates.customerInstructions !== undefined && updates.customerInstructions !== existingOrder.customerNotes) {
       changes.customerNotes = { old: existingOrder.customerNotes, new: updates.customerInstructions }
     }
@@ -252,9 +260,21 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       return NextResponse.json({ error: 'Invalid order total or subtotal' }, { status: 400 });
     }
 
+    const statusSideEffects: Record<string, any> = {};
+    if (requestedNextStatus) {
+      statusSideEffects.status = requestedNextStatus;
+      if (requestedNextStatus === 'WAITING_FOR_CHEF' || requestedNextStatus === 'NEW') {
+        statusSideEffects.chefId = null;
+        statusSideEffects.driverId = null;
+      } else if (requestedNextStatus === 'PENDING_ASSIGNMENT' || requestedNextStatus === 'READY_FOR_PICKUP') {
+        statusSideEffects.driverId = null;
+      }
+    }
+
     const updatedOrder = await prisma.order.update({
       where: { id },
       data: {
+        ...statusSideEffects,
         customerNotes: updates.customerInstructions !== undefined ? updates.customerInstructions : undefined,
         targetDate: updates.timeTarget !== undefined && updates.timeTarget !== null ? new Date(updates.timeTarget) : undefined,
         deliveryType:
@@ -266,6 +286,37 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         totalAmount: newTotal !== undefined ? newTotal : undefined,
       }
     })
+
+    // Sync main (non-vendor) order item statuses when order stage is manually changed
+    if (requestedNextStatus) {
+      const itemStatusMap: Partial<Record<OrderStatus, OrderItemStatus>> = {
+        NEW: 'PENDING',
+        WAITING_FOR_CHEF: 'WAITING_FOR_CHEF',
+        CHEF_ACCEPTED: 'CHEF_ACCEPTED',
+        MAKING: 'MAKING',
+        DECORATING: 'DECORATING',
+        READY_FOR_PICKUP: 'READY_FOR_PICKUP',
+        PENDING_ASSIGNMENT: 'READY_FOR_PICKUP',
+        ASSIGNED_TO_DRIVER: 'READY_FOR_PICKUP',
+        PICKED_UP: 'READY_FOR_PICKUP',
+        ON_THE_WAY: 'READY_FOR_PICKUP',
+        DELIVERED: 'DELIVERED',
+        COMPLETED: 'DELIVERED',
+        CANCELLED: 'CANCELLED',
+      };
+      const syncedItemStatus = itemStatusMap[requestedNextStatus];
+      if (syncedItemStatus) {
+        await prisma.orderItem.updateMany({
+          where: { orderId: id, parentItemId: null },
+          data: {
+            status: syncedItemStatus,
+            ...(requestedNextStatus === 'WAITING_FOR_CHEF' || requestedNextStatus === 'NEW'
+              ? { assignedChefId: null }
+              : {}),
+          },
+        });
+      }
+    }
 
     if (newSubtotal !== undefined) {
       await prisma.orderItem.updateMany({
@@ -291,11 +342,13 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       // Create Timeline Entry
       await TimelineService.create({
         orderId: id,
-        status: updatedOrder.status,
+        status: existingOrder.status,
         nextState: updatedOrder.status,
         eventType: TimelineEventType.SYSTEM_ACTION,
-        action: 'ORDER_EDITED',
-        note: `Order details edited by ${session.user.name}.`,
+        action: requestedNextStatus ? 'STATUS_OVERRIDE' : 'ORDER_EDITED',
+        note: requestedNextStatus
+          ? `Order status changed from ${existingOrder.status} to ${requestedNextStatus} by ${session.user.name}.`
+          : `Order details edited by ${session.user.name}.`,
         actorId: session.user.id,
         role: session.user.role,
       })

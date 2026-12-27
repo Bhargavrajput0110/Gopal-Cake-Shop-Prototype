@@ -12,9 +12,28 @@ interface OrderEditModalProps {
   onSuccess: () => void;
 }
 
+const ORDER_STATUS_OPTIONS = [
+  { value: "NEW", label: "🆕 New (Pending Verification)" },
+  { value: "WAITING_FOR_CHEF", label: "⏳ Waiting for Chef (Pending in Kitchen)" },
+  { value: "CHEF_ACCEPTED", label: "👨‍🍳 Chef Accepted (Ongoing)" },
+  { value: "MAKING", label: "🔥 Making / Baking" },
+  { value: "DECORATING", label: "🎨 Decorating" },
+  { value: "READY_FOR_PICKUP", label: "✅ Ready for Counter Pickup" },
+  { value: "PENDING_ASSIGNMENT", label: "🛵 Ready — Waiting for Driver" },
+  { value: "ASSIGNED_TO_DRIVER", label: "🚗 Assigned to Driver" },
+  { value: "PICKED_UP", label: "📦 Picked Up by Driver" },
+  { value: "ON_THE_WAY", label: "📍 Out for Delivery" },
+  { value: "DELIVERED", label: "📬 Delivered" },
+  { value: "COMPLETED", label: "🎉 Completed" },
+  { value: "CANCELLED", label: "❌ Cancelled" },
+] as const;
+
 export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProps) {
   const { updateOrderFields } = useOrders();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // ── Order Status / Stage ───────────────────────────────────────────────────
+  const [orderStatus, setOrderStatus] = useState<string>(order.status || "WAITING_FOR_CHEF");
 
   // ── Customer info ──────────────────────────────────────────────────────────
   const [customerName, setCustomerName] = useState(order.customerName);
@@ -66,6 +85,7 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
 
     const updates: Partial<Order> = {};
 
+    if (orderStatus && orderStatus !== order.status) updates.status = orderStatus as any;
     if (customerName !== order.customerName) updates.customerName = customerName;
     if (customerPhone !== order.customerPhone) updates.customerPhone = customerPhone;
     if (customerInstructions !== (order.customerInstructions || "")) updates.customerInstructions = customerInstructions;
@@ -151,6 +171,27 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
 
         {/* Scrollable body */}
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
+
+          {/* ── ORDER STAGE / STATUS ── */}
+          <div className="space-y-2 bg-rose-50/60 border border-rose-200/80 rounded-2xl p-4">
+            <label className="block text-xs font-black uppercase tracking-widest text-rose-800">
+              Order Stage / Status
+            </label>
+            <select
+              value={orderStatus}
+              onChange={(e) => setOrderStatus(e.target.value)}
+              className="w-full border border-rose-300 rounded-xl px-3.5 py-2.5 text-sm font-black text-foreground bg-white focus:outline-none focus:ring-2 focus:ring-rose-400 cursor-pointer"
+            >
+              {ORDER_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] font-medium text-rose-900/80">
+              Change stage anytime (e.g., move an accidentally completed order back to <strong>Waiting for Chef</strong> or <strong>Ready</strong>).
+            </p>
+          </div>
 
           {/* ── CUSTOMER INFO ── */}
           <div className="space-y-4">
