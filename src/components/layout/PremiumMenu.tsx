@@ -10,7 +10,7 @@ const menuLinks = [
   { title: "Our Catalog", href: "/menu" },
   { title: "Design Custom", href: "/custom" },
   { title: "About The Bakery", href: "/about" },
-  { title: "Track Order", href: "/login" },
+  { title: "Track Order", href: "/customer/login" },
 ];
 
 export function PremiumMenu() {

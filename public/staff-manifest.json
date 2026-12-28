@@ -1,0 +1,27 @@
+{
+  "id": "/staff-app",
+  "name": "Gopal Staff App",
+  "short_name": "Gopal Staff",
+  "description": "Gopal Cake Shop Staff Portal — POS, Orders, Kitchen KDS, Delivery & Inventory.",
+  "start_url": "/login?app=staff",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FDF8F3",
+  "theme_color": "#38251E",
+  "orientation": "portrait",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ]
+}

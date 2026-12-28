@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { signIn } from "next-auth/react";
 import { Lock1, ArrowRight, ShieldTick, Reserve, Headphone, Buildings2, User, TruckFast, Trash, Gallery } from "iconsax-react";
+import { StaffInstallButton } from "@/components/pwa/StaffInstallButton";
 
 type Staff = {
   id: string;
@@ -131,6 +132,11 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
       {/* Luxury Background Glows */}
       <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-[var(--brand-champagne)]/20 rounded-full blur-[100px] pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-[var(--brand-deep-rose)]/10 rounded-full blur-[100px] pointer-events-none" />
+
+      {/* 1-Click Staff App Install Banner (auto-hides once installed) */}
+      <div className="w-full max-w-2xl relative z-10">
+        <StaffInstallButton variant="compact" />
+      </div>
 
       <motion.div 
         initial={{ opacity: 0, y: 30 }}

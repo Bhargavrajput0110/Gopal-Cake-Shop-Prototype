@@ -18,7 +18,8 @@ export function HeaderFooterWrapper({ children }: { children: React.ReactNode })
                           pathname?.startsWith("/sales") || 
                           pathname?.startsWith("/manager") || 
                           pathname?.startsWith("/vendor") || 
-                          pathname?.startsWith("/login");
+                          pathname?.startsWith("/login") ||
+                          pathname?.startsWith("/staff-app");
 
   return (
     <>

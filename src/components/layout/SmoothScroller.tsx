@@ -31,7 +31,8 @@ export function SmoothScroller({ children }: { children: React.ReactNode }) {
                           pathname?.startsWith("/sales") || 
                           pathname?.startsWith("/manager") || 
                           pathname?.startsWith("/vendor") || 
-                          pathname?.startsWith("/login");
+                          pathname?.startsWith("/login") ||
+                          pathname?.startsWith("/staff-app");
 
   if (isStandaloneApp || !enabled) {
     return <>{children}</>;
