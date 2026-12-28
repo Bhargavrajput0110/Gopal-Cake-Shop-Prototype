@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useCart } from "@/context/CartContext"
-import { Box, CloseCircle, DiscountShape, Shop, Add, Minus, Trash, TickCircle, ArrowLeft, ArrowRight } from "iconsax-react"
+import { Box, CloseCircle, DiscountShape, Shop, Add, Minus, Trash, TickCircle, ArrowLeft, ArrowRight, SearchNormal1 } from "iconsax-react"
 
 interface Retailer {
   id: string
@@ -13,13 +13,53 @@ interface Retailer {
   tier: "Gold" | "Platinum" | "Standard" | "Custom"
 }
 
-const DEFAULT_RETAILERS: Retailer[] = [
-  { id: "ret-01", name: "Rajesh Bakery & Sweets", contact: "9825011223", adminDiscountPercent: 25, creditLimit: "₹1,50,000", tier: "Platinum" },
-  { id: "ret-02", name: "Cafe Monarch & Lounge", contact: "9909988776", adminDiscountPercent: 30, creditLimit: "₹2,00,000", tier: "Platinum" },
-  { id: "ret-03", name: "Shakti Event Caterers & Co.", contact: "9876543210", adminDiscountPercent: 20, creditLimit: "₹75,000", tier: "Gold" },
-  { id: "ret-04", name: "Gokul Dairy & Snacks (Sayaji Road)", contact: "9426033445", adminDiscountPercent: 35, creditLimit: "₹3,00,000", tier: "Platinum" },
-  { id: "ret-05", name: "Royal Food Court (Airport Road)", contact: "9898012345", adminDiscountPercent: 20, creditLimit: "₹1,00,000", tier: "Standard" }
+const WARASIYA_RETAILER_NAMES: string[] = [
+  "Toum",
+  "Katariya Maharaj",
+  "Janta Bakery",
+  "Makarpura",
+  "Sai Caterers",
+  "RK Cloud Kitchen",
+  "Nilesh",
+  "C.P.M. School",
+  "Zam Zam",
+  "Pyau",
+  "Ambika Center",
+  "Waffle",
+  "Dairy Waffly",
+  "Gayatri Caterers",
+  "Parul New",
+  "Sumandeep",
+  "Mahaveer Hall",
+  "Parul",
+  "Indian Touch",
+  "Uma (Waffly)",
+  "Maa Caterers",
+  "Urmi (Catering)",
+  "Kailash Caterers",
+  "Mukesh Maharaj",
+  "Golden Bread",
+  "Honey Bee",
+  "Fortune Foods",
+  "Baroda Banquets (Lalubhai)",
+  "Baroda Caterers (Divya)",
+  "Vinit Cake Shop",
+  "Twinkle Caterers",
+  "Narsvadi",
+  "Savli",
+  "Manjusar",
+  "Godhra",
+  "Tandeja (Rubel)",
 ]
+
+const DEFAULT_RETAILERS: Retailer[] = WARASIYA_RETAILER_NAMES.map((name, idx) => ({
+  id: `war-ret-${String(idx + 1).padStart(2, "0")}`,
+  name,
+  contact: "",
+  adminDiscountPercent: 20,
+  creditLimit: "As per account",
+  tier: "Standard",
+}))
 
 interface BulkProduct {
   id: string
@@ -57,7 +97,38 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
   // Step: 1 = select retailer, 2 = pick quantities, 3 = confirm/done
   const [step, setStep] = React.useState<1 | 2>(1)
 
+  const [retailers, setRetailers] = React.useState<Retailer[]>(DEFAULT_RETAILERS)
+  const [retailerSearch, setRetailerSearch] = React.useState("")
   const [selectedRetailer, setSelectedRetailer] = React.useState<Retailer | null>(null)
+
+  // Sync live Warasiya retailers from Accounts Ledger API (falls back cleanly to DEFAULT_RETAILERS)
+  React.useEffect(() => {
+    let active = true
+    fetch("/api/v1/admin/accounts/retailers?partyType=RETAILER")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.data) || data.data.length === 0) return
+        const mapped: Retailer[] = data.data
+          .filter((r: any) => r.isActive !== false)
+          .map((r: any) => ({
+            id: r.id,
+            name: r.shopName && r.shopName !== r.name ? `${r.name} (${r.shopName})` : r.name,
+            contact: r.phone || "",
+            adminDiscountPercent: 20,
+            creditLimit: r.creditLimit ? `₹${Number(r.creditLimit).toLocaleString("en-IN")}` : "As per account",
+            tier: "Standard",
+          }))
+        if (mapped.length > 0) setRetailers(mapped)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  const filteredRetailers = React.useMemo(() => {
+    const q = retailerSearch.trim().toLowerCase()
+    if (!q) return retailers
+    return retailers.filter((r) => r.name.toLowerCase().includes(q) || r.contact.toLowerCase().includes(q))
+  }, [retailers, retailerSearch])
   const [isAddingCustom, setIsAddingCustom] = React.useState(false)
   const [customName, setCustomName] = React.useState("")
   const [customDiscount, setCustomDiscount] = React.useState(20)
@@ -156,11 +227,23 @@ export function RetailerBulkOrderModal({ onClose }: RetailerBulkOrderModalProps)
         {step === 1 && (
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             <p className="text-xs text-muted-foreground font-semibold">
-              Tap a retailer to select them, then tap <strong>Continue →</strong>
+              Tap a Warasiya retailer ({retailers.length}) to select them, then tap <strong>Continue →</strong>
             </p>
 
+            {/* Quick Search */}
+            <div className="relative">
+              <SearchNormal1 color="currentColor" className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={retailerSearch}
+                onChange={(e) => setRetailerSearch(e.target.value)}
+                placeholder="Search retailer (e.g. Toum, Parul, Caterers)..."
+                className="w-full pl-10 pr-4 py-2.5 bg-muted/40 border border-border rounded-xl text-xs font-bold text-foreground focus:outline-none focus:border-[var(--brand-deep-rose)] focus:bg-white"
+              />
+            </div>
+
             {/* Existing Retailers */}
-            {DEFAULT_RETAILERS.map(ret => {
+            {filteredRetailers.map(ret => {
               const isSelected = !isAddingCustom && selectedRetailer?.id === ret.id
               return (
                 <div
