@@ -20,6 +20,14 @@ export function PWARegistration() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Capture beforeinstallprompt early at app root so 1-click Staff App install never misses it
+    const captureInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      (window as any).__deferredInstallPrompt = e;
+      window.dispatchEvent(new CustomEvent('gcs-install-prompt-ready'));
+    };
+    window.addEventListener('beforeinstallprompt', captureInstallPrompt);
+
     let cancelled = false;
     let initialCommit: string | null = null;
     let lastVersionCheck = 0;
@@ -126,6 +134,7 @@ export function PWARegistration() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener('beforeinstallprompt', captureInstallPrompt);
       window.removeEventListener('load', cleanupAndRegister);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pageshow', handlePageShow);

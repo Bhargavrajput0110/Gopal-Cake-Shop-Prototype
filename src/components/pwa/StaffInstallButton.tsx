@@ -15,6 +15,8 @@ export function StaffInstallButton({ variant = "hero" }: StaffInstallButtonProps
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isInAppAndroid, setIsInAppAndroid] = useState(false);
+  const [chromeIntentUrl, setChromeIntentUrl] = useState("");
   const [showInstructions, setShowInstructions] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
@@ -32,23 +34,45 @@ export function StaffInstallButton({ variant = "hero" }: StaffInstallButtonProps
 
     const ua = window.navigator.userAgent || "";
     const ios = /iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream;
+    const isAndroid = /Android/i.test(ua);
+    const inApp = /WhatsApp|FBAN|FBAV|Instagram|Line|wv\)/i.test(ua);
     setIsIOS(ios);
+    if (isAndroid && inApp) {
+      setIsInAppAndroid(true);
+      const hostAndPath = `${window.location.host}${window.location.pathname}${window.location.search}`;
+      setChromeIntentUrl(`intent://${hostAndPath}#Intent;scheme=https;package=com.android.chrome;end`);
+    }
+
+    // Pick up any prompt captured early by PWARegistration
+    if ((window as any).__deferredInstallPrompt) {
+      setDeferredPrompt((window as any).__deferredInstallPrompt as BeforeInstallPromptEvent);
+    }
+
+    const onEarlyPromptReady = () => {
+      if ((window as any).__deferredInstallPrompt) {
+        setDeferredPrompt((window as any).__deferredInstallPrompt as BeforeInstallPromptEvent);
+      }
+    };
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
+      (window as any).__deferredInstallPrompt = e;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     const onAppInstalled = () => {
+      (window as any).__deferredInstallPrompt = null;
       setDeferredPrompt(null);
       setIsInstalled(true);
       setJustInstalled(true);
     };
 
+    window.addEventListener("gcs-install-prompt-ready", onEarlyPromptReady);
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
 
     return () => {
+      window.removeEventListener("gcs-install-prompt-ready", onEarlyPromptReady);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
@@ -125,15 +149,25 @@ export function StaffInstallButton({ variant = "hero" }: StaffInstallButtonProps
 
   return (
     <div className="w-full space-y-3">
-      <button
-        type="button"
-        onClick={handleInstallClick}
-        disabled={installing}
-        className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-black text-base tracking-wide shadow-xl shadow-emerald-600/25 active:scale-[0.98] transition-all flex items-center justify-center gap-3"
-      >
-        <span className="text-2xl">📲</span>
-        <span>{installing ? "Installing Gopal Staff..." : "Download Staff App"}</span>
-      </button>
+      {isInAppAndroid && chromeIntentUrl ? (
+        <a
+          href={chromeIntentUrl}
+          className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-black text-base tracking-wide shadow-xl shadow-emerald-600/25 active:scale-[0.98] transition-all flex items-center justify-center gap-3"
+        >
+          <span className="text-2xl">📲</span>
+          <span>Open in Chrome to Download App</span>
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          disabled={installing}
+          className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-black text-base tracking-wide shadow-xl shadow-emerald-600/25 active:scale-[0.98] transition-all flex items-center justify-center gap-3"
+        >
+          <span className="text-2xl">📲</span>
+          <span>{installing ? "Installing Gopal Staff..." : "Download Staff App"}</span>
+        </button>
+      )}
 
       {deferredPrompt && (
         <p className="text-center text-xs font-bold text-emerald-700">
@@ -163,3 +197,4 @@ export function StaffInstallButton({ variant = "hero" }: StaffInstallButtonProps
     </div>
   );
 }
+
