@@ -18,3 +18,4 @@ export const metadata: Metadata = {
 export default function StaffAppLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
+

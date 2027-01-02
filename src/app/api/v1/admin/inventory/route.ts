@@ -168,7 +168,7 @@ export async function GET(req: NextRequest) {
         }
       },
       orderBy: { createdAt: 'desc' },
-      take: 60
+      take: 300
     });
 
     // Compute live inventory counts across branches

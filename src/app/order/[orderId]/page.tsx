@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Clock, TickCircle, ArrowRight2, Card, Refresh2, Bag, Call, Location, Danger, ArrowLeft, DocumentText } from "iconsax-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { generateInvoicePDF } from "@/lib/invoice";
+import { generateInvoicePDFWithWatermark } from "@/lib/invoice";
 import { BackButton } from "@/components/ui/BackButton";
 import { isPieceOrNonWeightItem } from "@/lib/itemUtils";
 
@@ -49,7 +49,7 @@ export default function OrderStatusPage() {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
 
-  const handleDownloadInvoice = () => {
+  const handleDownloadInvoice = async () => {
     if (!order) return;
     
     const invoiceItems = order.items.map(item => {
@@ -70,7 +70,10 @@ export default function OrderStatusPage() {
       orderId: (order as any).orderNumber || order.id,
       customerName: order.customerName,
       customerPhone: order.customerPhone,
+      deliveryType: (order as any).deliveryType || (order.deliveryCharge > 0 || order.delivery?.address ? 'DELIVERY' : 'PICKUP'),
       deliveryAddress: order.delivery?.address,
+      orderSource: (order as any).source || undefined,
+      placedBy: (order as any).placedBy || undefined,
       branchName: (order as any).branch || undefined,
       status: order.status,
       items: invoiceItems,
@@ -81,7 +84,7 @@ export default function OrderStatusPage() {
       createdAt: order.createdAt
     };
 
-    const doc = generateInvoicePDF(invoiceData);
+    const doc = await generateInvoicePDFWithWatermark(invoiceData);
     doc.save(`invoice-${order.id}.pdf`);
   };
 

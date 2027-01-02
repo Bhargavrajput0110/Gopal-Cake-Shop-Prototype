@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import useSWR from "swr";
 import { useSession } from "next-auth/react";
@@ -103,24 +103,131 @@ export default function BranchTransferPage() {
   const { data: session } = useSession();
   const activeBranch = (session?.user as any)?.branchId || "";
 
-  // Fetch active transferable orders directly via SWR so newly created orders always appear
+  // Live toast notification state (no manual page refresh needed!)
+  const [toast, setToast] = useState<{ id: number; title: string; message: string; tone: "success" | "info" | "warning" } | null>(null);
+  const showToast = useCallback((title: string, message: string, tone: "success" | "info" | "warning" = "success", playSound = false) => {
+    const id = Date.now();
+    setToast({ id, title, message, tone });
+    if (playSound && typeof window !== "undefined") {
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.12, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        }
+      } catch {}
+    }
+    setTimeout(() => {
+      setToast((curr) => (curr && curr.id === id ? null : curr));
+    }, 5000);
+  }, []);
+
+  // Fetch active transferable orders + incoming/outgoing transfers with fast 4s live auto-refresh
   const { data: ordersData, mutate: mutateOrders, isLoading: ordersLoading } = useSWR(
     `/api/v1/orders?status=${TRANSFERABLE_STATUSES.join(',')}${activeBranch ? `&branch=${encodeURIComponent(activeBranch)}` : ''}&sortField=targetDate&sortOrder=asc&limit=200`,
     fetcher,
-    { refreshInterval: 30000 }
+    { refreshInterval: 4000, revalidateOnFocus: true, dedupingInterval: 1500 }
   );
 
-  // Fetch transfers
-  const { data: incoming, mutate: mutateIncoming } = useSWR(`/api/v1/transfers?mode=incoming`, fetcher);
-  const { data: outgoing, mutate: mutateOutgoing } = useSWR(`/api/v1/transfers?mode=outgoing`, fetcher);
+  // Fetch transfers with live 4s polling so both sending & receiving branches update automatically without refresh
+  const { data: incoming, mutate: mutateIncoming } = useSWR(
+    `/api/v1/transfers?mode=incoming`,
+    fetcher,
+    { refreshInterval: 4000, revalidateOnFocus: true, dedupingInterval: 1500 }
+  );
+  const { data: outgoing, mutate: mutateOutgoing } = useSWR(
+    `/api/v1/transfers?mode=outgoing`,
+    fetcher,
+    { refreshInterval: 4000, revalidateOnFocus: true, dedupingInterval: 1500 }
+  );
 
   const rawOrders = ordersData?.data || (Array.isArray(ordersData) ? ordersData : []);
   const outgoingTransfers = Array.isArray(outgoing) ? outgoing : [];
   const incomingTransfers = Array.isArray(incoming) ? incoming : [];
-  // Exclude orders that already have a PENDING or IN_TRANSIT transfer
+
+  // Detect new incoming swaps & status updates on outgoing swaps automatically (live notification without manual refresh)
+  const prevIncomingIdsRef = useRef<Set<string> | null>(null);
+  const prevOutgoingStatusRef = useRef<Map<string, string> | null>(null);
+
+  useEffect(() => {
+    if (!Array.isArray(incoming)) return;
+    const currentIds = new Set<string>(incoming.map((t: any) => t.id));
+    if (prevIncomingIdsRef.current !== null) {
+      const newlyArrived = incoming.filter((t: any) => !prevIncomingIdsRef.current!.has(t.id) && t.status === "PENDING");
+      if (newlyArrived.length > 0) {
+        const first = newlyArrived[0];
+        const ordNum = first.order?.orderNumber || first.orderId;
+        const fromName = toBranchShortName(first.fromBranchId);
+        showToast(
+          "🔔 New Branch Swap Received!",
+          `Order ${ordNum} transferred from ${fromName} Branch — tap Pickup tab to accept.`,
+          "info",
+          true
+        );
+      }
+    }
+    prevIncomingIdsRef.current = currentIds;
+  }, [incoming, showToast]);
+
+  useEffect(() => {
+    if (!Array.isArray(outgoing)) return;
+    const nextMap = new Map<string, string>();
+    outgoing.forEach((t: any) => nextMap.set(t.id, t.status));
+    if (prevOutgoingStatusRef.current !== null) {
+      for (const t of outgoing) {
+        const prevStatus = prevOutgoingStatusRef.current.get(t.id);
+        if (prevStatus && prevStatus !== t.status) {
+          const ordNum = t.order?.orderNumber || t.orderId;
+          const toName = toBranchShortName(t.toBranchId);
+          if (t.status === "ACCEPTED") {
+            showToast(
+              `✅ Swap Accepted by ${toName}!`,
+              `Order ${ordNum} is now being made at ${toName} Branch and will arrive from there.`,
+              "success",
+              true
+            );
+          } else if (t.status === "REJECTED") {
+            showToast(
+              `❌ Swap Rejected by ${toName}`,
+              `Order ${ordNum} was rejected by ${toName} Branch.`,
+              "warning",
+              true
+            );
+          } else if (t.status === "IN_TRANSIT") {
+            showToast(
+              `🛵 Order ${ordNum} In Transit`,
+              `On the way from ${toName} Branch.`,
+              "info",
+              true
+            );
+          } else if (t.status === "RECEIVED") {
+            showToast(
+              `📦 Order ${ordNum} Arrived!`,
+              `Transfer completed for ${ordNum}.`,
+              "success",
+              true
+            );
+          }
+        }
+      }
+    }
+    prevOutgoingStatusRef.current = nextMap;
+  }, [outgoing, showToast]);
+
+  // Exclude orders that already have a PENDING, ACCEPTED, or IN_TRANSIT outgoing transfer from the "Swap an Order" list
   const activeTransferOrderIds = new Set(
     outgoingTransfers
-      .filter((t: any) => t.status === 'PENDING' || t.status === 'IN_TRANSIT')
+      .filter((t: any) => t.status === 'PENDING' || t.status === 'ACCEPTED' || t.status === 'IN_TRANSIT')
       .map((t: any) => t.order?.id || t.orderId)
   );
   const localOrders = rawOrders.filter((o: any) =>
@@ -212,6 +319,37 @@ export default function BranchTransferPage() {
 
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6 min-h-[calc(100vh-8rem)] flex flex-col pb-12">
+      {/* Live Swap Toast Notification */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            initial={{ opacity: 0, y: -24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.96 }}
+            className={`fixed top-5 right-5 z-[10000] max-w-sm w-[calc(100vw-2.5rem)] rounded-2xl shadow-2xl border p-4 flex items-start justify-between gap-3 ${
+              toast.tone === "success"
+                ? "bg-emerald-950 text-white border-emerald-500/40"
+                : toast.tone === "warning"
+                  ? "bg-rose-950 text-white border-rose-500/40"
+                  : "bg-[#3E2723] text-white border-[#C5A059]/50"
+            }`}
+          >
+            <div className="space-y-0.5">
+              <p className="text-sm font-black tracking-tight">{toast.title}</p>
+              <p className="text-xs text-white/85 font-medium leading-snug">{toast.message}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-white/60 hover:text-white text-xs font-bold shrink-0"
+            >
+              ✕
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
         <div>
           <div className="mb-2">
@@ -372,14 +510,40 @@ export default function BranchTransferPage() {
             key={order.id}
             order={order}
             activeBranch={activeBranch}
-            onTransfer={() => { mutateOutgoing(); mutateOrders(); setActiveTab("outgoing"); }}
+            onTransfer={async (targetBranchId: string) => {
+              await Promise.all([mutateOutgoing(), mutateOrders(), mutateIncoming()]);
+              setActiveTab("outgoing");
+              const toName = toBranchShortName(targetBranchId);
+              showToast(
+                `🔄 Swapped to ${toName} Branch!`,
+                `Order ${order.orderNumber || order.id} sent to ${toName}. It will be made there and arrive back.`,
+                "success",
+                true
+              );
+            }}
           />
         ))}
         {activeTab === "outgoing" && filteredOutgoing.map((t: any) => (
-          <TransferCard key={t.id} transfer={t} type="outgoing" mutate={() => mutateOutgoing()} />
+          <TransferCard
+            key={t.id}
+            transfer={t}
+            type="outgoing"
+            mutate={async (msg?: { title: string; body: string; tone?: "success" | "info" | "warning" }) => {
+              await Promise.all([mutateOutgoing(), mutateOrders(), mutateIncoming()]);
+              if (msg) showToast(msg.title, msg.body, msg.tone || "success", true);
+            }}
+          />
         ))}
         {activeTab === "incoming" && filteredIncoming.map((t: any) => (
-          <TransferCard key={t.id} transfer={t} type="incoming" mutate={() => mutateIncoming()} />
+          <TransferCard
+            key={t.id}
+            transfer={t}
+            type="incoming"
+            mutate={async (msg?: { title: string; body: string; tone?: "success" | "info" | "warning" }) => {
+              await Promise.all([mutateIncoming(), mutateOrders(), mutateOutgoing()]);
+              if (msg) showToast(msg.title, msg.body, msg.tone || "success", true);
+            }}
+          />
         ))}
         {((activeTab === "local" && !ordersLoading && filteredActiveOrders.length === 0) ||
           (activeTab === "outgoing" && filteredOutgoing.length === 0) ||
@@ -490,7 +654,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
         alert(data.message || data.error || "Failed to initiate transfer");
       } else {
         setShowModal(false);
-        onTransfer();
+        await onTransfer(transferTarget);
       }
     } catch (err: any) {
       alert("Error initiating transfer: " + (err?.message || "Server error"));
@@ -656,7 +820,15 @@ function TransferCard({ transfer, type, mutate }: any) {
       if (!res.ok) {
         alert(data.message || data.error || `Failed to ${action} transfer`);
       } else {
-        mutate();
+        const ordNum = transfer.order?.orderNumber || transfer.orderId;
+        const fromName = toBranchShortName(transfer.fromBranchId);
+        const toName = toBranchShortName(transfer.toBranchId);
+        const msgMap: Record<string, { title: string; body: string; tone: "success" | "info" | "warning" }> = {
+          accept: { title: `✅ Accepted ${ordNum}`, body: `Order from ${fromName} is now live in your kitchen.`, tone: "success" },
+          reject: { title: `❌ Rejected ${ordNum}`, body: `Swap request from ${fromName} was declined.`, tone: "warning" },
+          receive: { title: `📦 Received ${ordNum}`, body: `Order marked received at ${toName} Branch.`, tone: "success" },
+        };
+        await mutate(msgMap[action]);
       }
     } catch (err: any) {
       alert(`Error during ${action}: ` + (err?.message || "Server error"));
@@ -732,10 +904,27 @@ function TransferCard({ transfer, type, mutate }: any) {
             Mark Received
           </button>
         )}
+        {type === "outgoing" && transfer.status === "PENDING" && (
+          <span className="px-4 py-2 bg-amber-50 text-amber-900 border border-amber-200 rounded-xl text-xs font-black flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+            Sent to {toBranchShortName(transfer.toBranchId)} — Waiting for acceptance (will be made there)
+          </span>
+        )}
         {type === "outgoing" && transfer.status === "ACCEPTED" && (
-          <span className="px-4 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            Accepted — Assigned to {toBranchShortName(transfer.toBranchId)}
+          <span className="px-4 py-2 bg-indigo-50 text-indigo-900 border border-indigo-200 rounded-xl text-xs font-black flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+            Transferred to {toBranchShortName(transfer.toBranchId)} — Baking there &amp; will arrive back
+          </span>
+        )}
+        {type === "outgoing" && transfer.status === "IN_TRANSIT" && (
+          <span className="px-4 py-2 bg-orange-50 text-orange-900 border border-orange-200 rounded-xl text-xs font-black flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+            On the way back from {toBranchShortName(transfer.toBranchId)}
+          </span>
+        )}
+        {type === "outgoing" && transfer.status === "RECEIVED" && (
+          <span className="px-4 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-black flex items-center gap-1.5">
+            ✅ Received from {toBranchShortName(transfer.toBranchId)}
           </span>
         )}
       </div>

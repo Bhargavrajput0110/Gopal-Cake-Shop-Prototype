@@ -199,6 +199,9 @@ function SalesDashboardContent() {
       if (effectiveDateFilter === "today") {
         params.append("startDate", todayStr);
         params.append("endDate", todayStr);
+      } else if (effectiveDateFilter === "upcoming") {
+        params.append("startDate", tomorrowStr);
+        params.append("endDate", shiftISTDateKey(todayStr, 60));
       } else if (effectiveDateFilter === "tomorrow") {
         params.append("startDate", tomorrowStr);
         params.append("endDate", tomorrowStr);
@@ -452,6 +455,16 @@ function SalesDashboardContent() {
         onCustomDateChange={(cd) => { setCustomDate(cd); setPage(1); }}
         search={search}
         onSearchChange={(s) => { setSearch(s); setPage(1); }}
+        upcomingCount={(() => {
+          const todayKey = getISTDateKey();
+          return (contextOrders || []).filter((o: any) => {
+            if (["CANCELLED", "COMPLETED", "DELIVERED"].includes(String(o.status || "").toUpperCase())) return false;
+            if (effectiveBranch !== "all" && toBranchId(o.branch || o.branchId) !== effectiveBranch) return false;
+            const ts = o.targetDate || o.timeTarget;
+            if (!ts) return false;
+            return getISTDateKey(ts) > todayKey;
+          }).length;
+        })()}
       />
 
       <div className="flex-1 overflow-y-auto space-y-4 pr-2" data-lenis-prevent>
@@ -714,6 +727,8 @@ export default function OrderManagementPage() {
 }
 
 function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVendor, onAssignDriver, onWhatsApp, onMutated }: { order: Order; onViewTimeline: () => void; onReceipt: () => void; onEdit: () => void; onAssignVendor: () => void; onAssignDriver: () => void; onWhatsApp: (msg: string) => void; onMutated: () => void }) {
+  const { data: cardSession } = useSession();
+  const viewerBranchId = (cardSession?.user as any)?.branchId || "";
   const { updateOrderStatus, updateOrderFields, updateVendorTaskStatus } = useOrders();
   const [quotePrice, setQuotePrice] = useState<string>(() => {
     return order.grandTotal && order.grandTotal > 0 ? String(order.grandTotal) : "";
@@ -1026,34 +1041,65 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
           if (activeTransfer) {
             const fromName = toBranchShortName(activeTransfer.fromBranchId);
             const toName = toBranchShortName(activeTransfer.toBranchId);
-            const isReceived = activeTransfer.status === 'RECEIVED';
-            const isInTransit = activeTransfer.status === 'IN_TRANSIT';
+            const statusUpper = String(activeTransfer.status || '').toUpperCase();
+            const isReceived = statusUpper === 'RECEIVED';
+            const isInTransit = statusUpper === 'IN_TRANSIT';
+            const isAccepted = statusUpper === 'ACCEPTED';
+            const isPending = statusUpper === 'PENDING';
             const driverName = (order as any).driver?.name || 'Driver';
+            const viewerBranchCanonical = toBranchId(viewerBranchId || '');
+            const isOriginatingBranch = Boolean(
+              viewerBranchCanonical &&
+              toBranchId(activeTransfer.fromBranchId) === viewerBranchCanonical &&
+              toBranchId(activeTransfer.toBranchId) !== viewerBranchCanonical
+            );
+
+            const badgeLabel = isReceived
+              ? '✅ Arrived at Branch'
+              : isInTransit
+                ? '🛵 In Transit'
+                : isOriginatingBranch
+                  ? (isAccepted ? `🔄 Transferred to ${toName}` : `⏳ Swap Sent to ${toName}`)
+                  : (isPending ? `📥 Incoming Swap from ${fromName}` : `👨‍🍳 Swapped In from ${fromName}`);
+
+            const routeTitle = isOriginatingBranch
+              ? `Swapped to ${toName} Branch (Made at ${toName} ➔ Arrives Back)`
+              : `${fromName} Branch ➔ ${toName} Branch`;
+
+            const detailMessage = isReceived
+              ? `Received back from ${toName} branch. Ready for counter handover to customer.`
+              : isInTransit
+                ? `Picked up by ${driverName}. On the way between ${toName} and ${fromName} branch.`
+                : isOriginatingBranch
+                  ? (isAccepted
+                      ? `Order transferred to ${toName} Branch — being made at ${toName} and will arrive back from there.`
+                      : `Swap requested to ${toName} Branch — once accepted, it will be made at ${toName} and come back here.`)
+                  : (isPending
+                      ? `Requested by ${fromName} Branch. Accept in Branch Swap to start baking here.`
+                      : `Swapped from ${fromName} Branch — bake at ${toName} and send back once ready.`);
 
             return (
               <div className={`p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 shadow-2xs ${isReceived
                   ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
                   : isInTransit
                     ? 'bg-amber-50/80 border-amber-300 text-amber-950'
-                    : 'bg-blue-50/80 border-blue-300 text-blue-950'
+                    : isOriginatingBranch
+                      ? 'bg-indigo-50/90 border-indigo-300 text-indigo-950'
+                      : 'bg-blue-50/80 border-blue-300 text-blue-950'
                 }`}>
                 <div className="flex items-center gap-2">
-                  <span className="text-base">🚚</span>
+                  <span className="text-base">{isOriginatingBranch ? '🔄' : '🚚'}</span>
                   <div>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/90 border shadow-2xs">
-                        {isReceived ? '✅ Arrived at Branch' : isInTransit ? '🛵 In Transit' : '🏭 Ready at Factory'}
+                        {badgeLabel}
                       </span>
                       <span className="text-xs font-black">
-                        {fromName} Factory ➔ {toName} Branch
+                        {routeTitle}
                       </span>
                     </div>
                     <p className="text-[11px] font-medium opacity-85 mt-0.5">
-                      {isReceived
-                        ? `Received at ${toName} branch. Ready for counter handover to customer.`
-                        : isInTransit
-                          ? `Picked up by ${driverName}. On the way to ${toName} branch.`
-                          : `Baked at ${fromName} Factory. Awaiting driver pickup to transfer to ${toName} branch.`}
+                      {detailMessage}
                     </p>
                   </div>
                 </div>

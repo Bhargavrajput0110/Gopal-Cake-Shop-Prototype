@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
 import { WEIGHT_OPTIONS, getFlavourSurcharge } from '@/lib/flavours';
@@ -220,6 +220,20 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
     normalizeWeightOption(initialWeight, initialAvailableWeights) || getInitialState('selectedWeight', initialDefaultWeight)
   );
   const [selectedFlavour, setSelectedFlavour] = useState(() => initialFlavour || getInitialState('selectedFlavour', ''));
+  const [flavourDropdownOpen, setFlavourDropdownOpen] = useState(false);
+  const [flavourSearch, setFlavourSearch] = useState('');
+  const flavourContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!flavourDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (flavourContainerRef.current && !flavourContainerRef.current.contains(e.target as Node)) {
+        setFlavourDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [flavourDropdownOpen]);
   const [messageOnCake, setMessageOnCake] = useState(() => getInitialState('messageOnCake', ''));
   const [notes, setNotes] = useState(() => getInitialState('notes', ''));
   const [toast, setToast] = useState<{ id: string; title: string; message: string; variant: 'info' | 'success' | 'warning' } | null>(null);
@@ -465,33 +479,114 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
               </div>
             )}
 
-            {/* Flavour Selection */}
-            <div className="space-y-3">
+            {/* Flavour Selection (Searchable) */}
+            <div className="space-y-3" ref={flavourContainerRef}>
               <label className="font-ui text-xs font-bold uppercase tracking-wider text-foreground">
                 Select Flavour
               </label>
-              <Select value={selectedFlavour} onValueChange={handleFlavourChange}>
-                <SelectTrigger className="w-full h-14 text-lg bg-background border-2 border-primary/30 rounded-xl px-4 focus:border-primary transition-all">
-                  <SelectValue placeholder="Select a Flavour" />
-                </SelectTrigger>
-                <SelectContent side="bottom" position="popper" className="z-[200]" avoidCollisions={false}>
-                  <SelectGroup>
-                    <SelectItem value="Classic" className="text-base py-3 font-semibold text-primary cursor-pointer">
-                      Classic
-                    </SelectItem>
-                    {flavours.map((f) => {
-                      const wVal = parseFloat(selectedWeight || "0");
-                      const itemWeightKg = (selectedWeight || "").toLowerCase().includes("kg") ? wVal : ((selectedWeight || "").toLowerCase().includes("g") ? wVal / 1000 : wVal);
-                      const surcharge = getFlavourSurcharge(f.name, itemWeightKg);
-                      return (
-                        <SelectItem key={f.id} value={f.name} className="text-base py-3 cursor-pointer">
-                          {f.name} {surcharge > 0 ? `(+₹${surcharge})` : ''}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setFlavourDropdownOpen((prev) => !prev)}
+                  className="w-full h-14 text-lg bg-background border-2 border-primary/30 rounded-xl px-4 focus:border-primary transition-all flex items-center justify-between text-left"
+                >
+                  <span className={selectedFlavour ? 'text-foreground font-medium truncate' : 'text-muted-foreground'}>
+                    {selectedFlavour || 'Select a Flavour'}
+                  </span>
+                  <svg
+                    className={`w-5 h-5 text-muted-foreground shrink-0 transition-transform ${flavourDropdownOpen ? 'rotate-180' : ''}`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {flavourDropdownOpen && (
+                  <div className="mt-2 w-full bg-white border-2 border-primary/30 rounded-xl shadow-xl overflow-hidden z-[200]">
+                    <div className="p-2.5 border-b border-border bg-muted/30 flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={flavourSearch}
+                        onChange={(e) => setFlavourSearch(e.target.value)}
+                        placeholder="Search flavour (e.g. White Truffle, Belgian...)"
+                        autoFocus
+                        className="w-full px-3 py-2 text-sm bg-white border border-border rounded-lg focus:outline-none focus:border-primary font-medium"
+                      />
+                      {flavourSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setFlavourSearch('')}
+                          className="px-2 py-1 text-xs font-bold text-muted-foreground hover:text-foreground"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-64 overflow-y-auto divide-y divide-border/30">
+                      {(!flavourSearch.trim() || 'classic'.includes(flavourSearch.trim().toLowerCase())) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleFlavourChange('Classic');
+                            setFlavourDropdownOpen(false);
+                            setFlavourSearch('');
+                          }}
+                          className={`w-full text-left px-4 py-3 text-base font-semibold transition-colors flex items-center justify-between ${
+                            selectedFlavour === 'Classic'
+                              ? 'bg-amber-400/90 text-foreground'
+                              : 'text-primary hover:bg-muted/50'
+                          }`}
+                        >
+                          <span>Classic</span>
+                          {selectedFlavour === 'Classic' && <span className="text-xs font-black">✓</span>}
+                        </button>
+                      )}
+                      {(() => {
+                        const q = flavourSearch.trim().toLowerCase();
+                        const filtered = flavours.filter((f) => !q || f.name.toLowerCase().includes(q));
+                        if (filtered.length === 0 && q && !'classic'.includes(q)) {
+                          return (
+                            <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+                              No flavour found for &ldquo;{flavourSearch}&rdquo;
+                            </div>
+                          );
+                        }
+                        const wVal = parseFloat(selectedWeight || "0");
+                        const itemWeightKg = (selectedWeight || "").toLowerCase().includes("kg")
+                          ? wVal
+                          : ((selectedWeight || "").toLowerCase().includes("g") ? wVal / 1000 : wVal);
+                        return filtered.map((f) => {
+                          const surcharge = getFlavourSurcharge(f.name, itemWeightKg);
+                          const isSel = selectedFlavour === f.name;
+                          return (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => {
+                                handleFlavourChange(f.name);
+                                setFlavourDropdownOpen(false);
+                                setFlavourSearch('');
+                              }}
+                              className={`w-full text-left px-4 py-3 text-base transition-colors flex items-center justify-between ${
+                                isSel
+                                  ? 'bg-amber-400/90 font-bold text-foreground'
+                                  : 'text-foreground hover:bg-muted/50'
+                              }`}
+                            >
+                              <span>
+                                {f.name} {surcharge > 0 ? <span className="text-xs font-bold text-amber-700 ml-1">(+₹{surcharge})</span> : null}
+                              </span>
+                              {isSel && <span className="text-xs font-black">✓</span>}
+                            </button>
+                          );
+                        });
+                      })()}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </>
         )}

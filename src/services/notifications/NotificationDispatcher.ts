@@ -152,6 +152,25 @@ export class NotificationDispatcher {
     // 1. Resolve template selection
     const selection = WhatsAppTemplateService.resolve(notificationType, orderData, eventTimestamp);
 
+    // 1b. Deduplicate order confirmation across payment verification + subsequent staff approval
+    if (orderId && notificationType === 'ORDER_APPROVED') {
+      const existingConfirmation = await prisma.notificationLog.findFirst({
+        where: {
+          orderId,
+          channel: 'WHATSAPP',
+          templateName: selection.templateName,
+          status: { in: ['PENDING', 'SENDING', 'SENT'] },
+        },
+        select: { id: true },
+      });
+      if (existingConfirmation) {
+        LoggerService.info(
+          `[NotificationDispatcher] Skipping duplicate ${selection.templateName} for order ${orderId} (already logged: ${existingConfirmation.id})`
+        );
+        return;
+      }
+    }
+
     // 2. Idempotency check — attempt to insert with PENDING status
     let logId: string;
     try {

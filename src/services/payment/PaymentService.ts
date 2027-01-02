@@ -5,6 +5,7 @@ import { WebhookProcessor } from './WebhookProcessor';
 import { LedgerAdapter } from './adapters/LedgerAdapter';
 import { TimelineAdapter } from './adapters/TimelineAdapter';
 import { NotificationAdapter } from './adapters/NotificationAdapter';
+import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain';
 import { prisma } from '../../lib/prisma';
 import { PaymentStatus } from '@prisma/client';
 
@@ -269,6 +270,8 @@ export class PaymentService {
           io.to(`branch_${po.branchId}`).emit('order_created');
           io.to('admin_global').emit('order_created');
         }
+        // Drain outbox immediately so customer receives WhatsApp order confirmation right after payment
+        scheduleOutboxDrain();
       }
       await NotificationAdapter.sendPaymentSuccess(payment.orderId, po.customerId);
     }

@@ -62,6 +62,14 @@ export class OrderService {
           OR: [
             { branchId: { in: targetBranchValues } },
             {
+              transfers: {
+                some: {
+                  fromBranchId: { in: targetBranchValues },
+                  status: { in: ['PENDING', 'ACCEPTED', 'IN_TRANSIT', 'RECEIVED'] },
+                },
+              },
+            },
+            {
                items: {
                  some: {
                    OR: [
@@ -76,6 +84,23 @@ export class OrderService {
                }
             }
           ]
+        });
+      } else if (isSalesOrManager) {
+        // Keep swapped-out orders visible at the originating branch's Sales desk
+        // so staff can see "Transferred to <Branch> — Being made there & will arrive back"
+        if (!whereClause.AND) whereClause.AND = [];
+        (whereClause.AND as any[]).push({
+          OR: [
+            { branchId: { in: targetBranchValues } },
+            {
+              transfers: {
+                some: {
+                  fromBranchId: { in: targetBranchValues },
+                  status: { in: ['PENDING', 'ACCEPTED', 'IN_TRANSIT', 'RECEIVED'] },
+                },
+              },
+            },
+          ],
         });
       } else {
         whereClause.branchId = { in: targetBranchValues };
@@ -146,21 +171,16 @@ export class OrderService {
         dateCondition.lte = new Date(`${filters.endDate}T23:59:59.999+05:30`)
       }
 
-      // CRITICAL: Custom cake quotes (QUOTE_DRAFT / QUOTE_SENT) require immediate sales pricing
-      // and customer negotiation regardless of whether the target event date is today or next week.
-      // Never hide actionable quotes behind targetDate when viewing All or Pending Verification.
-      const isExplicitNonQuoteFilter = filters?.status && !filters.status.includes('QUOTE_DRAFT');
-      if (isExplicitNonQuoteFilter) {
-        whereClause.targetDate = dateCondition;
-      } else {
-        if (!whereClause.AND) whereClause.AND = [];
-        (whereClause.AND as any[]).push({
-          OR: [
-            { targetDate: dateCondition },
-            { status: { in: ['QUOTE_DRAFT', 'QUOTE_SENT'] } }
-          ]
-        });
-      }
+      // Match orders DUE on the selected date (targetDate) OR PLACED on the selected date (createdAt),
+      // so staff immediately see any advance order they just created today without losing track of it.
+      // Never leak ancient/expired QUOTE_DRAFT orders (e.g. from previous months) into a specific date view!
+      if (!whereClause.AND) whereClause.AND = [];
+      (whereClause.AND as any[]).push({
+        OR: [
+          { targetDate: dateCondition },
+          { createdAt: dateCondition },
+        ]
+      });
     }
     if (filters?.dueSoon) {
       const now = new Date();
@@ -210,12 +230,19 @@ export class OrderService {
     if (filters?.liveOnly) {
       const { start: todayStartIST } = getISTDayBounds();
       const yesterdayStartIST = new Date(todayStartIST.getTime() - 86400000);
+      const fourteenDaysAgo = new Date(todayStartIST.getTime() - 14 * 86400000);
 
-      // Primarily surface Today's, Yesterday's, and upcoming orders + active Quotes without old stale orders starving limit
+      // Primarily surface Today's, Yesterday's, and upcoming orders + recent active Quotes (never months-old test quotes)
       const liveCondition: Prisma.OrderWhereInput = {
         OR: [
           { targetDate: { gte: yesterdayStartIST } },
-          { status: { in: ['QUOTE_DRAFT', 'QUOTE_SENT'] } }
+          {
+            status: { in: ['QUOTE_DRAFT', 'QUOTE_SENT'] },
+            OR: [
+              { targetDate: { gte: yesterdayStartIST } },
+              { createdAt: { gte: fourteenDaysAgo } },
+            ],
+          },
         ]
       };
 

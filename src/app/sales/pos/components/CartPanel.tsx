@@ -24,6 +24,20 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
   
   const tax = 0 // GST removed per user request
   const total = subtotal
+  const { totalMrp, totalDiscount } = React.useMemo(() => {
+    let mrpSum = 0
+    let discSum = 0
+    for (const item of cart) {
+      const mrp = Number(item.basePrice && item.basePrice > 0 ? item.basePrice : item.price)
+      const sell = Number(item.price || 0)
+      const qty = Number(item.quantity || 1)
+      mrpSum += mrp * qty
+      if (mrp > sell) {
+        discSum += (mrp - sell) * qty
+      }
+    }
+    return { totalMrp: mrpSum, totalDiscount: discSum }
+  }, [cart])
 
   const handleSaveQuote = async () => {
     setIsSavingQuote(true)
@@ -119,6 +133,27 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
                     {item.flavor && item.flavor !== 'Regular' ? `• ${item.flavor} ` : ''}
                     {item.shape ? `• ${item.shape}` : ''}
                   </p>
+                  {(item.basePrice && item.basePrice > 0 && (item.basePrice !== item.price || item.productId.startsWith('b2b-'))) && (() => {
+                    const mrp = Number(item.basePrice)
+                    const sell = Number(item.price || 0)
+                    const discPerUnit = mrp > sell ? Number((mrp - sell).toFixed(2)) : 0
+                    const lineDisc = discPerUnit * item.quantity
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-bold">
+                        <span className={`px-1.5 py-0.5 rounded bg-muted text-muted-foreground ${discPerUnit > 0 ? 'line-through' : ''}`}>
+                          MRP ₹{mrp.toFixed(2)}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">
+                          Sell ₹{sell.toFixed(2)}
+                        </span>
+                        {discPerUnit > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-black">
+                            Disc -₹{lineDisc.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    )
+                  })()}
                   {(item.notes && (item.notes.includes('BARCODE:') || item.notes.includes('Barcode:'))) && (
                     <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-mono font-bold">
                       <span>🏷️</span>
@@ -146,12 +181,21 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
                     value={item.price || ''}
                     onChange={(e) => {
                       const newPrice = Math.max(0, Number(e.target.value) || 0);
-                      updateItemConfig(item.cartItemId, { price: newPrice });
+                      const mrp = Number(item.basePrice || 0);
+                      let updatedNotes = item.notes || '';
+                      if (mrp > 0 && updatedNotes.includes('[MRP:')) {
+                        const newDisc = mrp > newPrice ? Number((mrp - newPrice).toFixed(2)) : 0;
+                        updatedNotes = updatedNotes.replace(/\s*\[DISC:[^\]]+\]/gi, '').trim();
+                        if (newDisc > 0) {
+                          updatedNotes = `${updatedNotes} [DISC:-₹${newDisc}]`.trim();
+                        }
+                      }
+                      updateItemConfig(item.cartItemId, { price: newPrice, ...(updatedNotes !== (item.notes || '') ? { notes: updatedNotes } : {}) });
                     }}
                     placeholder="0"
                     className="w-20 px-1 py-0.5 bg-white border border-amber-300 rounded font-black text-sm text-foreground focus:ring-1 focus:ring-amber-500 outline-none"
                   />
-                  <span className="text-[9px] text-amber-800 font-bold uppercase tracking-widest">(Edit Price)</span>
+                  <span className="text-[9px] text-amber-800 font-bold uppercase tracking-widest">(Selling Price)</span>
                 </div>
 
                 {/* Touch Friendly Quantity Stepper */}
@@ -196,8 +240,20 @@ export function CartPanel({ onCheckout, onSuccess }: CartPanelProps) {
       {/* Totals & Checkout */}
       <div className="p-6 border-t border-border bg-white z-10 relative shadow-[0_-4px_20px_rgba(0,0,0,0.02)]">
         <div className="space-y-3 mb-6">
+          {totalDiscount > 0 && (
+            <>
+              <div className="flex justify-between font-ui text-[11px] uppercase tracking-widest font-black text-muted-foreground">
+                <span>Total MRP</span>
+                <span className="line-through">₹{totalMrp.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between font-ui text-[11px] uppercase tracking-widest font-black text-emerald-700">
+                <span>Total Discount</span>
+                <span>-₹{totalDiscount.toFixed(2)}</span>
+              </div>
+            </>
+          )}
           <div className="flex justify-between font-ui text-[11px] uppercase tracking-widest font-black text-muted-foreground">
-            <span>Subtotal</span>
+            <span>{totalDiscount > 0 ? 'Selling Subtotal' : 'Subtotal'}</span>
             <span className="text-foreground">₹{subtotal.toFixed(2)}</span>
           </div>
           {/* Tax row removed */}

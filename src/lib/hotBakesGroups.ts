@@ -73,3 +73,4 @@ export function getHotBakeIcon(name: string): string {
       return '🥐';
   }
 }
+

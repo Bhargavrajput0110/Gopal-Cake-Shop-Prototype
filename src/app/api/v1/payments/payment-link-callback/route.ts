@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { OrderNotificationService } from '@/services/notifications/OrderNotificationService';
+import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain';
 
 function verifyPaymentLinkSignature(params: {
   paymentLinkId: string;
@@ -188,7 +189,7 @@ export async function GET(req: Request) {
             }
           }
 
-          await tx.timeline.create({
+          const timelineRow = await tx.timeline.create({
             data: {
               orderId,
               action: isQuote ? 'QUOTE_CONVERTED' : 'PAYMENT_RECEIVED',
@@ -197,7 +198,25 @@ export async function GET(req: Request) {
               note: `Verified payment of ₹${verifiedAmountRupees} received via Razorpay (${razorpayPaymentId}).`,
             },
           });
+
+          await tx.outbox.create({
+            data: {
+              eventId: timelineRow.id,
+              eventType: 'TIMELINE_CREATED',
+              eventVersion: '1.0',
+              aggregateId: orderId,
+              payload: {
+                ...timelineRow,
+                orderId,
+                orderNumber: payment.order.orderNumber,
+                branchId: payment.order.branchId,
+              } as any,
+              status: 'PENDING',
+            },
+          });
         });
+
+        scheduleOutboxDrain();
 
         const io = (global as any).io;
         if (io) {

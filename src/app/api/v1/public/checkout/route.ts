@@ -84,7 +84,10 @@ const handler = async (ctx: HandlerContext) => {
     email: data.customer.email
   })
 
-  const formattedAddress = `${data.address.house}, ${data.address.street}, ${data.address.area}, ${data.address.city}, ${data.address.pin} ${data.address.landmark ? `(Near ${data.address.landmark})` : ''}`
+  const formattedAddress =
+    data.deliveryType === DeliveryType.PICKUP
+      ? undefined
+      : `${data.address.house}, ${data.address.street}, ${data.address.area}, ${data.address.city}, ${data.address.pin} ${data.address.landmark ? `(Near ${data.address.landmark})` : ''}`.trim()
 
   // 2. Build Payload
   const payload: CheckoutPayload = {

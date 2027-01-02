@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Location, TickCircle, Reserve, Clock, Warning2, Home2, Receipt21, Whatsapp } from "iconsax-react";
 import Link from 'next/link';
-import { generateInvoicePDF } from '@/lib/invoice';
+import { generateInvoicePDFWithWatermark } from '@/lib/invoice';
 import { BackButton } from '@/components/ui/BackButton';
 import { motion } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
@@ -134,16 +134,19 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
     ? Math.min(currentStage === 4 ? 3 : currentStage, stages.length - 1)
     : Math.min(currentStage, stages.length - 1);
 
-  const handleDownloadInvoice = () => {
-    const doc = generateInvoicePDF({
+  const handleDownloadInvoice = async () => {
+    const doc = await generateInvoicePDFWithWatermark({
       orderId: order.orderNumber || order.trackingId || order.id || 'receipt',
       customerName: order.customerName || 'Valued Customer',
       customerPhone: order.customerPhone || undefined,
-      deliveryAddress: order.deliveryType === 'DELIVERY' ? order.deliveryAddress : undefined,
+      deliveryType: order.deliveryType,
+      deliveryAddress: order.deliveryType === 'DELIVERY' ? (order.deliveryAddress || undefined) : undefined,
+      orderSource: order.source || undefined,
+      placedBy: order.placedBy || undefined,
       items: (order.items || []).map((i: any) => ({
         name: i.productName || i.name || 'Cake',
         qty: Number(i.quantity || 1),
-        weight: i.variant || (i.weight ? `${i.weight}kg` : undefined),
+        weight: i.variant || (i.weight && Number(i.weight) > 0 ? `${i.weight}kg` : undefined),
         flavor: i.flavor || undefined,
         price: Number(i.price || 0),
       })),
@@ -454,9 +457,9 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
                     <p className="font-editorial italic text-[10px] text-gray-500">Please pay {fmt(order.balanceDue)} to confirm your order.</p>
                   </div>
                 </div>
-                {order.id && (
+                {(order.orderNumber || order.id) && (
                   <Link
-                    href={`/quote/${order.id}`}
+                    href={`/quote/${encodeURIComponent(order.orderNumber || order.id)}`}
                     className="px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white rounded-full font-ui text-[10px] uppercase tracking-widest font-black text-center shadow-lg transition-all shrink-0"
                   >
                     Pay Now →

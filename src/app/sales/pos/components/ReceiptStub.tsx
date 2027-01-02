@@ -2,7 +2,7 @@ import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import { fetchClient } from "@/lib/api/client"
 import { Printer, DocumentDownload, TickCircle, CloseSquare } from "iconsax-react"
-import { generateInvoicePDF } from "@/lib/invoice"
+import { generateInvoicePDFWithWatermark } from "@/lib/invoice"
 import { toBranchDisplayName, getBranchPhone } from "@/lib/branches"
 import { isPieceOrNonWeightItem, formatItemWeight } from "@/lib/itemUtils"
 
@@ -35,17 +35,26 @@ export function ReceiptStub({ orderId, onClose }: ReceiptStubProps) {
     window.print();
   };
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     try {
       const invoiceItems = (order.items || []).map((item: any) => {
         const isPiece = isPieceOrNonWeightItem(item);
         const weightFormatted = formatItemWeight(item);
+        const mrpMatch = item.notes?.match(/\[MRP:\s*₹?([0-9.]+)\]/i);
+        const discMatch = item.notes?.match(/\[DISC:\s*-?₹?([0-9.]+)\]/i);
+        const sellingPrice = Number(item.price || 0);
+        const originalMrp = mrpMatch ? parseFloat(mrpMatch[1]) : undefined;
+        const discountPerUnit = discMatch
+          ? parseFloat(discMatch[1])
+          : (originalMrp && originalMrp > sellingPrice ? Number((originalMrp - sellingPrice).toFixed(2)) : 0);
         return {
           name: item.productName || item.name || 'Custom Cake',
           qty: Number(item.quantity || item.qty || 1),
           weight: isPiece ? '' : (weightFormatted || ''),
           flavor: (isPiece && (item.flavor === 'Regular' || !item.flavor)) ? '' : (item.flavor || item.flavour || ''),
-          price: Number(item.price || 0)
+          price: sellingPrice,
+          mrp: originalMrp,
+          discount: discountPerUnit > 0 ? discountPerUnit : undefined,
         };
       });
 
@@ -57,20 +66,44 @@ export function ReceiptStub({ orderId, onClose }: ReceiptStubProps) {
         return acc + (discountPerUnit * Number(it.quantity || it.qty || 1));
       }, 0);
 
+      const orderSource = order.source || 'POS';
+      const placedBy =
+        orderSource === 'WEBSITE'
+          ? 'Customer (Online)'
+          : order.createdBy?.name
+            ? `${order.createdBy.name} (${orderSource})`
+            : `Staff (${orderSource})`;
+
+      const computedPaidFromPayments = Array.isArray(order.payments)
+        ? order.payments
+            .filter((p: any) => String(p.status || '').toUpperCase() === 'SUCCESS')
+            .reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0)
+        : 0;
+      const resolvedAdvancePaid = Number(order.paidAmount ?? order.advancePaid ?? computedPaidFromPayments) || computedPaidFromPayments;
+      const resolvedGrandTotal = Number(order.totalAmount || order.grandTotal || 0);
+      const resolvedBalanceDue = Math.max(0, Number(order.pendingBalance ?? (resolvedGrandTotal - resolvedAdvancePaid)));
+
       const invoiceData = {
         orderId: order.orderNumber || order.id,
         customerName: order.customer?.name || order.customerName || 'Valued Customer',
         customerPhone: order.customer?.phone || order.customerPhone,
+        deliveryType: order.deliveryType || (Number(order.deliveryCharge || 0) > 0 ? 'DELIVERY' : 'PICKUP'),
         deliveryAddress: order.deliveryAddress || order.customer?.address || order.delivery?.address,
+        orderSource,
+        placedBy,
+        branchName: order.branch?.name || order.branchName || undefined,
+        status: order.status,
         items: invoiceItems,
         subtotal: Number(order.subtotal || order.totalAmount || 0),
         deliveryCharge: Number(order.deliveryCharge || 0),
         discount: Number(order.discount || 0) + itemDiscountsTotal,
-        grandTotal: Number(order.totalAmount || order.grandTotal || 0),
+        grandTotal: resolvedGrandTotal,
+        advancePaid: resolvedAdvancePaid,
+        balanceDue: resolvedBalanceDue,
         createdAt: order.createdAt
       };
 
-      const doc = generateInvoicePDF(invoiceData);
+      const doc = await generateInvoicePDFWithWatermark(invoiceData);
       doc.save(`Invoice-${order.orderNumber || order.id}.pdf`);
     } catch (err) {
       console.error('Error generating PDF:', err);
@@ -254,14 +287,20 @@ export function ReceiptStub({ orderId, onClose }: ReceiptStubProps) {
                   <span>₹{(parseNumber(item.price) * parseNumber(item.quantity)).toFixed(2)}</span>
                 </div>
 
-                {/* Counter Discount Transparency: Original MRP & Discount Given */}
-                {hasItemDiscount && originalMrp && (
-                  <div className="flex items-center gap-2 text-[10px] pl-3 mt-0.5">
-                    <span className="line-through text-gray-400">MRP ₹{originalMrp.toFixed(2)}</span>
-                    <span className="text-emerald-700 font-bold bg-emerald-50 px-1 rounded border border-emerald-200">
-                      Disc: -₹{(discountPerUnit * parseNumber(item.quantity)).toFixed(2)}
+                {/* MRP, Selling Price & Discount Transparency */}
+                {(originalMrp !== null) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] pl-3 mt-0.5">
+                    <span className={hasItemDiscount ? "line-through text-gray-400" : "text-gray-500"}>
+                      MRP ₹{originalMrp.toFixed(2)}
                     </span>
-                    <span className="text-gray-500 font-medium">(@ ₹{parseNumber(item.price).toFixed(2)})</span>
+                    <span className="text-gray-700 font-bold">
+                      Sell ₹{parseNumber(item.price).toFixed(2)}
+                    </span>
+                    {hasItemDiscount && (
+                      <span className="text-emerald-700 font-bold bg-emerald-50 px-1 rounded border border-emerald-200">
+                        Disc: -₹{(discountPerUnit * parseNumber(item.quantity)).toFixed(2)}
+                      </span>
+                    )}
                   </div>
                 )}
 
@@ -288,8 +327,14 @@ export function ReceiptStub({ orderId, onClose }: ReceiptStubProps) {
 
         {/* Financial Breakdown */}
         <div className="border-t-2 border-[#3E2723] pt-3 text-[11px] font-mono space-y-1.5">
+          {itemDiscountsTotal > 0 && (
+            <div className="flex justify-between text-gray-500">
+              <span>Gross MRP</span>
+              <span className="line-through">₹{(subtotal + itemDiscountsTotal).toFixed(2)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-gray-600">
-            <span>Subtotal</span>
+            <span>{itemDiscountsTotal > 0 ? 'Selling Subtotal' : 'Subtotal'}</span>
             <span>₹{subtotal.toFixed(2)}</span>
           </div>
           {deliveryCharge > 0 && (

@@ -58,6 +58,7 @@ export const REGULAR_FLAVOURS: Flavour[] = [
   { id: "strawberry-forest", name: "Strawberry Forest", category: "regular", isActive: true, surchargePerHalfKg: 0 },
   { id: "mango", name: "Mango", category: "regular", isActive: true, surchargePerHalfKg: 0 },
   { id: "orange-truffle", name: "Orange Truffle", category: "regular", isActive: true, surchargePerHalfKg: 0 },
+  { id: "white-truffle", name: "White Truffle", category: "regular", isActive: true, surchargePerHalfKg: 0 },
   { id: "white-forest", name: "White Forest", category: "regular", isActive: true, surchargePerHalfKg: 0 },
   { id: "strawberry-truffle", name: "Strawberry Truffle", category: "regular", isActive: true, surchargePerHalfKg: 0 },
   { id: "mango-truffle", name: "Mango Truffle", category: "regular", isActive: true, surchargePerHalfKg: 0 },

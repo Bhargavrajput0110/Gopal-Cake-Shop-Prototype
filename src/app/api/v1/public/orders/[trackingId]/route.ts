@@ -15,6 +15,15 @@ const handler = async (ctx: HandlerContext) => {
     },
     include: {
       items: true,
+      customer: {
+        select: { name: true, phone: true }
+      },
+      branch: {
+        select: { name: true }
+      },
+      createdBy: {
+        select: { name: true, role: true }
+      },
       timeline: {
         orderBy: { createdAt: 'desc' }
       },
@@ -67,13 +76,27 @@ const handler = async (ctx: HandlerContext) => {
   const balanceDue = Math.max(0, Number(order.totalAmount) - totalPaid)
   const hasAdvancePayment = order.payments.some((p: any) => p.type === 'ADVANCE')
 
+  const placedBy =
+    order.source === 'WEBSITE'
+      ? 'Customer (Online)'
+      : order.createdBy?.name
+        ? `${order.createdBy.name} (${order.source})`
+        : `Staff (${order.source})`
+
   // Return limited public information (no internal IDs or sensitive notes)
   const publicOrder = {
     orderNumber: order.orderNumber,
     status: getCustomerFriendlyStatus(order.status),
+    createdAt: order.createdAt,
     targetDate: order.targetDate,
     timeTarget: order.targetDate,
     deliveryType: order.deliveryType,
+    deliveryAddress: order.deliveryAddress || null,
+    branchName: order.branch?.name || null,
+    customerName: order.customer?.name || null,
+    customerPhone: order.customer?.phone || null,
+    source: order.source,
+    placedBy,
     // Financial breakdown for customer bill
     subtotal: Number(order.subtotal),
     deliveryCharge: Number(order.deliveryCharge),
@@ -92,6 +115,7 @@ const handler = async (ctx: HandlerContext) => {
     items: order.items.map((i: any) => ({
       productName: i.productName,
       quantity: i.quantity,
+      weight: i.weight ? Number(i.weight) : 0,
       variant: i.variant,
       flavor: i.flavor,
       price: Number(i.price),

@@ -3,10 +3,12 @@
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { SearchNormal1, CloseSquare } from "iconsax-react";
+import { getISTDateKey, shiftISTDateKey } from "@/lib/formatTime";
 
 export const SALES_FILTERS = ["All", "Pending Orders", "Pending Payment", "Pending Verification", "Due Soon", "Issues", "Waiting for Chef", "In Kitchen", "Ready", "Delivery"];
 export const DATE_FILTERS = [
   { id: "today", label: "Today" },
+  { id: "upcoming", label: "Advance / Upcoming" },
   { id: "tomorrow", label: "Tomorrow" },
   { id: "all", label: "All Dates" },
   { id: "next3days", label: "Next 3 Days" },
@@ -22,6 +24,7 @@ export interface SalesFilterBarProps {
   onCustomDateChange?: (customDate: string) => void;
   search?: string;
   onSearchChange?: (search: string) => void;
+  upcomingCount?: number;
 }
 
 export function SalesFilterBar(props: SalesFilterBarProps = {}) {
@@ -106,9 +109,8 @@ export function SalesFilterBar(props: SalesFilterBarProps = {}) {
       updateUrlParams({ date: "today", customDate: null, page: "1" });
       return;
     }
-    const todayStr = new Date().toISOString().split("T")[0];
-    const tomorrow = new Date(Date.now() + 86400000);
-    const tomorrowStr = tomorrow.toISOString().split("T")[0];
+    const todayStr = getISTDateKey(new Date());
+    const tomorrowStr = shiftISTDateKey(todayStr, 1);
 
     if (val === todayStr) {
       setDate("today");
@@ -180,6 +182,25 @@ export function SalesFilterBar(props: SalesFilterBarProps = {}) {
           }`}
         >
           Today
+        </button>
+
+        <button 
+          type="button"
+          onClick={() => handleDateChange("upcoming")}
+          className={`snap-start px-4 py-2.5 rounded-full text-[13px] font-bold whitespace-nowrap transition-all duration-200 active:scale-95 touch-manipulation flex items-center gap-1.5 ${
+            date === "upcoming" && !customDate
+              ? "bg-[#3E2723] text-white shadow-md shadow-[#3E2723]/25 scale-100 ring-1 ring-[#3E2723]" 
+              : "bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100"
+          }`}
+        >
+          <span>📅 Advance / Upcoming</span>
+          {typeof props.upcomingCount === "number" && props.upcomingCount > 0 && (
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
+              date === "upcoming" && !customDate ? "bg-[#C5A059] text-[#3E2723]" : "bg-indigo-600 text-white"
+            }`}>
+              {props.upcomingCount}
+            </span>
+          )}
         </button>
 
         <button 

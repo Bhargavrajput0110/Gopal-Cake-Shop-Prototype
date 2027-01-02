@@ -3,6 +3,7 @@ import { PaymentProvider } from './PaymentProvider';
 import { LedgerAdapter } from './adapters/LedgerAdapter';
 import { TimelineAdapter } from './adapters/TimelineAdapter';
 import { NotificationAdapter } from './adapters/NotificationAdapter';
+import { scheduleOutboxDrain } from '@/services/event-bus/scheduleOutboxDrain';
 import { prisma } from '@/lib/prisma';
 import { PaymentStatus } from '@prisma/client';
 
@@ -130,7 +131,7 @@ export class WebhookProcessor {
                   }).catch(() => {});
                 }
               }
-              await tx.timeline.create({
+              const timelineRow = await tx.timeline.create({
                 data: {
                   orderId: payment.orderId,
                   action: 'PAYMENT_CAPTURED',
@@ -140,6 +141,21 @@ export class WebhookProcessor {
                   note: 'Payment Captured (Webhook)',
                   eventType: 'PAYMENT_CAPTURED',
                   systemGenerated: true,
+                }
+              });
+              await tx.outbox.create({
+                data: {
+                  eventId: timelineRow.id,
+                  eventType: 'TIMELINE_CREATED',
+                  eventVersion: '1.0',
+                  aggregateId: order.id,
+                  payload: {
+                    ...timelineRow,
+                    orderId: order.id,
+                    orderNumber: order.orderNumber,
+                    branchId: order.branchId,
+                  } as any,
+                  status: 'PENDING',
                 }
               });
               await tx.auditLog.create({
@@ -157,6 +173,7 @@ export class WebhookProcessor {
           });
 
           if (wonClaim && customerToNotify) {
+            scheduleOutboxDrain();
             await NotificationAdapter.sendPaymentSuccess(payment.orderId, customerToNotify);
           }
         }
@@ -223,7 +240,7 @@ export class WebhookProcessor {
               }
             });
 
-            await tx.timeline.create({
+            const timelineRow = await tx.timeline.create({
               data: {
                 orderId,
                 action: 'PAYMENT_CAPTURED',
@@ -236,10 +253,27 @@ export class WebhookProcessor {
               }
             });
 
+            await tx.outbox.create({
+              data: {
+                eventId: timelineRow.id,
+                eventType: 'TIMELINE_CREATED',
+                eventVersion: '1.0',
+                aggregateId: order.id,
+                payload: {
+                  ...timelineRow,
+                  orderId: order.id,
+                  orderNumber: order.orderNumber,
+                  branchId: order.branchId,
+                } as any,
+                status: 'PENDING',
+              }
+            });
+
             notifyCustomerId = order.customerId;
           });
 
           if (notifyCustomerId) {
+            scheduleOutboxDrain();
             await NotificationAdapter.sendPaymentSuccess(orderId, notifyCustomerId);
           }
         }

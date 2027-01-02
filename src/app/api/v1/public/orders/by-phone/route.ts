@@ -20,7 +20,10 @@ export async function GET(req: NextRequest) {
     where: { phone },
     include: {
       orders: {
-        where: { type: { in: ['ORDER', 'QUOTE'] } },
+        where: {
+          type: { in: ['ORDER', 'QUOTE'] },
+          status: { not: 'DRAFT' },
+        },
         orderBy: { createdAt: 'desc' },
         take: 20,
         select: {

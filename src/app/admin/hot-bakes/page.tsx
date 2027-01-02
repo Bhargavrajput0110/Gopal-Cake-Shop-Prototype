@@ -144,7 +144,7 @@ export default function HotBakesAdminPage() {
       }
 
       // Query products for this category
-      const res = await fetch(`/api/v1/products?categoryId=${catId}&limit=200`);
+      const res = await fetch(`/api/v1/products?categoryId=${catId}&limit=500`);
       if (!res.ok) throw new Error("Failed to load Hot Bakes products");
       
       const data = await res.json();

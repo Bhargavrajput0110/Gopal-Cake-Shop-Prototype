@@ -38,9 +38,18 @@ export class CustomerSearchService {
         }
       })
     } else {
-      // Optional: Update existing customer if new details are provided and missing
+      // Optional: Update existing customer if new details are provided and existing value is empty or generic placeholder
       const updates: any = {}
-      if (name && customer.name === 'Guest Customer') updates.name = name
+      const trimmedName = name?.trim()
+      const existingNameLower = (customer.name || '').trim().toLowerCase()
+      const isGenericName =
+        !existingNameLower ||
+        existingNameLower === 'guest customer' ||
+        existingNameLower === 'valued customer' ||
+        existingNameLower === 'walk-in customer' ||
+        existingNameLower === 'walk-in' ||
+        existingNameLower === 'customer'
+      if (trimmedName && isGenericName) updates.name = trimmedName
       if (email && !customer.email) updates.email = email
       if (address && !customer.address) updates.address = address
 

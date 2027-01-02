@@ -25,7 +25,7 @@ import {
 } from '@/lib/inventory/hotBakesInventorySync'
 
 const ALLOWED_CAKE_WEIGHTS = new Set([
-  0.15, 0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10
+  0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10
 ])
 
 export interface CheckoutContext {
@@ -812,8 +812,8 @@ export class StorefrontEngine {
             create: orderItemsData
           },
           ...(() => {
-            // Quotes must NEVER record an upfront payment or ledger entry before customer pays the quote link.
-            if (isQuote) {
+            // Quotes and explicit "Payment Pending" POS orders must NEVER record an upfront payment or ledger entry
+            if (isQuote || payload.isPendingPayment) {
               return {};
             }
 

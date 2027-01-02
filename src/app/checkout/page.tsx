@@ -52,6 +52,26 @@ export default function CheckoutPage() {
     }
   }, []);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderRedirecting, setOrderRedirecting] = useState<{ trackingId: string; orderNumber?: string } | null>(null);
+  const redirectToOrderTracking = React.useCallback((trackingId: string, orderNumber?: string) => {
+    setOrderRedirecting({ trackingId, orderNumber });
+    setIsSubmitting(false);
+    clearCart();
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+      sessionStorage.removeItem('gcs_custom_cake_draft');
+    }
+    const targetUrl = `/track/${encodeURIComponent(trackingId)}`;
+    router.replace(targetUrl);
+    // Fallback for mobile Safari where Razorpay modal teardown can swallow SPA router.replace
+    if (typeof window !== "undefined") {
+      window.setTimeout(() => {
+        if (window.location.pathname.startsWith("/checkout")) {
+          window.location.assign(targetUrl);
+        }
+      }, 900);
+    }
+  }, [clearCart, router]);
   const [idempotencyKey, setIdempotencyKey] = useState(() => uuidv4());
   const idempotencyKeyRef = React.useRef<string>(idempotencyKey);
   // Pre-created order: populated eagerly when customer reaches Step 3 (in DRAFT status until payment succeeds)
@@ -652,19 +672,22 @@ export default function CheckoutPage() {
             return;
           }
           // Save to localStorage for My Orders page
-          if (preRzpTrackingIdRef.current) {
+          const confirmedTrackingId = preRzpTrackingIdRef.current || trackingId;
+          const confirmedOrderNum = preRzpOrderNumberRef.current || orderNumber || confirmedTrackingId;
+          if (confirmedTrackingId) {
             saveOrderToHistory({
-              trackingId: preRzpTrackingIdRef.current,
-              orderNumber: preRzpOrderNumberRef.current || preRzpTrackingIdRef.current,
+              trackingId: confirmedTrackingId,
+              orderNumber: confirmedOrderNum,
               phone: formData.phone,
               placedAt: new Date().toISOString(),
               totalAmount: finalGrandTotal,
               previewItems: items.map(i => `${i.name} × ${i.quantity}`).join(', '),
             });
+            redirectToOrderTracking(confirmedTrackingId, confirmedOrderNum);
+          } else {
+            clearCart();
+            setIsSubmitting(false);
           }
-          clearCart();
-          setIsSubmitting(false);
-          router.push(`/track/${preRzpTrackingIdRef.current}`);
         },
         modal: { ondismiss: () => setIsSubmitting(false) }
       };
@@ -745,10 +768,8 @@ export default function CheckoutPage() {
           return;
         }
         const qdata = await res.json();
-        clearCart();
-        if (typeof window !== 'undefined') sessionStorage.removeItem('gcs_custom_cake_draft');
         setToast({ id: Date.now().toString(), title: "Quote Request Sent", message: "Our team will review your requirements and send a payment link shortly.", variant: "success" });
-        setTimeout(() => router.push(`/track/${qdata.trackingId}`), 2000);
+        redirectToOrderTracking(qdata.trackingId, qdata.orderNumber);
         return;
       }
 
@@ -864,9 +885,7 @@ export default function CheckoutPage() {
                         totalAmount: finalGrandTotal,
                         previewItems: items.map(i => `${i.name} × ${i.quantity}`).join(', '),
                       });
-                      clearCart();
-                      setIsSubmitting(false);
-                      router.push(`/track/${trackingId}`);
+                      redirectToOrderTracking(trackingId, resolvedOrderNumber || trackingId);
                     },
                     modal: { ondismiss: () => setIsSubmitting(false) }
                   });
@@ -917,8 +936,7 @@ export default function CheckoutPage() {
           totalAmount: deliveryType === 'DELIVERY' ? subtotal + deliveryCharge : subtotal,
           previewItems: items.map(i => `${i.name} × ${i.quantity}`).join(', '),
         });
-        clearCart();
-        router.push(`/track/${trackingId}`);
+        redirectToOrderTracking(trackingId, resolvedOrderNumber || createdOrderId);
       }
     } catch (err: any) {
       console.error("Checkout Exception Details:", err);
@@ -934,6 +952,33 @@ export default function CheckoutPage() {
       }
     }
   };
+
+  if (orderRedirecting) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mb-6">
+          <TickCircle color="currentColor" className="w-9 h-9 text-emerald-600" variant="Bold" />
+        </div>
+        <h1 className="font-serif text-3xl md:text-4xl font-bold text-foreground mb-3">
+          Order Confirmed!
+        </h1>
+        {orderRedirecting.orderNumber && (
+          <p className="font-sans text-xs uppercase tracking-[0.2em] font-bold text-[var(--brand-deep-rose)] mb-2">
+            Order #{orderRedirecting.orderNumber}
+          </p>
+        )}
+        <p className="font-serif italic text-foreground/60 mb-8 max-w-sm">
+          Opening your live order tracking &amp; receipt...
+        </p>
+        <Link
+          href={`/track/${encodeURIComponent(orderRedirecting.trackingId)}`}
+          className="bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white text-xs font-bold uppercase tracking-widest py-3.5 px-8 rounded-full shadow-lg"
+        >
+          View Order Receipt
+        </Link>
+      </div>
+    );
+  }
 
   if (items.length === 0 && !isSubmitting) {
     return (
@@ -1309,9 +1354,10 @@ export default function CheckoutPage() {
 
                     <button 
                       onClick={handleNextStep}
-                      className="w-full bg-primary text-primary-foreground font-bold uppercase tracking-widest text-xs py-4 rounded-xl shadow-lg hover:-translate-y-0.5 transition-transform"
+                      disabled={deliveryType === "DELIVERY" && isCalculatingDistance}
+                      className="w-full bg-primary text-primary-foreground font-bold uppercase tracking-widest text-xs py-4 rounded-xl shadow-lg hover:-translate-y-0.5 transition-transform disabled:opacity-60 disabled:translate-y-0"
                     >
-                      Continue to Details
+                      {deliveryType === "DELIVERY" && isCalculatingDistance ? "Calculating Delivery..." : "Continue to Details"}
                     </button>
                   </motion.div>
                 )}

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Bag, Calendar2, Location, Clock, Logout, ArrowDown2, ArrowUp2, Box, Refresh, User, Call, Star1, Refresh2, CloseSquare, Notification, DocumentText } from "iconsax-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { generateInvoicePDF } from "@/lib/invoice";
+import { generateInvoicePDFWithWatermark } from "@/lib/invoice";
 import { fetchClient } from "@/lib/api/client";
 import { isPieceOrNonWeightItem } from "@/lib/itemUtils";
 
@@ -146,7 +146,7 @@ export default function CustomerOrdersPage() {
     }
   };
 
-  const handleDownloadInvoice = (order: Order) => {
+  const handleDownloadInvoice = async (order: Order) => {
     const invoiceItems = order.items.map(item => {
       const isPiece = isPieceOrNonWeightItem(item);
       return {
@@ -158,20 +158,24 @@ export default function CustomerOrdersPage() {
       };
     });
 
+    const deliveryCharge = Number((order as any).deliveryCharge || 0);
     const invoiceData = {
-      orderId: order.id,
+      orderId: (order as any).orderNumber || order.id,
       customerName: order.customerName || userName,
       customerPhone: order.customerPhone || userPhone,
+      deliveryType: (order as any).deliveryType || (deliveryCharge > 0 || order.deliveryAddress ? 'DELIVERY' : 'PICKUP'),
       deliveryAddress: order.deliveryAddress,
+      orderSource: (order as any).source || 'WEBSITE',
+      placedBy: (order as any).placedBy || undefined,
       items: invoiceItems,
-      subtotal: order.grandTotal ?? order.totalAmount ?? 0,
-      deliveryCharge: 0,
-      discount: 0,
+      subtotal: (order as any).subtotal ?? order.grandTotal ?? order.totalAmount ?? 0,
+      deliveryCharge,
+      discount: Number((order as any).discount || 0),
       grandTotal: order.grandTotal ?? order.totalAmount ?? 0,
       createdAt: order.createdAt
     };
 
-    const doc = generateInvoicePDF(invoiceData);
+    const doc = await generateInvoicePDFWithWatermark(invoiceData);
     doc.save(`invoice-${order.id}.pdf`);
   };
 

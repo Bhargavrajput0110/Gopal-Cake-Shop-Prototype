@@ -36,6 +36,17 @@ export const NotificationMatrix: Record<string, NotificationRule[]> = {
     { recipientRole: 'CUSTOMER', channel: 'WHATSAPP', templateName: 'QUOTE_CREATED' },
   ],
 
+  // Online payment verified (Razorpay SDK or Payment Link) → send customer confirmation immediately
+  'PAYMENT_CAPTURED': [
+    { recipientRole: 'CUSTOMER', channel: 'WHATSAPP', templateName: 'ORDER_APPROVED' },
+  ],
+  'PAYMENT_RECEIVED': [
+    { recipientRole: 'CUSTOMER', channel: 'WHATSAPP', templateName: 'ORDER_APPROVED' },
+  ],
+  'QUOTE_CONVERTED': [
+    { recipientRole: 'CUSTOMER', channel: 'WHATSAPP', templateName: 'ORDER_APPROVED' },
+  ],
+
   // Sales approves the order → customer receives approval message
   'approve': [
     { recipientRole: 'CUSTOMER', channel: 'WHATSAPP', templateName: 'ORDER_APPROVED' },
