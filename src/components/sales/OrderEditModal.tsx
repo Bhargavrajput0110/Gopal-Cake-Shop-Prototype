@@ -79,6 +79,11 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
       printImages: item.printImages || [],
     }))
   );
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const isUploadingImage = uploadingCount > 0;
+  const handleUploadingChange = (uploading: boolean) => {
+    setUploadingCount((c) => Math.max(0, c + (uploading ? 1 : -1)));
+  };
 
   const handleSave = async () => {
     setIsSubmitting(true);
@@ -347,6 +352,7 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
                       next[idx] = { ...next[idx], referenceImages: urls };
                       setItemImages(next);
                     }}
+                    onUploadingChange={handleUploadingChange}
                     existingImages={itemImages[idx]?.referenceImages || []}
                     label="Add Reference"
                     folder={`gopal-cakes/orders/${order.id}/references`}
@@ -362,6 +368,7 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
                       next[idx] = { ...next[idx], printImages: urls };
                       setItemImages(next);
                     }}
+                    onUploadingChange={handleUploadingChange}
                     existingImages={itemImages[idx]?.printImages || []}
                     label="Add Print Photo"
                     folder={`gopal-cakes/orders/${order.id}/prints`}
@@ -450,10 +457,10 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
           </button>
           <button
             onClick={handleSave}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isUploadingImage}
             className="px-6 py-2.5 bg-[#C5A059] text-white text-sm font-bold rounded-xl shadow-md hover:bg-[#b08c48] active:scale-95 transition-all flex items-center gap-2 disabled:opacity-50"
           >
-            {isSubmitting ? "Saving..." : <><Save2 color="currentColor" className="w-4 h-4" /> Save Changes</>}
+            {isUploadingImage ? "Uploading Photo…" : isSubmitting ? "Saving..." : <><Save2 color="currentColor" className="w-4 h-4" /> Save Changes</>}
           </button>
         </div>
       </motion.div>

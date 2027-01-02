@@ -894,7 +894,8 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   // Computed helpers for eye-catchy structured representation matching AI mockup
   const allRefImages = order.items.flatMap((i: any) => i.referenceImages || []);
   const allPrintImages = order.items.flatMap((i: any) => i.printImages || []);
-  const cakeImageUrl = order.cakeImage || allRefImages[0] || "https://images.unsplash.com/photo-1562777717-b6c338435d72?auto=format&fit=crop&q=80&w=600&h=600";
+  const hasRealCakeImage = Boolean(order.cakeImage || allRefImages[0]);
+  const cakeImageUrl = order.cakeImage || allRefImages[0] || "/logo.png";
 
   // Message on cake: check across all items or order
   const messagesOnCake = order.items
@@ -924,7 +925,13 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
   const primaryItems = displayItems.length > 0 ? displayItems : order.items;
 
   // Customization note (dietary, custom baking instructions, or customerNotes)
-  const customizationNote = order.items.find((i: any) => i.notes)?.notes || (order as any).notes || (order as any).customerNotes;
+  // Strip internal [MRP:...] and [DISC:...] tags used for B2B billing so staff only sees real cake notes
+  const rawCustomizationNote = order.items.find((i: any) => i.notes)?.notes || (order as any).notes || (order as any).customerNotes || "";
+  const customizationNote = String(rawCustomizationNote)
+    .replace(/\[MRP:[^\]]+\]/gi, "")
+    .replace(/\[DISC:[^\]]+\]/gi, "")
+    .replace(/\s+/g, " ")
+    .trim() || null;
 
   // Delivery instructions:
   // 1. Only show for actual DELIVERY orders (not PICKUP)
@@ -1207,8 +1214,20 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
                   <img
                     src={itemThumb}
                     alt={item.name || "Cake"}
-                    className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform duration-300"
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (!img.dataset.fallback) {
+                        img.dataset.fallback = "1";
+                        img.src = "/logo.png";
+                      }
+                    }}
+                    className={`w-full h-full ${hasRealCakeImage ? "object-cover" : "object-contain p-2 bg-[#FFF8F0]"} group-hover/thumb:scale-105 transition-transform duration-300`}
                   />
+                  {!hasRealCakeImage && (
+                    <span className="absolute top-1 left-1 bg-amber-500/90 text-white text-[8px] font-black px-1 py-0.5 rounded uppercase">
+                      No Photo
+                    </span>
+                  )}
                   <div className="absolute inset-0 bg-black/10 group-hover/thumb:bg-black/25 transition-colors" />
 
                   {/* Weight badge overlaid at bottom right corner */}
@@ -1841,9 +1860,25 @@ function OrderDetailsCard({ order, onViewTimeline, onReceipt, onEdit, onAssignVe
             <button onClick={() => setIsImageZoomed(false)} className="absolute top-6 right-6 text-white bg-white/20 p-3 rounded-full hover:bg-white/30 transition-all">
               <CloseSquare color="currentColor" className="w-6 h-6" />
             </button>
-            <div className="max-w-3xl max-h-[85vh] overflow-hidden rounded-2xl border-2 border-white/20 shadow-2xl relative" onClick={e => e.stopPropagation()}>
+            <div className="w-full max-w-3xl max-h-[88vh] overflow-hidden rounded-2xl border-2 border-white/20 shadow-2xl relative bg-black flex flex-col" onClick={e => e.stopPropagation()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={cakeImageUrl} alt="Full cake view" className="w-full h-full object-contain max-h-[80vh]" />
+              <img
+                src={cakeImageUrl}
+                alt="Full cake view"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.dataset.fallback) {
+                    img.dataset.fallback = "1";
+                    img.src = "/logo.png";
+                  }
+                }}
+                className={`w-full max-h-[72vh] object-contain mx-auto ${hasRealCakeImage ? "bg-black" : "p-10 bg-[#FFF8F0]"}`}
+              />
+              {!hasRealCakeImage && (
+                <div className="bg-amber-950/90 text-amber-200 px-4 py-2 text-xs font-bold text-center border-t border-amber-500/30">
+                  No reference photo was attached to this order. Tap &ldquo;Edit&rdquo; to upload one.
+                </div>
+              )}
               <div className="bg-black/80 text-white p-4 flex justify-between items-center text-sm font-bold">
                 <div>
                   <p className="text-base text-[#C5A059] font-serif">{order.orderNumber || order.id}</p>

@@ -55,6 +55,7 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
 
   // Reference Images (max 8)
   const [referenceImages, setReferenceImages] = React.useState<string[]>(item?.referenceImages || [])
+  const [isUploadingImage, setIsUploadingImage] = React.useState(false)
 
   const { data: designsPayload, isLoading: isLoadingDesigns } = useQuery({
     queryKey: ['pos-designs', search],
@@ -86,9 +87,14 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
   }
 
   const handleSave = () => {
+    if (isUploadingImage) return
     if (isCake && !flavor) {
       setFlavorError(true)
       setActiveTab("config")
+      return
+    }
+    if (item.isCustomizable && !selectedDesign && referenceImages.length === 0) {
+      setActiveTab("reference")
       return
     }
     updateItemConfig(cartItemId, {
@@ -388,6 +394,7 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
                   existingImages={referenceImages}
                   maxFiles={8}
                   onUploadSuccess={(urls) => setReferenceImages(urls)}
+                  onUploadingChange={setIsUploadingImage}
                   folder="gopal-cakes/references"
                 />
               </div>
@@ -421,8 +428,8 @@ export function ItemConfiguratorModal({ cartItemId, onClose }: ItemConfiguratorM
               <Button variant="outline" className="shrink-0" onClick={() => setActiveTab('config')}>← Config</Button>
             )}
             <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
-            <Button onClick={handleSave} className="flex-1 font-bold bg-primary text-white">
-              ✓ Add to Cart
+            <Button onClick={handleSave} disabled={isUploadingImage} className="flex-1 font-bold bg-primary text-white disabled:opacity-60">
+              {isUploadingImage ? "Uploading Photo…" : "✓ Add to Cart"}
             </Button>
           </div>
         </div>

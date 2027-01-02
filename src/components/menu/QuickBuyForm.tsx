@@ -239,6 +239,11 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   const [toast, setToast] = useState<{ id: string; title: string; message: string; variant: 'info' | 'success' | 'warning' } | null>(null);
   const [referenceImages, setReferenceImages] = useState<string[]>(() => getInitialState('referenceImages', []));
   const [printImage, setPrintImage] = useState<string>(() => getInitialState('printImage', ''));
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const isUploadingImage = uploadingCount > 0;
+  const handleUploadingChange = React.useCallback((uploading: boolean) => {
+    setUploadingCount((c) => Math.max(0, c + (uploading ? 1 : -1)));
+  }, []);
   // Safely parse stored printImage list without splitting Cloudinary transform commas (e.g. f_auto,q_auto,w_1200)
   const parsedPrintImages = React.useMemo(() => {
     if (!printImage) return [];
@@ -319,6 +324,15 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
   }
 
   const handleAddToCart = () => {
+    if (isUploadingImage) {
+      setToast({
+        id: Date.now().toString(),
+        title: 'Photo Still Uploading',
+        message: 'Please wait for your photo to finish uploading and loading before adding to cart.',
+        variant: 'warning'
+      });
+      return;
+    }
     if (isCake && !selectedWeight) {
       setToast({
         id: Date.now().toString(),
@@ -338,11 +352,22 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
       return;
     }
 
-    if ((isPhotoCake || isPhotoCakeOption) && !printImage) {
+    if ((isPhotoCake || isPhotoCakeOption) && parsedPrintImages.length === 0) {
       setToast({
         id: Date.now().toString(),
-        title: 'Photo Upload Required',
-        message: 'Please upload the photo for your edible sugar sheet print before adding to cart.',
+        title: 'Photo Print Image Required',
+        message: 'Please upload the photo for edible sugar sheet printing before adding to cart.',
+        variant: 'warning'
+      });
+      return;
+    }
+
+    const isDesignCakeProduct = product.categoryId === 'design' || Boolean(product.designId) || product.category?.name === 'Design Cake';
+    if (isCustom && !isDesignCakeProduct && referenceImages.length === 0) {
+      setToast({
+        id: Date.now().toString(),
+        title: 'Reference Photo Required',
+        message: 'Please upload at least 1 reference photo for Customize Cake before adding to cart.',
         variant: 'warning'
       });
       return;
@@ -474,6 +499,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                     folder="edible_prints"
                     existingImages={parsedPrintImages}
                     onUploadSuccess={(urls) => setPrintImage(urls.join('|'))}
+                    onUploadingChange={handleUploadingChange}
                   />
                 </div>
               </div>
@@ -771,6 +797,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                       folder="edible_prints"
                       existingImages={parsedPrintImages}
                       onUploadSuccess={(urls) => setPrintImage(urls.join('|'))}
+                      onUploadingChange={handleUploadingChange}
                     />
                     {printImage && (
                       <p className="text-xs text-purple-700 font-bold mt-2">✓ Photo attached for sugar sheet print</p>
@@ -785,7 +812,11 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                   <label className="font-ui text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
                     <GalleryAdd color="currentColor" className="w-4 h-4 text-primary" />
                     Cake Design Reference Images
-                    <span className="text-muted-foreground normal-case text-[10px]">(Optional - Max 3)</span>
+                    {isCustom ? (
+                      <span className="text-rose-600 normal-case text-[10px] font-black">(Required - Min 1, Max 3)</span>
+                    ) : (
+                      <span className="text-muted-foreground normal-case text-[10px]">(Optional - Max 3)</span>
+                    )}
                   </label>
                   <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
                     <CloudinaryUploader
@@ -793,6 +824,7 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
                       folder="custom_references"
                       existingImages={referenceImages}
                       onUploadSuccess={(urls) => setReferenceImages(urls)}
+                      onUploadingChange={handleUploadingChange}
                     />
                     {referenceImages.length > 0 && (
                       <p className="text-xs text-emerald-600 font-bold mt-2">{referenceImages.length} image(s) uploaded</p>
@@ -809,9 +841,12 @@ export function QuickBuyForm({ product, onClose, isCustom = false, isPhotoCake =
       <div className="shrink-0 h-[84px] bg-background border-t border-border/40 flex items-center justify-center p-3 px-4 z-30 sticky bottom-0 mt-auto">
         <Button 
           onClick={handleAddToCart}
-          className="w-full h-13 py-3 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-ui font-bold text-sm tracking-widest uppercase shadow-lg shadow-[var(--brand-deep-rose)]/20 hover:-translate-y-1 transition-all"
+          disabled={isUploadingImage}
+          className="w-full h-13 py-3 rounded-2xl bg-[var(--brand-deep-rose)] hover:bg-[var(--brand-deep-rose)]/90 text-white font-ui font-bold text-sm tracking-widest uppercase shadow-lg shadow-[var(--brand-deep-rose)]/20 hover:-translate-y-1 transition-all disabled:opacity-60 disabled:cursor-wait"
         >
-          {editingCartItem ? (
+          {isUploadingImage ? (
+            "Uploading Photo… Please Wait"
+          ) : editingCartItem ? (
             isCustom ? "Update Custom Request" : `Update Cart — ₹${finalPrice}`
           ) : isCustom ? (
             overridePrice && !isNaN(Number(overridePrice)) && Number(overridePrice) > 0 ? (

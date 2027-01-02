@@ -7,10 +7,56 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 interface CloudinaryUploaderProps {
   onUploadSuccess: (urls: string[]) => void;
+  onUploadingChange?: (uploading: boolean) => void;
   maxFiles?: number;
   folder?: string;
   label?: string;
   existingImages?: string[];
+}
+
+/**
+ * Compress large smartphone camera images in-browser before uploading to Cloudinary
+ * so 8–30MB mobile photos upload fast on 4G and never fail size limits.
+ */
+async function compressImageIfNeeded(file: File): Promise<File | Blob> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= 1.2 * 1024 * 1024) {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 1600;
+    let { width, height } = bitmap;
+    if (width > maxDim || height > maxDim) {
+      const scale = Math.min(maxDim / width, maxDim / height);
+      width = Math.round(width * scale);
+      height = Math.round(height * scale);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.85)
+    );
+    return blob && blob.size < file.size ? blob : file;
+  } catch {
+    return file;
+  }
+}
+
+/** Pre-verify that the uploaded Cloudinary URL actually loads in the browser before unlocking submit. */
+function verifyImageLoads(url: string, timeoutMs = 8000): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined') return resolve(true);
+    const img = new window.Image();
+    const timer = setTimeout(() => resolve(true), timeoutMs);
+    img.onload = () => { clearTimeout(timer); resolve(true); };
+    img.onerror = () => { clearTimeout(timer); resolve(false); };
+    img.src = url;
+  });
 }
 
 /**
@@ -27,6 +73,7 @@ export function optimizeCloudinaryUrl(url: string, maxWidth = 1200): string {
 
 export default function CloudinaryUploader({
   onUploadSuccess,
+  onUploadingChange,
   maxFiles = 5,
   folder = 'gopal-cakes/misc',
   label = 'Upload Images',
@@ -35,11 +82,14 @@ export default function CloudinaryUploader({
   const [isUploading, setIsUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [previewUrls, setPreviewUrls] = useState<string[]>(existingImages);
+  const previewUrlsRef = useRef<string[]>(existingImages);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loadingText, setLoadingText] = useState("Preparing image...");
 
   useEffect(() => {
-    setPreviewUrls(existingImages.map(url => optimizeCloudinaryUrl(url, 1200)));
+    const normalized = existingImages.map(url => optimizeCloudinaryUrl(url, 1200));
+    previewUrlsRef.current = normalized;
+    setPreviewUrls(normalized);
   }, [JSON.stringify(existingImages)]);
 
   useEffect(() => {
@@ -70,14 +120,15 @@ export default function CloudinaryUploader({
       return;
     }
 
-    const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB
+    const MAX_FILE_SIZE = 30 * 1024 * 1024; // 30MB raw limit (auto-compressed in-browser before upload)
     const oversizedFiles = files.filter(f => f.size > MAX_FILE_SIZE);
     if (oversizedFiles.length > 0) {
-      setErrorMsg(`Image size too large. Each image must be under 8MB.`);
+      setErrorMsg(`Image size too large. Each image must be under 30MB.`);
       return;
     }
 
     setIsUploading(true);
+    onUploadingChange?.(true);
     const newUrls: string[] = [];
 
     const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
@@ -86,39 +137,65 @@ export default function CloudinaryUploader({
     if (!cloudName || !uploadPreset) {
       setErrorMsg("Cloudinary credentials are missing in the environment!");
       setIsUploading(false);
+      onUploadingChange?.(false);
       return;
     }
 
     try {
       for (const file of files) {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('upload_preset', uploadPreset);
-        formData.append('folder', folder);
+        const uploadPayload = await compressImageIfNeeded(file);
+        let uploadedUrl: string | null = null;
+        let lastErr = "Failed to upload an image.";
 
-        const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-          method: 'POST',
-          body: formData,
-        });
+        for (let attempt = 1; attempt <= 2 && !uploadedUrl; attempt++) {
+          try {
+            const formData = new FormData();
+            formData.append('file', uploadPayload, file.name || 'cake-photo.jpg');
+            formData.append('upload_preset', uploadPreset);
+            formData.append('folder', folder);
 
-        const data = await res.json();
-        if (data.secure_url) {
-          const optimized = optimizeCloudinaryUrl(data.secure_url, 1200);
-          newUrls.push(optimized);
+            const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+              method: 'POST',
+              body: formData,
+            });
+
+            const data = await res.json();
+            if (data.secure_url) {
+              uploadedUrl = optimizeCloudinaryUrl(data.secure_url, 1200);
+            } else {
+              lastErr = data.error?.message || "Failed to upload an image.";
+              console.error(`Cloudinary upload error (attempt ${attempt}):`, data);
+            }
+          } catch (err: any) {
+            lastErr = err?.message || "Network error during upload.";
+            if (attempt < 2) await new Promise((r) => setTimeout(r, 800));
+          }
+        }
+
+        if (uploadedUrl) {
+          const loaded = await verifyImageLoads(uploadedUrl);
+          if (loaded) {
+            newUrls.push(uploadedUrl);
+          } else {
+            setErrorMsg("Photo uploaded but failed to load preview. Please try uploading again.");
+          }
         } else {
-          console.error("Cloudinary upload error:", data);
-          setErrorMsg(data.error?.message || "Failed to upload an image.");
+          setErrorMsg(lastErr);
         }
       }
 
-      const updatedUrls = [...previewUrls, ...newUrls];
-      setPreviewUrls(updatedUrls);
-      onUploadSuccess(updatedUrls);
+      if (newUrls.length > 0) {
+        const updatedUrls = [...previewUrlsRef.current, ...newUrls];
+        previewUrlsRef.current = updatedUrls;
+        setPreviewUrls(updatedUrls);
+        onUploadSuccess(updatedUrls);
+      }
     } catch (error: any) {
       console.error("Upload failed", error);
-      setErrorMsg(error.message || "Upload failed. Check console.");
+      setErrorMsg(error.message || "Upload failed. Please try again.");
     } finally {
       setIsUploading(false);
+      onUploadingChange?.(false);
       if (fileInputRef.current) {
         fileInputRef.current.value = ""; // reset
       }
@@ -126,7 +203,8 @@ export default function CloudinaryUploader({
   };
 
   const removeImage = (indexToRemove: number) => {
-    const updatedUrls = previewUrls.filter((_, i) => i !== indexToRemove);
+    const updatedUrls = previewUrlsRef.current.filter((_, i) => i !== indexToRemove);
+    previewUrlsRef.current = updatedUrls;
     setPreviewUrls(updatedUrls);
     onUploadSuccess(updatedUrls);
   };
@@ -187,7 +265,7 @@ export default function CloudinaryUploader({
                 <CloudPlus color="currentColor" className="w-8 h-8 text-muted-foreground mb-1" />
                 <p className="text-sm font-bold text-foreground">{label}</p>
                 <p className="text-xs text-muted-foreground font-medium text-center">
-                  Max {maxFiles} images. PNG/JPG (Up to 8MB/ea).
+                  Max {maxFiles} images · Any phone photo (auto-optimized)
                 </p>
               </motion.div>
             )}
@@ -207,17 +285,17 @@ export default function CloudinaryUploader({
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {previewUrls.map((url, i) => (
             <div key={i} className="relative group aspect-square rounded-xl overflow-hidden bg-secondary border border-border">
-              <Image
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={url}
                 alt={`Preview ${i + 1}`}
-                fill
-                className="object-cover"
-                sizes="(max-width: 768px) 50vw, 33vw"
+                className="w-full h-full object-cover"
+                loading="eager"
               />
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); removeImage(i); }}
-                className="absolute top-2 right-2 p-1.5 bg-black/50 hover:bg-rose-500/90 text-white rounded-lg backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-all"
+                className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-rose-500/90 text-white rounded-lg backdrop-blur-sm opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
               >
                 <CloseSquare color="currentColor" className="w-4 h-4" />
               </button>
