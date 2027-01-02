@@ -68,6 +68,8 @@ export default async function QuotePage({ params }: { params: any }) {
     deliveryCharge: Number(order.deliveryCharge),
     defaultDeliveryCharge,
     deliveryDistanceKm: order.deliveryDistanceKm ? Number(order.deliveryDistanceKm) : 0,
+    deliveryLatitude: order.deliveryLatitude ?? null,
+    deliveryLongitude: order.deliveryLongitude ?? null,
     discount: Number(order.discount),
     subtotal: Number(order.subtotal),
     deliveryType: order.deliveryType,

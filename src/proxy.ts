@@ -325,11 +325,11 @@ export default auth(function proxy(req: NextRequest) {
   const csp = isProtected
     ? `
       default-src 'self';
-      script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://www.googletagmanager.com https://*.google-analytics.com;
-      style-src 'self' 'unsafe-inline';
+      script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://www.googletagmanager.com https://*.google.com https://*.googleapis.com https://*.gstatic.com https://*.google-analytics.com;
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
       img-src 'self' blob: data: https://res.cloudinary.com https://images.unsplash.com https:;
-      font-src 'self' https://fonts.gstatic.com;
-      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://router.project-osrm.org https://nominatim.openstreetmap.org https://images.unsplash.com https://api.cloudinary.com https://www.googletagmanager.com https://analytics.google.com https://*.google-analytics.com;
+      font-src 'self' https://fonts.gstatic.com data:;
+      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://router.project-osrm.org https://nominatim.openstreetmap.org https://images.unsplash.com https://api.cloudinary.com https://www.googletagmanager.com https://analytics.google.com https://*.google.com https://*.googleapis.com https://*.gstatic.com https://*.google-analytics.com;
       media-src 'self' https://res.cloudinary.com;
       frame-src 'self' https://vercel.live;
       object-src 'none';
@@ -338,11 +338,11 @@ export default auth(function proxy(req: NextRequest) {
     `.replace(/\s{2,}/g, ' ').trim()
     : `
       default-src 'self';
-      script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://checkout.razorpay.com https://www.googletagmanager.com https://*.google.com https://*.googleapis.com https://*.google-analytics.com;
+      script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://checkout.razorpay.com https://www.googletagmanager.com https://*.google.com https://*.googleapis.com https://*.gstatic.com https://*.google-analytics.com;
       style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
       img-src 'self' blob: data: https://res.cloudinary.com https://images.unsplash.com https:;
       font-src 'self' https://fonts.gstatic.com data:;
-      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://lumberjack-cx.razorpay.com https://router.project-osrm.org https://nominatim.openstreetmap.org https://images.unsplash.com https://api.cloudinary.com https://www.googletagmanager.com https://analytics.google.com https://*.google.com https://*.googleapis.com https://*.google-analytics.com;
+      connect-src 'self' https://vercel.live wss://ws-us3.pusher.com https://*.supabase.co wss://*.supabase.co https://api.razorpay.com https://checkout.razorpay.com https://lumberjack-cx.razorpay.com https://router.project-osrm.org https://nominatim.openstreetmap.org https://images.unsplash.com https://api.cloudinary.com https://www.googletagmanager.com https://analytics.google.com https://*.google.com https://*.googleapis.com https://*.gstatic.com https://*.google-analytics.com;
       media-src 'self' https://res.cloudinary.com;
       frame-src 'self' https://vercel.live https://api.razorpay.com https://checkout.razorpay.com;
       object-src 'none';

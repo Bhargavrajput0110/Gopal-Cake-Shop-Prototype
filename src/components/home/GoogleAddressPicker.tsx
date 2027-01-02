@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, Component, ErrorInfo, ReactNode } from "re
 import { Refresh2, Location, SearchNormal, TickCircle } from "iconsax-react";
 import dynamic from "next/dynamic";
 
-const LeafletMapInner = dynamic(() => import("./LeafletMapInner"), {
+const GoogleMapInner = dynamic(() => import("./GoogleMapInner"), {
   ssr: false,
   loading: () => (
     <div className="h-[300px] w-full flex items-center justify-center bg-rose-50 text-[var(--brand-deep-rose)] rounded-xl border border-border">
@@ -266,18 +266,30 @@ function InnerMap({
   onAddressChange: (addr: string) => void;
   onLocationSelected?: (lat: number, lng: number) => void;
 }) {
+  const handlePinChange = async (pos: { lat: number; lng: number }) => {
+    setSelectedLocation(pos);
+    if (onLocationSelected) onLocationSelected(pos.lat, pos.lng);
+    try {
+      const response = await fetch(`/api/geocode?lat=${pos.lat}&lng=${pos.lng}`);
+      const data = await response.json();
+      if (data.status === "OK" && data.results && data.results.length > 0) {
+        onAddressChange(data.results[0].formatted_address);
+        return;
+      }
+    } catch {
+      // ignore and fall back
+    }
+    onAddressChange("Pinned Location on Map");
+  };
+
   return (
     <div className="h-[300px] w-full rounded-xl overflow-hidden border border-border shadow-inner relative z-0 mt-4">
-      <LeafletMapInner
+      <GoogleMapInner
         position={selectedLocation}
-        setPosition={(pos) => {
-          setSelectedLocation(pos);
-          onAddressChange("Custom Pinned Location");
-          if (onLocationSelected) onLocationSelected(pos.lat, pos.lng);
-        }}
+        setPosition={handlePinChange}
       />
-      <div className="absolute top-2 left-2 right-2 bg-white/90 backdrop-blur-md p-2 rounded-lg text-center text-xs text-foreground font-semibold shadow-md pointer-events-none z-[1000] border border-border/50">
-        📍 Click anywhere on the map to fine-tune your exact house location.
+      <div className="absolute top-2 left-2 right-2 bg-white/90 backdrop-blur-md p-2 rounded-lg text-center text-xs text-foreground font-semibold shadow-md pointer-events-none z-[10] border border-border/50">
+        📍 Tap or drag the pin on Google Maps to fine-tune your exact house location.
       </div>
     </div>
   );

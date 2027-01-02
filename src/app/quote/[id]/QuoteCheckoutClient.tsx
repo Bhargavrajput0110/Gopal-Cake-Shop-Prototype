@@ -26,8 +26,10 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
   const [deliveryCharge, setDeliveryCharge] = useState<number>(
     quote.deliveryType === 'DELIVERY' ? (quote.deliveryCharge || quote.defaultDeliveryCharge || 100) : 0
   );
-  const [deliveryLatitude, setDeliveryLatitude] = useState<number | null>(null);
-  const [deliveryLongitude, setDeliveryLongitude] = useState<number | null>(null);
+  const [deliveryLatitude, setDeliveryLatitude] = useState<number | null>(quote.deliveryLatitude ?? null);
+  const [deliveryLongitude, setDeliveryLongitude] = useState<number | null>(quote.deliveryLongitude ?? null);
+  const hasSavedDeliveryAddress = Boolean(quote.deliveryAddress && quote.deliveryAddress.trim().length > 0);
+  const [isEditingAddress, setIsEditingAddress] = useState<boolean>(!hasSavedDeliveryAddress);
   const [isCalculatingDistance, setIsCalculatingDistance] = useState(false);
   const [distanceError, setDistanceError] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState(quote.customerName || '');
@@ -280,8 +282,53 @@ export default function QuoteCheckoutClient({ quote }: { quote: any }) {
                 )}
                 <p className="text-xs text-gray-500">You will pick up this order directly from the selected Gopal Cake Shop branch.</p>
               </div>
+            ) : !isEditingAddress && deliveryAddress.trim() ? (
+              <div className="space-y-3 pt-1">
+                <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                        ✓ Saved Delivery Address
+                      </p>
+                      <p className="text-sm font-semibold text-gray-900 mt-1 leading-relaxed">
+                        {deliveryAddress}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingAddress(true)}
+                      className="shrink-0 text-xs font-bold text-[#8B1A4A] bg-white border border-[#8B1A4A]/30 hover:bg-[#8B1A4A]/5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Change
+                    </button>
+                  </div>
+                  {deliveryDistanceKm > 0 && deliveryDistanceKm <= 20 && (
+                    <p className="text-xs text-emerald-800 font-medium pt-1 border-t border-emerald-200/70">
+                      Distance: {deliveryDistanceKm.toFixed(1)} km • Delivery fee: ₹{effectiveDeliveryCharge}
+                    </p>
+                  )}
+                </div>
+              </div>
             ) : (
               <div className="space-y-4 pt-1">
+                {hasSavedDeliveryAddress && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeliveryAddress(quote.deliveryAddress || '');
+                        setDeliveryDistanceKm(quote.deliveryDistanceKm || 0);
+                        setDeliveryCharge(quote.deliveryCharge || quote.defaultDeliveryCharge || 100);
+                        setDeliveryLatitude(quote.deliveryLatitude ?? null);
+                        setDeliveryLongitude(quote.deliveryLongitude ?? null);
+                        setIsEditingAddress(false);
+                      }}
+                      className="text-xs font-bold text-gray-500 hover:text-gray-800 underline cursor-pointer"
+                    >
+                      ← Use Saved Address
+                    </button>
+                  </div>
+                )}
                 <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">
                     House / Flat No. / Building (Optional)

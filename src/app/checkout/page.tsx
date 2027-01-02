@@ -1341,13 +1341,52 @@ export default function CheckoutPage() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50 flex items-center gap-1.5"><Clock color="currentColor" className="w-3.5 h-3.5 text-secondary" /> Time *</label>
-                          <input
-                            type="time"
-                            value={time}
-                            onChange={(e) => setTime(e.target.value)}
-                            className="w-full bg-background border-2 border-primary/30 rounded-xl px-4 py-3 text-base font-serif text-foreground focus:border-[var(--brand-deep-rose)] focus:ring-0 focus:outline-none"
-                          />
+                          <label className="text-[10px] font-sans font-bold uppercase tracking-widest text-foreground/50 flex items-center gap-1.5"><Clock color="currentColor" className="w-3.5 h-3.5 text-secondary" /> Time (12-Hour) *</label>
+                          {(() => {
+                            const [hStr, mStr] = (time || "18:00").split(":");
+                            const h24 = Math.min(23, Math.max(0, Number(hStr) || 0));
+                            const ampm = h24 >= 12 ? "PM" : "AM";
+                            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                            const minuteVal = ["00", "15", "30", "45"].includes(mStr) ? mStr : "00";
+                            const updateTime12 = (newH12: number, newMin: string, newAmPm: string) => {
+                              let calcH24 = newH12 % 12;
+                              if (newAmPm === "PM") calcH24 += 12;
+                              setTime(`${String(calcH24).padStart(2, "0")}:${newMin}`);
+                            };
+                            return (
+                              <div className="grid grid-cols-3 gap-2">
+                                <select
+                                  aria-label="Hour"
+                                  value={h12}
+                                  onChange={(e) => updateTime12(Number(e.target.value), minuteVal, ampm)}
+                                  className="w-full bg-background border-2 border-primary/30 rounded-xl px-3 py-3 text-base font-serif text-foreground focus:border-[var(--brand-deep-rose)] focus:ring-0 focus:outline-none cursor-pointer"
+                                >
+                                  {[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => (
+                                    <option key={h} value={h}>{String(h).padStart(2, "0")}</option>
+                                  ))}
+                                </select>
+                                <select
+                                  aria-label="Minute"
+                                  value={minuteVal}
+                                  onChange={(e) => updateTime12(h12, e.target.value, ampm)}
+                                  className="w-full bg-background border-2 border-primary/30 rounded-xl px-3 py-3 text-base font-serif text-foreground focus:border-[var(--brand-deep-rose)] focus:ring-0 focus:outline-none cursor-pointer"
+                                >
+                                  {["00", "15", "30", "45"].map((m) => (
+                                    <option key={m} value={m}>:{m}</option>
+                                  ))}
+                                </select>
+                                <select
+                                  aria-label="AM or PM"
+                                  value={ampm}
+                                  onChange={(e) => updateTime12(h12, minuteVal, e.target.value)}
+                                  className="w-full bg-background border-2 border-primary/30 rounded-xl px-3 py-3 text-base font-serif font-bold text-[var(--brand-deep-rose)] focus:border-[var(--brand-deep-rose)] focus:ring-0 focus:outline-none cursor-pointer"
+                                >
+                                  <option value="AM">AM</option>
+                                  <option value="PM">PM</option>
+                                </select>
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
                     </section>
