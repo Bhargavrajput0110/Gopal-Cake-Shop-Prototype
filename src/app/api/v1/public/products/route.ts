@@ -25,24 +25,41 @@ const handler = async (ctx: HandlerContext) => {
   else if (sort === 'price_desc') orderBy = { basePrice: 'desc' }
   else if (sort === 'name_asc') orderBy = { name: 'asc' }
 
-  let whereClause: any = { availableForSale: true, isArchived: false }
+  const andClauses: any[] = [
+    // Exclude internal Warasiya B2B / Hot Bakes Excel-sheet wholesale items (no customer storefront photo)
+    {
+      NOT: {
+        OR: [
+          { sku: { startsWith: 'HB-SHEET-' } },
+          {
+            AND: [
+              { category: { name: { contains: 'Hot Bakes', mode: 'insensitive' } } },
+              { OR: [{ thumbnail: null }, { thumbnail: '' }] },
+            ],
+          },
+        ],
+      },
+    },
+  ]
+
+  let whereClause: any = { availableForSale: true, isArchived: false, AND: andClauses }
   
   if (categoryId && categoryId !== 'All') {
-    whereClause.OR = [
-      { categoryId: categoryId },
-      { category: { name: { equals: categoryId, mode: 'insensitive' } } }
-    ]
+    andClauses.push({
+      OR: [
+        { categoryId: categoryId },
+        { category: { name: { equals: categoryId, mode: 'insensitive' } } }
+      ]
+    })
   }
 
   if (search) {
-    whereClause.AND = [
-      {
-        OR: [
-          { name: { contains: search, mode: 'insensitive' } },
-          { description: { contains: search, mode: 'insensitive' } }
-        ]
-      }
-    ]
+    andClauses.push({
+      OR: [
+        { name: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } }
+      ]
+    })
   }
 
   const [products, total] = await Promise.all([
