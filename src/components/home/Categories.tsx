@@ -31,6 +31,7 @@ const CATEGORIES = [
     note: "Your imagination, our artistry.",
     image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=700&auto=format&fit=crop",
     slug: "custom",
+    href: "/custom",
     tag: "Bespoke",
     size: "normal",
   },
@@ -149,7 +150,7 @@ export function Categories() {
           </motion.div>
 
           {/* Right: 2x2 grid of remaining categories */}
-          <div className="grid grid-cols-2 gap-4 md:gap-5 lg:contents">
+          <div className="grid grid-cols-2 lg:grid-rows-2 gap-4 md:gap-5 lg:row-span-2">
             {CATEGORIES.slice(1).map((cat, idx) => (
               <motion.div
                 key={cat.slug}
@@ -157,11 +158,11 @@ export function Categories() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-80px" }}
                 transition={{ duration: 0.7, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                className="col-span-1"
+                className="col-span-1 h-full"
               >
                 <Link
-                  href={`/menu?category=${cat.slug}`}
-                  className="relative group flex h-full min-h-[200px] lg:min-h-[370px] rounded-[2rem] overflow-hidden bg-[var(--muted)] block product-card"
+                  href={(cat as any).href || `/menu?category=${cat.slug}`}
+                  className="relative group flex h-full min-h-[200px] lg:min-h-0 rounded-[2rem] overflow-hidden bg-[var(--muted)] block product-card"
                 >
                   <Image
                     src={cat.image}
