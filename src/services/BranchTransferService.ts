@@ -118,17 +118,22 @@ export class BranchTransferService {
 
       const validUserId = await resolveValidUserId(params.requestedBy, tx);
 
+      // Direct instant swap: no Accept/Reject step — immediately active at destination branch & kitchen
       const transfer = await tx.branchTransfer.create({
         data: {
           orderId: params.orderId,
           fromBranchId: canonicalFromBranch,
           toBranchId: canonicalToBranch,
-          status: 'PENDING',
+          status: 'ACCEPTED',
           requestedBy: validUserId,
+          respondedBy: validUserId,
           transferReason: params.reason,
           notes: params.notes,
         }
       });
+
+      // Prepare order update: immediately move branchId to destination so receiving sales & kitchen see it right away
+      const orderUpdateData: any = { branchId: canonicalToBranch };
 
       // Update Order Target Date if requested and valid
       if (params.newTargetDate) {
@@ -137,12 +142,9 @@ export class BranchTransferService {
           throw new Error('Invalid target date provided.');
         }
         
-        // Only update database if date actually changed (difference > 60 seconds)
+        // Only update targetDate if date actually changed (difference > 60 seconds)
         if (!order.targetDate || Math.abs(newDate.getTime() - new Date(order.targetDate).getTime()) > 60000) {
-          await tx.order.update({
-            where: { id: params.orderId },
-            data: { targetDate: newDate }
-          });
+          orderUpdateData.targetDate = newDate;
           
           await tx.auditLog.create({
             data: {
@@ -157,14 +159,19 @@ export class BranchTransferService {
         }
       }
 
+      await tx.order.update({
+        where: { id: params.orderId },
+        data: orderUpdateData,
+      });
+
       await TimelineService.create({
         orderId: params.orderId,
         actorId: validUserId,
-        action: `Transfer requested to branch ${canonicalToBranch}`,
+        action: `Swapped directly to branch ${canonicalToBranch}`,
         status: order.status,
         nextState: order.status,
-        eventType: 'TRANSFER_REQUESTED',
-        branchId: canonicalFromBranch,
+        eventType: 'TRANSFER_ACCEPTED',
+        branchId: canonicalToBranch,
         reasonCode: params.reason,
         note: params.notes
       }, tx);

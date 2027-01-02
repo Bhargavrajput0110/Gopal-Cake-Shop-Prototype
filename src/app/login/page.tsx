@@ -42,10 +42,16 @@ export default async function LoginPage() {
     if (u.role === 'ADMIN') mappedRole = 'admin';
     if (u.role.startsWith('VENDOR_')) mappedRole = 'vendor';
 
+    let roleLabel = mappedRole;
+    if (u.role === 'VENDOR_FLORIST') roleLabel = 'Florist Vendor';
+    if (u.role === 'VENDOR_PHOTO') roleLabel = 'Photo Print Vendor';
+    if (u.role === 'VENDOR_ACRYLIC') roleLabel = 'Acrylic Topper Vendor';
+
     return {
       id: u.id,
       name: u.name,
       role: mappedRole,
+      roleLabel,
       branchId: u.branchId
     };
   });

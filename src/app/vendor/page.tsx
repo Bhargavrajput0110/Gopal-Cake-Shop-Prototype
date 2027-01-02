@@ -114,7 +114,7 @@ export default function VendorTasks() {
   const [activeVendor, setActiveVendor] = useState<{id: string, name: string, type: string} | null>(null);
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'ACTIVE' | 'COMPLETED'>('ACTIVE');
-  const [dateFilter, setDateFilter] = useState<'TODAY' | 'TOMORROW' | 'ALL'>('TODAY');
+  const [dateFilter, setDateFilter] = useState<'TODAY' | 'TOMORROW' | 'ALL'>('ALL');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundEnabledRef = useRef(true);
   const prevTaskIdsRef = useRef<string[]>([]);
@@ -353,82 +353,103 @@ export default function VendorTasks() {
         )}
       </AnimatePresence>
 
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-6 py-6 flex justify-between items-center">
+      {/* Header (Chef-Style Compact Sticky Bar) */}
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-40 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center gap-3">
           <div>
-            <h1 className="font-display text-2xl md:text-3xl font-black text-gray-900">{activeVendor.name}</h1>
-            <p className="font-ui text-[9px] uppercase tracking-widest font-bold text-gray-500 mt-1">{activeVendor.type}</p>
+            <div className="flex items-center gap-2">
+              <h1 className="font-display text-xl sm:text-2xl font-black text-gray-900">{activeVendor.name}</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black uppercase tracking-wider">
+                {activeVendor.type === 'VENDOR_FLORIST' ? '🌸 Florist' : activeVendor.type === 'VENDOR_PHOTO' ? '📸 Photo Print' : activeVendor.type === 'VENDOR_ACRYLIC' ? '✨ Acrylic' : activeVendor.type}
+              </span>
+            </div>
+            {/* Live KPI Strip */}
+            <div className="flex items-center gap-3 mt-1.5 text-[11px] font-bold">
+              <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                Pending: {tasks.filter(t => !['accepted','chef_accepted','making','in_production','ready','ready_for_pickup','completed','delivered'].includes((t.status||'').toLowerCase())).length}
+              </span>
+              <span className="text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
+                Working: {tasks.filter(t => ['accepted','chef_accepted','making','in_production'].includes((t.status||'').toLowerCase())).length}
+              </span>
+              <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                Ready: {tasks.filter(t => ['ready','ready_for_pickup'].includes((t.status||'').toLowerCase())).length}
+              </span>
+            </div>
           </div>
-          <button 
-            onClick={() => {
-              authSignOut("/login")
-              document.cookie = "e2e-bypass-auth=; path=/; max-age=0";
-              router.push("/login");
-            }}
-            className="px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-full font-ui text-[9px] uppercase tracking-widest font-black transition-colors"
-          >
-            Switch Studio
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => fetchTasks(true, true)}
+              className="p-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl transition-colors"
+              title="Refresh tasks"
+            >
+              <Refresh2 color="currentColor" className="w-4 h-4" />
+            </button>
+            <button 
+              onClick={() => {
+                authSignOut("/login")
+                document.cookie = "e2e-bypass-auth=; path=/; max-age=0";
+                router.push("/login");
+              }}
+              className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-ui text-[10px] uppercase tracking-wider font-black transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
         
-        {/* Tabs */}
-        <div className="max-w-7xl mx-auto px-6 pt-4 flex gap-6">
-          <button 
-            onClick={() => setActiveTab('ACTIVE')}
-            className={`pb-4 border-b-2 transition-colors font-ui text-[10px] uppercase tracking-widest font-black ${activeTab === 'ACTIVE' ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'}`}
-          >
-            Active Assignments
-          </button>
-          <button 
-            onClick={() => setActiveTab('COMPLETED')}
-            className={`pb-4 border-b-2 transition-colors font-ui text-[10px] uppercase tracking-widest font-black ${activeTab === 'COMPLETED' ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'}`}
-          >
-            Completed History
-          </button>
-        </div>
-
-        {/* Date Filter Pills */}
-        <div className="max-w-7xl mx-auto px-6 py-3 flex items-center gap-2 border-t border-gray-100 bg-gray-50">
-          <span className="font-ui text-[9px] uppercase tracking-widest font-bold text-gray-400 mr-1">Show:</span>
-          {(['TODAY', 'TOMORROW', 'ALL'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setDateFilter(f)}
-              className={`px-4 py-1.5 rounded-full font-ui text-[9px] uppercase tracking-widest font-black transition-all ${
-                dateFilter === f
-                  ? f === 'TODAY'
-                    ? 'bg-amber-500 text-white shadow-md'
-                    : f === 'TOMORROW'
-                    ? 'bg-indigo-600 text-white shadow-md'
-                    : 'bg-gray-900 text-white shadow-md'
-                  : 'bg-white border border-gray-200 text-gray-500 hover:border-gray-400'
-              }`}
+        {/* Tabs + Date Filter Pills (Compact Single Bar) */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/80">
+          <div className="flex items-center gap-1.5">
+            <button 
+              onClick={() => setActiveTab('ACTIVE')}
+              className={`px-3.5 py-1.5 rounded-lg text-[10px] uppercase tracking-wider font-black transition-all ${activeTab === 'ACTIVE' ? 'bg-gray-900 text-white shadow-sm' : 'bg-white border border-gray-200 text-gray-500 hover:text-gray-800'}`}
             >
-              {f === 'TODAY' ? "📅 Today" : f === 'TOMORROW' ? "⏭️ Tomorrow" : "📋 All Orders"}
+              Active Queue
             </button>
-          ))}
-          {/* Order count badge */}
-          <span className="ml-auto font-ui text-[9px] uppercase tracking-widest font-bold text-gray-400">
-            {displayedTasks.length} order{displayedTasks.length !== 1 ? 's' : ''}
-          </span>
+            <button 
+              onClick={() => setActiveTab('COMPLETED')}
+              className={`px-3.5 py-1.5 rounded-lg text-[10px] uppercase tracking-wider font-black transition-all ${activeTab === 'COMPLETED' ? 'bg-gray-900 text-white shadow-sm' : 'bg-white border border-gray-200 text-gray-500 hover:text-gray-800'}`}
+            >
+              Completed
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {(['ALL', 'TODAY', 'TOMORROW'] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setDateFilter(f)}
+                className={`px-3 py-1.5 rounded-full font-ui text-[10px] uppercase tracking-wider font-black transition-all ${
+                  dateFilter === f
+                    ? f === 'TODAY'
+                      ? 'bg-amber-500 text-white shadow-sm'
+                      : f === 'TOMORROW'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-white border border-gray-200 text-gray-600 hover:border-gray-400'
+                }`}
+              >
+                {f === 'ALL' ? `📋 All (${displayedTasks.length})` : f === 'TODAY' ? "📅 Today" : "⏭️ Tomorrow"}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
-      {/* Task Board */}
-      <div className="max-w-7xl mx-auto px-6 pt-10">
+      {/* Task Board (Chef-Style 2-Column Responsive Grid) */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-16">
         {displayedTasks.length === 0 ? (
-          <div className="py-32 flex flex-col items-center justify-center text-center">
-            <div className="w-24 h-24 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-6">
-              <TickCircle color="currentColor" className="w-12 h-12" />
+          <div className="py-24 flex flex-col items-center justify-center text-center">
+            <div className="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mb-4">
+              <TickCircle color="currentColor" className="w-10 h-10" />
             </div>
-            <h2 className="font-display font-black text-4xl text-gray-900 mb-2">Queue Clear</h2>
-            <p className="font-editorial italic text-gray-500 text-xl">
-              {activeTab === 'ACTIVE' ? 'All assignments are complete. Take a break!' : 'No completed history yet.'}
+            <h2 className="font-display font-black text-3xl text-gray-900 mb-1">Queue Clear</h2>
+            <p className="font-editorial italic text-gray-500 text-lg">
+              {activeTab === 'ACTIVE' ? 'No pending assignments for this filter.' : 'No completed history yet.'}
             </p>
           </div>
         ) : (
-          <div className="space-y-12">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
             {displayedTasks.map((task) => {
               const o = task.order || {};
               const p = task.parentItem || {};
@@ -559,12 +580,12 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
 
   return (
     <motion.div 
-      initial={{ opacity: 0, y: 30 }} 
+      initial={{ opacity: 0, y: 16 }} 
       animate={{ opacity: 1, y: 0 }} 
-      className={`bg-white rounded-[2.5rem] shadow-[0_16px_48px_rgba(74,59,53,0.06)] border ${isCompleted ? 'border-gray-200 opacity-80' : 'border-gray-200/80 hover:border-amber-400/50 hover:shadow-[0_24px_64px_rgba(74,59,53,0.1)]'} transition-all duration-500 overflow-hidden flex flex-col lg:flex-row group`}
+      className={`bg-white rounded-2xl shadow-sm border ${isCompleted ? 'border-gray-200 opacity-80' : 'border-gray-200 hover:border-amber-400/60 hover:shadow-md'} transition-all duration-300 overflow-hidden flex flex-col group`}
     >
-      {/* Visual Reference (Left Column) */}
-      <div className="lg:w-2/5 bg-gray-900/5 relative overflow-hidden flex flex-col min-h-[340px] border-r border-gray-100">
+      {/* Visual Reference (Top Banner — Chef Card Style) */}
+      <div className="w-full bg-gray-900/5 relative overflow-hidden flex flex-col min-h-[210px] border-b border-gray-100">
         {p.gallery && p.gallery.length > 0 ? (
            <div className="flex-1 flex flex-col p-6 bg-slate-950 text-white min-h-[340px]">
              <div className="flex justify-between items-center mb-4">
@@ -700,8 +721,8 @@ function TaskCard({ task, o, p, statusLabel, btnAction, btnLabel, btnColor, onUp
         )}
       </div>
 
-      {/* Details (Right Column) */}
-      <div className="lg:w-3/5 p-8 md:p-10 flex flex-col justify-between">
+      {/* Details (Compact Chef-Style Body) */}
+      <div className="p-5 flex flex-col flex-1 justify-between">
         
         {/* Step Progress Bar */}
         <div className="mb-6 bg-gray-50 border border-gray-200/80 p-3 rounded-2xl">

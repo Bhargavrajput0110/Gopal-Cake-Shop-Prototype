@@ -32,16 +32,35 @@ export const POST = withApiHandler(async (ctx) => {
 
   const order = await db.order.findUnique({
     where: { id },
-    select: { id: true, branchId: true, deliveryType: true, status: true, subtotal: true, totalAmount: true, discount: true }
+    select: {
+      id: true,
+      branchId: true,
+      createdById: true,
+      deliveryType: true,
+      status: true,
+      subtotal: true,
+      totalAmount: true,
+      discount: true,
+      transfers: { select: { fromBranchId: true, toBranchId: true } },
+    }
   })
 
   if (!order) {
     return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 })
   }
 
-  // Branch isolation: non-ADMIN users can only record payments on their own branch's orders
+  // Branch isolation: allow current branch, originating swapped branch, or order creator (ADMIN can always collect)
   if (ctx.appRole !== 'ADMIN') {
-    if (!ctx.branchId || toBranchId(order.branchId) !== toBranchId(ctx.branchId)) {
+    const userBranchCanon = ctx.branchId ? toBranchId(ctx.branchId) : null
+    const matchesCurrentBranch = Boolean(userBranchCanon && toBranchId(order.branchId) === userBranchCanon)
+    const matchesCreator = Boolean(ctx.user?.id && order.createdById === ctx.user.id)
+    const matchesTransferBranch = Boolean(
+      userBranchCanon &&
+      order.transfers?.some(
+        (t) => toBranchId(t.fromBranchId) === userBranchCanon || toBranchId(t.toBranchId) === userBranchCanon
+      )
+    )
+    if (!matchesCurrentBranch && !matchesCreator && !matchesTransferBranch) {
       return NextResponse.json({ success: false, error: 'Access denied: order belongs to a different branch' }, { status: 403 })
     }
   }

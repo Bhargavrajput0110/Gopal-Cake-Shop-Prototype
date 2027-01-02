@@ -4,9 +4,9 @@ import { prisma } from "./lib/prisma";
 import { authConfig } from "./auth.config";
 import bcrypt from "bcryptjs";
 
-// Per-account PIN brute-force lockout: 5 failed tries -> 15 minute cooldown
-const PIN_LOCKOUT_MAX_ATTEMPTS = 5;
-const PIN_LOCKOUT_MS = 15 * 60 * 1000;
+// Per-account PIN brute-force lockout: 10 failed tries -> 2 minute cooldown
+const PIN_LOCKOUT_MAX_ATTEMPTS = 10;
+const PIN_LOCKOUT_MS = 2 * 60 * 1000;
 const pinAttemptTracker = new Map<string, { failures: number; lockedUntil: number }>();
 
 export const {

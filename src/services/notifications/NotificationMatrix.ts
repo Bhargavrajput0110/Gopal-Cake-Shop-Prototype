@@ -8,7 +8,7 @@
 
 export interface NotificationRule {
   /** Who receives the notification */
-  recipientRole: 'CUSTOMER' | 'CHEF' | 'DELIVERY' | 'SALES' | 'MANAGER' | 'DRIVER_ASSIGNEE' | 'BRANCH_STAFF';
+  recipientRole: 'CUSTOMER' | 'CHEF' | 'DELIVERY' | 'SALES' | 'ORDER_CREATOR' | 'MANAGER' | 'DRIVER_ASSIGNEE' | 'BRANCH_STAFF';
   channel: 'WHATSAPP' | 'SMS' | 'PUSH' | 'IN_APP';
   /**
    * For WHATSAPP channel: a NotificationType key consumed by WhatsAppTemplateService.
@@ -54,10 +54,11 @@ export const NotificationMatrix: Record<string, NotificationRule[]> = {
   ],
 
   // POS creates the order instantly (bypasses approve step)
+  // Notify ONLY the salesperson who created the order (not other salespersons), plus Kitchen Chef
   'CREATED_VIA_STOREFRONT': [
     { recipientRole: 'CUSTOMER', channel: 'WHATSAPP', templateName: 'ORDER_APPROVED' },
     { recipientRole: 'CHEF', channel: 'IN_APP', templateName: 'New POS Order — Awaiting Chef' },
-    { recipientRole: 'SALES', channel: 'IN_APP', templateName: 'POS Order Created Successfully' },
+    { recipientRole: 'ORDER_CREATOR', channel: 'IN_APP', templateName: 'POS Order Created Successfully' },
   ],
 
   // Chef accepts the order

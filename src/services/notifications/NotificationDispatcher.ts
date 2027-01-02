@@ -344,6 +344,21 @@ export class NotificationDispatcher {
       if (u && u.status === 'ACTIVE') {
         targetUsers = [{ id: u.id, role: u.role }];
       }
+    } else if (recipientRole === 'ORDER_CREATOR' && orderId) {
+      // Send personal order-creation confirmations ONLY to the salesperson who placed the order
+      const ord = await prisma.order.findUnique({
+        where: { id: orderId },
+        select: { createdById: true },
+      });
+      if (ord?.createdById) {
+        const creator = await prisma.user.findUnique({
+          where: { id: ord.createdById },
+          select: { id: true, role: true, status: true },
+        });
+        if (creator && creator.status === 'ACTIVE') {
+          targetUsers = [{ id: creator.id, role: creator.role }];
+        }
+      }
     } else {
       const roles = this.resolveRoleToPrismaEnum(recipientRole);
       if (branchId) {

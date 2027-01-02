@@ -418,11 +418,16 @@ export class OrderNotificationService {
 
       case 'transfer-request':
       case 'transfer-requested': {
-        const recipients = [...getBranchSalesAndManagers([effectiveBranchId]), ...getAdmins()]
+        // Direct swap: immediately notify receiving branch's Sales/Managers AND Kitchen Chefs
+        const recipients = [
+          ...getBranchSalesAndManagers([effectiveBranchId]),
+          ...getKitchenChefsForOrder(),
+          ...getAdmins(),
+        ]
         await dispatchToTargets(
           recipients,
-          `Branch Transfer — #${orderNumber}`,
-          `Inter-branch transfer requested for order #${orderNumber} (${branchLabel}).`,
+          `🔄 Incoming Swapped Order #${orderNumber}`,
+          `Order #${orderNumber} has been swapped directly to ${branchLabel} (Sales + Kitchen).`,
           { priority: 'HIGH', context: 'transfer' }
         )
         break

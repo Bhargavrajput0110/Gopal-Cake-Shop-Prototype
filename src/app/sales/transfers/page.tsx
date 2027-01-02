@@ -695,7 +695,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
           onClick={() => setShowModal(true)}
           className="w-full md:w-auto px-6 py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-sm font-bold hover:bg-emerald-100 flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95 cursor-pointer"
         >
-          <Send color="currentColor" className="w-4 h-4" /> Initiate Transfer
+          <Send color="currentColor" className="w-4 h-4" /> Swap Order
         </button>
       </div>
 
@@ -793,7 +793,7 @@ function LocalOrderCard({ order, activeBranch, onTransfer }: any) {
                       onClick={handleInitiate}
                       className="w-full py-3 bg-emerald-600 text-white rounded-xl font-black text-sm uppercase tracking-widest hover:bg-emerald-700 disabled:opacity-50 transition-colors shadow-md hover:shadow-lg cursor-pointer"
                     >
-                      {loading ? "Sending..." : "Confirm Transfer"}
+                      {loading ? "Swapping..." : "Confirm Direct Swap"}
                     </button>
                   </div>
                 </motion.div>
@@ -882,23 +882,11 @@ function TransferCard({ transfer, type, mutate }: any) {
       </div>
 
       <div className="shrink-0 pt-2 md:pt-0 flex flex-col gap-2 justify-center">
-        {type === "incoming" && transfer.status === "PENDING" && (
-          <div className="flex gap-2">
-            <button
-              disabled={loading}
-              onClick={() => handleAction("reject")}
-              className="px-4 py-2 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs font-bold hover:bg-red-100 disabled:opacity-50"
-            >
-              Reject
-            </button>
-            <button
-              disabled={loading}
-              onClick={() => handleAction("accept")}
-              className="px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold hover:bg-emerald-100 disabled:opacity-50"
-            >
-              Accept
-            </button>
-          </div>
+        {type === "incoming" && (transfer.status === "ACCEPTED" || transfer.status === "PENDING") && (
+          <span className="px-4 py-2 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl text-xs font-black flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Direct Swap from {toBranchShortName(transfer.fromBranchId)} — Live in Sales &amp; Kitchen
+          </span>
         )}
         {type === "incoming" && transfer.status === "IN_TRANSIT" && (
           <button
@@ -909,16 +897,10 @@ function TransferCard({ transfer, type, mutate }: any) {
             Mark Received
           </button>
         )}
-        {type === "outgoing" && transfer.status === "PENDING" && (
-          <span className="px-4 py-2 bg-amber-50 text-amber-900 border border-amber-200 rounded-xl text-xs font-black flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-            Sent to {toBranchShortName(transfer.toBranchId)} — Waiting for acceptance (will be made there)
-          </span>
-        )}
-        {type === "outgoing" && transfer.status === "ACCEPTED" && (
+        {type === "outgoing" && (transfer.status === "ACCEPTED" || transfer.status === "PENDING") && (
           <span className="px-4 py-2 bg-indigo-50 text-indigo-900 border border-indigo-200 rounded-xl text-xs font-black flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
-            Transferred to {toBranchShortName(transfer.toBranchId)} — Baking there &amp; will arrive back
+            Swapped to {toBranchShortName(transfer.toBranchId)} — Live in Kitchen &amp; will arrive back
           </span>
         )}
         {type === "outgoing" && transfer.status === "IN_TRANSIT" && (

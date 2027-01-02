@@ -10,6 +10,7 @@ type Staff = {
   id: string;
   name: string;
   role: string;
+  roleLabel?: string;
   branchId?: string;
 };
 
@@ -91,14 +92,15 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
       });
 
       if (res?.error || res?.ok === false) {
-        setError("Invalid PIN.");
+        setError("Invalid PIN. Please try again.");
         setPin("");
         setIsLoading(false);
       } else {
         try {
           localStorage.removeItem("bakery-driver-storage");
         } catch {}
-        window.location.href = res?.url || targetUrl;
+        // Always navigate directly to the role's portal (prevents bouncing back to /login on mobile)
+        window.location.replace(targetUrl);
       }
     } catch (err) {
       setError("An error occurred.");
@@ -273,7 +275,7 @@ export default function LoginClient({ staffList, branchList }: { staffList: Staf
                         <div className="text-center">
                           <p className="font-display font-bold text-[var(--foreground)] text-base">{staff.name}</p>
                           <p className="font-ui text-[9px] uppercase tracking-[0.15em] text-[var(--brand-champagne)] font-bold mt-1.5">
-                            {staff.role}
+                            {staff.roleLabel || staff.role}
                           </p>
                         </div>
                       </button>
