@@ -15,18 +15,24 @@ async function resolveDbBranchId(rawBranch: string, tx: any): Promise<string> {
     ? Array.from(new Set([canonical, rawBranch, branchObj.shortName, branchObj.displayName, ...branchObj.aliases]))
     : Array.from(new Set([canonical, rawBranch]));
 
+  const orConditions: any[] = [
+    { id: { in: aliases } },
+    { code: { in: aliases.map(a => a.toUpperCase()) } },
+    { name: { in: aliases } },
+    { name: { contains: canonical, mode: 'insensitive' } },
+  ];
+
+  // Only match Warasiya spelling variants when the requested branch is actually Warasiya!
+  if (canonical === 'varasiya') {
+    orConditions.push(
+      { name: { contains: 'Warasiya', mode: 'insensitive' } },
+      { name: { contains: 'Varasiya', mode: 'insensitive' } },
+      { name: { contains: 'Warashiya', mode: 'insensitive' } },
+    );
+  }
+
   const found = await tx.branch.findFirst({
-    where: {
-      OR: [
-        { id: { in: aliases } },
-        { code: { in: aliases.map(a => a.toUpperCase()) } },
-        { name: { in: aliases } },
-        { name: { contains: 'Warasiya', mode: 'insensitive' } },
-        { name: { contains: 'Varasiya', mode: 'insensitive' } },
-        { name: { contains: 'Warashiya', mode: 'insensitive' } },
-        { name: { contains: canonical, mode: 'insensitive' } }
-      ]
-    }
+    where: { OR: orConditions }
   });
   if (found) return found.id;
 
@@ -237,7 +243,7 @@ export class BranchTransferService {
         status: transfer.order.status,
         nextState: transfer.order.status,
         eventType: 'TRANSFER_ACCEPTED',
-        branchId: params.branchId,
+        branchId: transfer.toBranchId,
         note: params.notes
       }, tx);
 
@@ -283,7 +289,7 @@ export class BranchTransferService {
         status: transfer.order.status,
         nextState: transfer.order.status,
         eventType: 'TRANSFER_REJECTED',
-        branchId: params.branchId,
+        branchId: transfer.toBranchId,
         note: params.notes
       }, tx);
 
@@ -331,7 +337,7 @@ export class BranchTransferService {
         status: transfer.order.status,
         nextState: transfer.order.status,
         eventType: 'TRANSFER_DISPATCHED',
-        branchId: params.branchId,
+        branchId: transfer.fromBranchId,
         note: params.notes
       }, tx);
 
@@ -394,7 +400,7 @@ export class BranchTransferService {
         status: updatedOrder.status,
         nextState: updatedOrder.status,
         eventType: 'TRANSFER_RECEIVED',
-        branchId: params.branchId,
+        branchId: transfer.toBranchId,
         note: params.notes
       }, tx);
 

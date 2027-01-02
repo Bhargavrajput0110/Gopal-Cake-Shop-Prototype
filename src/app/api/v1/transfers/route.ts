@@ -45,7 +45,8 @@ export const GET = withApiHandler(async ({ req, appRole, branchId }) => {
         select: { id: true, orderNumber: true, status: true, customerId: true, branchId: true, targetDate: true, customer: { select: { name: true, phone: true } } }
       }
     },
-    orderBy: { createdAt: 'desc' }
+    orderBy: { createdAt: 'desc' },
+    take: 80,
   });
 
   return NextResponse.json(transfers);

@@ -185,7 +185,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
 
     try {
       const res = await fetch(
-        `/api/v1/orders?sortField=targetDate&sortOrder=asc&limit=250&liveOnly=true&_t=${Date.now()}`,
+        `/api/v1/orders?sortField=targetDate&sortOrder=asc&limit=120&liveOnly=true&_t=${Date.now()}`,
         { cache: 'no-store', signal: controller.signal }
       );
       if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) {

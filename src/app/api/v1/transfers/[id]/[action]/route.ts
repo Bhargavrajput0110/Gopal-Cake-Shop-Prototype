@@ -11,7 +11,9 @@ const ActionSchema = z.object({
 // PATCH: Execute a state machine action on a transfer
 export const PATCH = withApiHandler(async ({ req, user, appRole, branchId, params }) => {
   const { id, action } = await params;
-  if (!branchId || !user?.id) throw new Error('Branch and user context required');
+  const isAdmin = appRole?.toUpperCase() === 'ADMIN';
+  if (!user?.id || (!isAdmin && !branchId)) throw new Error('Branch and user context required');
+  const effectiveBranchId = branchId || req.headers.get('x-branch-id') || '';
   
   let body = {};
   try {
@@ -26,7 +28,7 @@ export const PATCH = withApiHandler(async ({ req, user, appRole, branchId, param
     case 'accept':
       result = await BranchTransferService.acceptTransfer({
         transferId: id,
-        branchId: branchId,
+        branchId: effectiveBranchId,
         respondedBy: user.id,
         notes: parsed.notes,
         role: appRole || undefined,
@@ -39,7 +41,7 @@ export const PATCH = withApiHandler(async ({ req, user, appRole, branchId, param
       }
       result = await BranchTransferService.rejectTransfer({
         transferId: id,
-        branchId: branchId,
+        branchId: effectiveBranchId,
         respondedBy: user.id,
         notes: parsed.notes,
         role: appRole || undefined,
@@ -49,7 +51,7 @@ export const PATCH = withApiHandler(async ({ req, user, appRole, branchId, param
     case 'dispatch':
       result = await BranchTransferService.dispatchTransfer({
         transferId: id,
-        branchId: branchId,
+        branchId: effectiveBranchId,
         dispatchedBy: user.id,
         transportedBy: parsed.transportedBy,
         notes: parsed.notes,
@@ -60,7 +62,7 @@ export const PATCH = withApiHandler(async ({ req, user, appRole, branchId, param
     case 'receive':
       result = await BranchTransferService.receiveTransfer({
         transferId: id,
-        branchId: branchId,
+        branchId: effectiveBranchId,
         receivedBy: user.id,
         notes: parsed.notes,
         role: appRole || undefined,

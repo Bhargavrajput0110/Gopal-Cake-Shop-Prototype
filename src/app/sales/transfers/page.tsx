@@ -132,24 +132,30 @@ export default function BranchTransferPage() {
     }, 5000);
   }, []);
 
-  // Fetch active transferable orders + incoming/outgoing transfers with fast 4s live auto-refresh
+  // Fetch active transferable orders (lighter limit=100, 20s poll, keepPreviousData for zero flicker)
   const { data: ordersData, mutate: mutateOrders, isLoading: ordersLoading } = useSWR(
-    `/api/v1/orders?status=${TRANSFERABLE_STATUSES.join(',')}${activeBranch ? `&branch=${encodeURIComponent(activeBranch)}` : ''}&sortField=targetDate&sortOrder=asc&limit=200`,
+    `/api/v1/orders?status=${TRANSFERABLE_STATUSES.join(',')}${activeBranch ? `&branch=${encodeURIComponent(activeBranch)}` : ''}&sortField=targetDate&sortOrder=asc&limit=100`,
     fetcher,
-    { refreshInterval: 4000, revalidateOnFocus: true, dedupingInterval: 1500 }
+    { refreshInterval: 20000, revalidateOnFocus: true, dedupingInterval: 3000, keepPreviousData: true }
   );
 
-  // Fetch transfers with live 4s polling so both sending & receiving branches update automatically without refresh
-  const { data: incoming, mutate: mutateIncoming } = useSWR(
-    `/api/v1/transfers?mode=incoming`,
+  // Single combined /api/v1/transfers call (50% fewer DB queries!) polled every 8s
+  const { data: allTransfersRaw, mutate: mutateTransfers } = useSWR(
+    `/api/v1/transfers`,
     fetcher,
-    { refreshInterval: 4000, revalidateOnFocus: true, dedupingInterval: 1500 }
+    { refreshInterval: 8000, revalidateOnFocus: true, dedupingInterval: 2000, keepPreviousData: true }
   );
-  const { data: outgoing, mutate: mutateOutgoing } = useSWR(
-    `/api/v1/transfers?mode=outgoing`,
-    fetcher,
-    { refreshInterval: 4000, revalidateOnFocus: true, dedupingInterval: 1500 }
-  );
+
+  const allTransfers = Array.isArray(allTransfersRaw) ? allTransfersRaw : [];
+  const canonicalUserBranch = activeBranch ? toBranchId(activeBranch) : "";
+  const incoming = canonicalUserBranch
+    ? allTransfers.filter((t: any) => toBranchId(t.toBranchId) === canonicalUserBranch)
+    : allTransfers;
+  const outgoing = canonicalUserBranch
+    ? allTransfers.filter((t: any) => toBranchId(t.fromBranchId) === canonicalUserBranch)
+    : allTransfers;
+  const mutateIncoming = mutateTransfers;
+  const mutateOutgoing = mutateTransfers;
 
   const rawOrders = ordersData?.data || (Array.isArray(ordersData) ? ordersData : []);
   const outgoingTransfers = Array.isArray(outgoing) ? outgoing : [];
@@ -313,8 +319,7 @@ export default function BranchTransferPage() {
 
   const handleRefresh = () => {
     mutateOrders();
-    mutateIncoming();
-    mutateOutgoing();
+    mutateTransfers();
   };
 
   return (
