@@ -102,8 +102,13 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
     }
 
     if (timeTarget) {
-      const newTime = new Date(timeTarget).toISOString();
-      if (newTime !== order.timeTarget) updates.timeTarget = newTime;
+      const parsedNew = new Date(timeTarget);
+      const parsedOld = order.timeTarget ? new Date(order.timeTarget) : null;
+      if (!isNaN(parsedNew.getTime()) && (!parsedOld || isNaN(parsedOld.getTime()) || parsedNew.getTime() !== parsedOld.getTime())) {
+        const newTime = parsedNew.toISOString();
+        updates.timeTarget = newTime;
+        (updates as any).targetDate = newTime;
+      }
     } else if (order.timeTarget) {
       updates.timeTarget = null as any;
     }
@@ -145,13 +150,17 @@ export function OrderEditModal({ order, onClose, onSuccess }: OrderEditModalProp
       })) as any;
     }
 
-    if (Object.keys(updates).length > 0) {
-      await updateOrderFields(order.id, updates);
-      onSuccess();
+    try {
+      if (Object.keys(updates).length > 0) {
+        await updateOrderFields(order.id, updates);
+        onSuccess();
+      }
+      onClose();
+    } catch {
+      // Error alert already displayed by updateOrderFields; keep modal open so user can adjust
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
-    onClose();
   };
 
   return (

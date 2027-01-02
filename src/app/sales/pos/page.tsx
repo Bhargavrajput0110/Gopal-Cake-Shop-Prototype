@@ -12,6 +12,7 @@ import { ReceiptStub } from "./components/ReceiptStub"
 import { RetailerBulkOrderModal } from "./components/RetailerBulkOrderModal"
 import { useCart } from "@/context/CartContext"
 import { BRANCHES, toBranchId, type BranchId } from "@/lib/branches"
+import { isUniversalSalesUser } from "@/lib/staffUtils"
 import { TickCircle, ArrowLeft, Reserve, Box, Shop, ScanBarcode, DocumentDownload, Copy } from "iconsax-react"
 import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
@@ -33,6 +34,7 @@ export default function POSPage() {
   const [activeBranch, setActiveBranch] = React.useState<BranchId>(defaultBranch)
   // Normalize to canonical branch ID so all comparisons work even if session gives a CUID
   const canonicalBranch = toBranchId(activeBranch) as BranchId
+  const canSwitchBranch = isUniversalSalesUser(session?.user as any)
 
   React.useEffect(() => {
     if (session?.user?.branchId) {
@@ -182,13 +184,31 @@ export default function POSPage() {
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-foreground tracking-tight leading-none">Point of Sale</h1>
                 
-                {/* Active Branch Terminal Switcher */}
-                <div className="flex items-center gap-1.5 sm:gap-2 bg-muted/50 border border-border rounded-xl px-2 py-1 sm:px-3 sm:py-1">
-                  <Shop color="currentColor" className="w-4 h-4 text-primary shrink-0" />
-                  <span className="font-black text-xs uppercase tracking-wider text-foreground">
-                    {BRANCHES.find(b => b.id === canonicalBranch)?.displayName || 'BRANCH'}
-                  </span>
-                </div>
+                {/* Branch Terminal Switcher — editable for Admin & Universal Salespersons, locked otherwise */}
+                {canSwitchBranch ? (
+                  <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-300 rounded-xl px-2.5 py-1 shadow-xs">
+                    <Shop color="currentColor" className="w-4 h-4 text-[var(--brand-deep-rose)] shrink-0" />
+                    <select
+                      aria-label="Select Order Branch"
+                      value={canonicalBranch}
+                      onChange={(e) => setActiveBranch(e.target.value as BranchId)}
+                      className="bg-transparent font-black text-xs uppercase tracking-wider text-foreground focus:outline-none cursor-pointer pr-1"
+                    >
+                      {BRANCHES.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.displayName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 sm:gap-2 bg-muted/50 border border-border rounded-xl px-2 py-1 sm:px-3 sm:py-1">
+                    <Shop color="currentColor" className="w-4 h-4 text-primary shrink-0" />
+                    <span className="font-black text-xs uppercase tracking-wider text-foreground">
+                      {BRANCHES.find(b => b.id === canonicalBranch)?.displayName || 'BRANCH'}
+                    </span>
+                  </div>
+                )}
               </div>
   
               <p className="font-ui text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] mt-2 flex items-center gap-2">

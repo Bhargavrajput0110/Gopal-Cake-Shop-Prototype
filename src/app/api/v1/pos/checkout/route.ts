@@ -9,6 +9,7 @@ import { NotificationService } from '@/services/notifications/NotificationServic
 import { OrderNotificationService } from '@/services/notifications/OrderNotificationService'
 import { runAfterResponse } from '@/lib/backgroundTask'
 import { prisma } from '@/lib/prisma'
+import { isUniversalSalesUser } from '@/lib/staffUtils'
 
 const handler = async (ctx: HandlerContext) => {
   const { req, user, appRole, requestId } = ctx
@@ -97,14 +98,19 @@ const handler = async (ctx: HandlerContext) => {
   }
 
   const rawAssignedBranch = ctx.rawBranchId || ctx.branchId;
-  if (appRole !== 'ADMIN' && !rawAssignedBranch) {
+  const isUniversal = isUniversalSalesUser({
+    role: appRole,
+    customPermissions: (user as any)?.customPermissions,
+  });
+
+  if (!isUniversal && !rawAssignedBranch) {
     return errorResponse('Forbidden: No branch is assigned to your account.', 'FORBIDDEN', 403, [], requestId);
   }
 
-  const effectiveBranchId =
-    appRole !== 'ADMIN'
-      ? rawAssignedBranch!
-      : (data.branchId || rawAssignedBranch || 'default-branch');
+  // Respect POS-selected branch for Admin or Admin-enabled Universal Salespersons; otherwise enforce assigned branch
+  const effectiveBranchId = isUniversal
+    ? (data.branchId || rawAssignedBranch || 'uma')
+    : rawAssignedBranch!;
 
   const payload: CheckoutPayload = {
     customerId,

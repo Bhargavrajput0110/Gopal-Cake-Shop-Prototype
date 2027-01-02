@@ -547,7 +547,9 @@ export function OrderProvider({ children }: { children: ReactNode }) {
   };
 
   const updateOrderFields = async (orderId: string, fields: Partial<Order>) => {
-    // Optimistically update local state
+    mutationSeqRef.current++;
+    inFlightMutationsRef.current++;
+    // Optimistically update local state (keep timeTarget & targetDate in sync)
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...fields } as Order : o));
     
     try {
@@ -561,18 +563,20 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       if (!response.ok || !data.success) {
         const errMsg = data.error || data.message || "Failed to update order fields";
         alert(errMsg);
-        // Revert on failure by refetching
-        await refetchOrders();
+        await refetchOrders(true);
         throw new Error(errMsg);
       }
+      // Force fresh sync from DB so date filters, totals, and all views reflect the edit immediately
+      await refetchOrders(true);
     } catch (e: any) {
       console.error(e);
       if (!e?.message) {
         alert("Failed to update order fields");
       }
-      // Revert on failure by refetching
-      await refetchOrders();
+      await refetchOrders(true);
       throw e;
+    } finally {
+      inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
     }
   };
 

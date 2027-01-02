@@ -697,34 +697,37 @@ export function PaymentDialog({ onClose, onSuccess, activeBranch = 'uma' }: Paym
                 </div>
 
                 {/* Discount */}
-                <div className={`space-y-2 bg-white p-4 rounded-2xl border transition-colors shadow-sm ${isDiscountExceeded ? 'border-amber-400 bg-amber-50/40' : 'border-border/40'}`}>
-                  <div className="flex gap-4 items-end">
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Tag color="currentColor" className="w-3 h-3"/> Discount</label>
-                        {isSalesperson && (
-                          <span className="text-[9px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">Max 25% (Sales)</span>
-                        )}
-                      </div>
-                      <div className="flex gap-2">
-                        <button onClick={() => { setDiscountType('NONE'); setDiscountValue(''); }} className={`px-3 py-1.5 text-[9px] font-bold rounded-lg ${discountType === 'NONE' ? 'bg-primary text-primary-foreground' : 'bg-secondary/10 text-foreground/70'}`}>NONE</button>
-                        <button onClick={() => setDiscountType('PERCENT')} className={`px-3 py-1.5 text-[9px] font-bold rounded-lg ${discountType === 'PERCENT' ? 'bg-primary text-primary-foreground' : 'bg-secondary/10 text-foreground/70'}`}>% OFF</button>
-                        <button onClick={() => setDiscountType('FLAT')} className={`px-3 py-1.5 text-[9px] font-bold rounded-lg ${discountType === 'FLAT' ? 'bg-primary text-primary-foreground' : 'bg-secondary/10 text-foreground/70'}`}>₹ OFF</button>
-                      </div>
+                <div className={`space-y-3 bg-white p-4 rounded-2xl border transition-colors shadow-sm ${isDiscountExceeded ? 'border-amber-400 bg-amber-50/40' : 'border-border/40'}`}>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[10px] font-bold text-foreground/50 uppercase tracking-widest flex items-center gap-1"><Tag color="currentColor" className="w-3 h-3"/> Discount</label>
+                      {isSalesperson && (
+                        <span className="text-[9px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">Max 25% (Sales)</span>
+                      )}
                     </div>
-                    {discountType !== 'NONE' && (
-                      <div className="w-32 animate-in slide-in-from-right-4 fade-in">
-                        <input 
-                          type="number" 
-                          max={discountType === 'PERCENT' ? (isSalesperson ? 25 : 100) : (isSalesperson ? maxDiscountAmount : undefined)} 
-                          value={discountValue} 
-                          onChange={e => setDiscountValue(e.target.value)} 
-                          placeholder={discountType === 'PERCENT' ? (isSalesperson ? 'Max 25%' : '10') : `Max ₹${maxDiscountAmount.toFixed(0)}`} 
-                          className={`w-full bg-secondary/5 border-0 border-b-2 focus:ring-0 px-2 py-1.5 font-serif text-xl text-center rounded-t-lg ${isDiscountExceeded ? 'border-amber-600 text-amber-900 bg-amber-100/50' : 'border-primary'}`} 
-                        />
-                      </div>
-                    )}
+                    <div className="grid grid-cols-3 gap-2">
+                      <button type="button" onClick={() => { setDiscountType('NONE'); setDiscountValue(''); }} className={`py-2 text-[10px] font-bold rounded-xl transition-all ${discountType === 'NONE' ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-secondary/10 text-foreground/70'}`}>NONE</button>
+                      <button type="button" onClick={() => setDiscountType('PERCENT')} className={`py-2 text-[10px] font-bold rounded-xl transition-all ${discountType === 'PERCENT' ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-secondary/10 text-foreground/70'}`}>% OFF</button>
+                      <button type="button" onClick={() => setDiscountType('FLAT')} className={`py-2 text-[10px] font-bold rounded-xl transition-all ${discountType === 'FLAT' ? 'bg-primary text-primary-foreground shadow-xs' : 'bg-secondary/10 text-foreground/70'}`}>₹ OFF</button>
+                    </div>
                   </div>
+                  {discountType !== 'NONE' && (
+                    <div className="relative w-full animate-in fade-in">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-serif font-black text-lg text-foreground/60 pointer-events-none">
+                        {discountType === 'PERCENT' ? '%' : '₹'}
+                      </span>
+                      <input 
+                        type="number" 
+                        inputMode="decimal"
+                        min="0"
+                        max={discountType === 'PERCENT' ? (isSalesperson ? 25 : 100) : (isSalesperson ? maxDiscountAmount : undefined)} 
+                        value={discountValue} 
+                        onChange={e => setDiscountValue(e.target.value)} 
+                        placeholder={discountType === 'PERCENT' ? (isSalesperson ? 'Enter % (Max 25)' : 'Enter %') : `Enter ₹ (Max ₹${maxDiscountAmount.toFixed(0)})`} 
+                        className={`w-full bg-secondary/5 border-2 rounded-xl pl-9 pr-4 py-2.5 font-serif text-xl font-black tabular-nums focus:outline-none ${isDiscountExceeded ? 'border-amber-600 text-amber-900 bg-amber-100/50' : 'border-primary/40 focus:border-primary text-foreground'}`} 
+                      />
+                    </div>
+                  )}
                   {isDiscountExceeded && (
                     <div className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300 p-2.5 rounded-xl flex items-start gap-1.5 animate-in fade-in">
                       <Warning2 color="currentColor" className="w-4 h-4 shrink-0 text-amber-700 mt-0.5" />

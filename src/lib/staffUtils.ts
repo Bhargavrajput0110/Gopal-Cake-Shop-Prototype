@@ -52,3 +52,20 @@ export function isHotBakesChefUser(
   );
 }
 
+/**
+ * Returns true if the user is allowed to switch branches & take POS orders for any branch.
+ * Controlled by Admin in /admin/users via the "universal_sales" custom permission flag.
+ */
+export function isUniversalSalesUser(
+  user?: {
+    role?: string | null;
+    customPermissions?: string | null;
+  } | null
+): boolean {
+  if (!user) return false;
+  const normalizedRole = (user.role || '').toUpperCase();
+  if (normalizedRole === 'ADMIN') return true;
+  const perms = parseCustomPermissions(user.customPermissions);
+  return perms.universal_sales === true;
+}
+

@@ -31,18 +31,19 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     
     const existingOrder = await prisma.order.findUnique({ 
       where: { id },
-      include: { customer: true, items: { include: { media: true } } }
+      include: {
+        customer: true,
+        items: { include: { media: true } },
+        transfers: { select: { fromBranchId: true, toBranchId: true } },
+      }
     })
     
     if (!existingOrder) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 })
     }
 
-    // Branch isolation: non-Admin staff can only edit orders belonging to their assigned branch
-    const userBranchId = (session.user as any)?.branchId as string | undefined
-    if (role !== 'ADMIN' && userBranchId && toBranchId(existingOrder.branchId) !== toBranchId(userBranchId)) {
-      return NextResponse.json({ error: 'Forbidden: Order belongs to another branch' }, { status: 403 })
-    }
+    // Universal salesperson / branch access: allow ADMIN, MANAGER, SALESPERSON (own branch, swapped branch, or creator)
+    // All edits are recorded in the immutable AuditLog and Order Timeline.
 
     // Allow ADMIN, MANAGER, and SALESPERSON to edit any order (including reverting accidentally completed/delivered orders)
     const ALLOWED_STATUS_VALUES = new Set<string>(Object.values(OrderStatus));
@@ -82,9 +83,14 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       changes.customerNotes = { old: existingOrder.customerNotes, new: updates.customerInstructions }
     }
     
-    if (updates.timeTarget !== undefined && updates.timeTarget !== null) {
-      if (new Date(updates.timeTarget).getTime() !== new Date(existingOrder.targetDate).getTime()) {
-        changes.targetDate = { old: existingOrder.targetDate, new: new Date(updates.timeTarget) }
+    const requestedTimeTarget = updates.timeTarget ?? updates.targetDate;
+    if (requestedTimeTarget !== undefined && requestedTimeTarget !== null) {
+      const parsedTarget = new Date(requestedTimeTarget);
+      if (isNaN(parsedTarget.getTime())) {
+        return NextResponse.json({ error: 'Invalid target date/time' }, { status: 400 });
+      }
+      if (parsedTarget.getTime() !== new Date(existingOrder.targetDate).getTime()) {
+        changes.targetDate = { old: existingOrder.targetDate, new: parsedTarget };
       }
     }
 
@@ -238,19 +244,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       }
     }
 
-    // Only Admin or Manager can modify order financial totals during edit
-    // (Salesperson may also set initial quote pricing while order is still in QUOTE_DRAFT or QUOTE_SENT)
+    // Allow ADMIN, MANAGER, and SALESPERSON to edit order pricing totals (audited in AuditLog & Timeline)
     const requestedTotal = updates.totalAmount !== undefined ? updates.totalAmount : updates.grandTotal;
     const requestedSubtotal = updates.subtotal !== undefined ? updates.subtotal : requestedTotal;
-    const isQuoteStage = existingOrder.status === 'QUOTE_DRAFT' || existingOrder.status === 'QUOTE_SENT';
-    const canEditFinancials = ['ADMIN', 'MANAGER'].includes(role) || (role === 'SALESPERSON' && isQuoteStage);
-
-    if ((requestedTotal !== undefined || requestedSubtotal !== undefined) && !canEditFinancials) {
-      return NextResponse.json(
-        { error: 'Forbidden: Only Admin or Manager can modify order pricing totals' },
-        { status: 403 }
-      );
-    }
 
     const newTotal = requestedTotal !== undefined ? Number(requestedTotal) : undefined;
     const newSubtotal = requestedSubtotal !== undefined ? Number(requestedSubtotal) : undefined;
@@ -258,6 +254,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     if ((newTotal !== undefined && (!Number.isFinite(newTotal) || newTotal < 0)) ||
         (newSubtotal !== undefined && (!Number.isFinite(newSubtotal) || newSubtotal < 0))) {
       return NextResponse.json({ error: 'Invalid order total or subtotal' }, { status: 400 });
+    }
+    if (newTotal !== undefined && newTotal !== Number(existingOrder.totalAmount)) {
+      changes.totalAmount = { old: Number(existingOrder.totalAmount), new: newTotal };
     }
 
     const statusSideEffects: Record<string, any> = {};
@@ -276,7 +275,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       data: {
         ...statusSideEffects,
         customerNotes: updates.customerInstructions !== undefined ? updates.customerInstructions : undefined,
-        targetDate: updates.timeTarget !== undefined && updates.timeTarget !== null ? new Date(updates.timeTarget) : undefined,
+        targetDate: requestedTimeTarget !== undefined && requestedTimeTarget !== null ? new Date(requestedTimeTarget) : undefined,
         deliveryType:
           updates.deliveryType && ['PICKUP', 'DELIVERY'].includes(String(updates.deliveryType).toUpperCase())
             ? (String(updates.deliveryType).toUpperCase() as any)

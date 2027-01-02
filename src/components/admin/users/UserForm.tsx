@@ -6,7 +6,7 @@ import { Role } from "@prisma/client";
 import { InviteUserDTO } from "@/dtos/UserSchemas";
 import { RoleCapabilities, ROLE_META } from "./RoleCapabilities";
 import { BRANCH_LABELS } from "./columns";
-import { isHotBakesChefUser, setCustomPermissionFlag } from "@/lib/staffUtils";
+import { isHotBakesChefUser, parseCustomPermissions, setCustomPermissionFlag } from "@/lib/staffUtils";
 
 const ROLES_SINGLE_BRANCH: Role[] = ["MANAGER", "SALESPERSON", "CHEF"];
 
@@ -359,6 +359,35 @@ export function UserForm({
               <p className="text-sm font-bold text-orange-950">🔥 Assign as Hot Bakes Chef (All Branches)</p>
               <p className="text-xs text-orange-800/90 mt-0.5">
                 Receives Hot Bakes tickets across all branches on the Kitchen Display and auto-triggers Warasiya driver transfers when marked Ready.
+              </p>
+            </div>
+          </label>
+        )}
+
+        {/* ── Universal Sales Branch Scope Toggle (Salesperson & Manager) ── */}
+        {(role === "SALESPERSON" || role === "MANAGER") && (
+          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-amber-300 bg-amber-50/70 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={parseCustomPermissions(formData.customPermissions).universal_sales === true}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                const nextPermissions = setCustomPermissionFlag(
+                  formData.customPermissions,
+                  "universal_sales",
+                  checked
+                );
+                setFormData({
+                  ...formData,
+                  customPermissions: nextPermissions || "",
+                });
+              }}
+              className="mt-0.5 w-4 h-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500 cursor-pointer shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-amber-950">🌐 Universal Branch Scope (All Branches in POS)</p>
+              <p className="text-xs text-amber-800/90 mt-0.5">
+                Lets this staff member switch between all branches (Uma, Khanderao, Warasiya, Ellora Park) when taking orders in POS. Uncheck to lock them to their assigned branch only.
               </p>
             </div>
           </label>

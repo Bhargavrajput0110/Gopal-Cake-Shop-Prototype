@@ -604,14 +604,14 @@ export default function PaymentTrackingPage() {
                     {!isFullyPaid && (
                       isCollecting ? (
                         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                          <div className="flex items-center gap-1">
-                            <span className="text-[10px] font-black text-emerald-800">🏷️ Disc ₹</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-black text-emerald-800 shrink-0">🏷️ Disc ₹</span>
                             <input
                               type="number"
                               min="0"
                               max={Math.round(order.pendingBalance || 0)}
                               step="1"
-                              className="w-20 px-2 py-1.5 text-xs font-bold border border-emerald-300 rounded-lg bg-emerald-50/40"
+                              className="w-28 min-w-[110px] px-2.5 py-1.5 text-sm font-black tabular-nums border border-emerald-300 rounded-lg bg-emerald-50/40"
                               placeholder="0"
                               value={discountAmount}
                               onChange={(e) => {

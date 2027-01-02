@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { StorefrontEngine, CheckoutContext, CheckoutPayload } from '@/lib/orders/StorefrontEngine'
 import { CustomerSearchService } from '@/lib/customers/CustomerSearchService'
 import { OrderSource, PaymentMethod, PaymentType, DeliveryType, Prisma } from '@prisma/client'
+import { isUniversalSalesUser } from '@/lib/staffUtils'
 
 const SalesCheckoutSchema = z.object({
   idempotencyKey: z.string().min(1, 'Idempotency key is required'),
@@ -52,25 +53,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Invalid deliveryDate format' }, { status: 400 })
     }
 
-    // Strict branch lock: non-ADMIN (SALESPERSON and MANAGER) are locked to their assigned branchId (ignore spoofed data.branchId)
-    let effectiveBranchId = data.branchId
-    if (role !== 'ADMIN') {
-      let userBranchId = (session.user as any)?.branchId as string | null | undefined
-      if (!userBranchId && session.user.id) {
-        const dbUser = await prisma.user.findUnique({
-          where: { id: session.user.id },
-          select: { branchId: true },
-        })
-        userBranchId = dbUser?.branchId
-      }
-      if (!userBranchId) {
-        return NextResponse.json(
-          { success: false, error: 'Forbidden: No branch is assigned to your account.' },
-          { status: 403 }
-        )
-      }
-      effectiveBranchId = userBranchId
+    const isUniversal = isUniversalSalesUser({
+      role,
+      customPermissions: (session.user as any)?.customPermissions,
+    })
+    let userBranchId = (session.user as any)?.branchId as string | null | undefined
+    if (!isUniversal && !userBranchId && session.user.id) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { branchId: true },
+      })
+      userBranchId = dbUser?.branchId
     }
+    if (!isUniversal && !userBranchId) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: No branch is assigned to your account.' },
+        { status: 403 }
+      )
+    }
+    const effectiveBranchId = isUniversal
+      ? (data.branchId || userBranchId || 'uma')
+      : userBranchId!
 
     // 1. Resolve Customer
     const customer = await CustomerSearchService.resolveCustomer({
