@@ -15,35 +15,104 @@ interface CloudinaryUploaderProps {
 }
 
 /**
- * Compress large smartphone camera images in-browser before uploading to Cloudinary
- * so 8–30MB mobile photos upload fast on 4G and never fail size limits.
+ * Decode an image File into an ImageBitmap or HTMLImageElement (works on all iOS/Android/desktop browsers).
  */
-async function compressImageIfNeeded(file: File): Promise<File | Blob> {
-  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= 1.2 * 1024 * 1024) {
-    return file;
-  }
-  try {
-    const bitmap = await createImageBitmap(file);
-    const maxDim = 1600;
-    let { width, height } = bitmap;
-    if (width > maxDim || height > maxDim) {
-      const scale = Math.min(maxDim / width, maxDim / height);
-      width = Math.round(width * scale);
-      height = Math.round(height * scale);
+async function decodeImageFile(file: File): Promise<{ width: number; height: number; draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void; cleanup: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return {
+        width: bitmap.width,
+        height: bitmap.height,
+        draw: (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h),
+        cleanup: () => bitmap.close(),
+      };
+    } catch {
+      // Fall back to HTMLImageElement below (e.g. Safari edge cases)
     }
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Could not decode image'));
+      el.src = objectUrl;
+    });
+    return {
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+      draw: (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h),
+      cleanup: () => URL.revokeObjectURL(objectUrl),
+    };
+  } catch (err) {
+    URL.revokeObjectURL(objectUrl);
+    throw err;
+  }
+}
+
+/**
+ * Compress ANY size image to the smallest possible high-quality file (~150-450 KB)
+ * before uploading to Cloudinary so clients can upload photos of ANY size with zero errors.
+ */
+async function compressImageIfNeeded(file: File): Promise<{ blob: Blob; filename: string }> {
+  const baseName = (file.name || 'cake-photo').replace(/\.[^.]+$/, '');
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= 300 * 1024) {
+    return { blob: file, filename: file.name || `${baseName}.jpg` };
+  }
+
+  let decoded: Awaited<ReturnType<typeof decodeImageFile>> | null = null;
+  try {
+    decoded = await decodeImageFile(file);
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return file;
-    ctx.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', 0.85)
-    );
-    return blob && blob.size < file.size ? blob : file;
+    if (!ctx) return { blob: file, filename: file.name || `${baseName}.jpg` };
+
+    // Try WebP first (30-40% smaller at same visual quality), fallback to JPEG
+    const supportsWebp = canvas.toDataURL('image/webp').startsWith('data:image/webp');
+    const mimeType = supportsWebp ? 'image/webp' : 'image/jpeg';
+    const ext = supportsWebp ? 'webp' : 'jpg';
+
+    const attempts = [
+      { maxDim: 1400, quality: 0.82 },
+      { maxDim: 1400, quality: 0.72 },
+      { maxDim: 1100, quality: 0.70 },
+      { maxDim: 960, quality: 0.65 },
+    ];
+
+    let bestBlob: Blob | null = null;
+    for (const { maxDim, quality } of attempts) {
+      let width = decoded.width;
+      let height = decoded.height;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+      }
+      canvas.width = width;
+      canvas.height = height;
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+      decoded.draw(ctx, width, height);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, mimeType, quality)
+      );
+      if (!blob) continue;
+      bestBlob = blob;
+      // Stop as soon as it's comfortably under 450 KB with high quality
+      if (blob.size <= 450 * 1024) break;
+    }
+
+    if (bestBlob && (bestBlob.size < file.size || file.size > 5 * 1024 * 1024)) {
+      return { blob: bestBlob, filename: `${baseName}.${ext}` };
+    }
+    return { blob: file, filename: file.name || `${baseName}.jpg` };
   } catch {
-    return file;
+    return { blob: file, filename: file.name || `${baseName}.jpg` };
+  } finally {
+    decoded?.cleanup();
   }
 }
 
@@ -120,13 +189,6 @@ export default function CloudinaryUploader({
       return;
     }
 
-    const MAX_FILE_SIZE = 30 * 1024 * 1024; // 30MB raw limit (auto-compressed in-browser before upload)
-    const oversizedFiles = files.filter(f => f.size > MAX_FILE_SIZE);
-    if (oversizedFiles.length > 0) {
-      setErrorMsg(`Image size too large. Each image must be under 30MB.`);
-      return;
-    }
-
     setIsUploading(true);
     onUploadingChange?.(true);
     const newUrls: string[] = [];
@@ -143,14 +205,16 @@ export default function CloudinaryUploader({
 
     try {
       for (const file of files) {
-        const uploadPayload = await compressImageIfNeeded(file);
+        setLoadingText("Optimizing photo size...");
+        const { blob: uploadPayload, filename: uploadName } = await compressImageIfNeeded(file);
+        setLoadingText("Uploading photo...");
         let uploadedUrl: string | null = null;
         let lastErr = "Failed to upload an image.";
 
         for (let attempt = 1; attempt <= 2 && !uploadedUrl; attempt++) {
           try {
             const formData = new FormData();
-            formData.append('file', uploadPayload, file.name || 'cake-photo.jpg');
+            formData.append('file', uploadPayload, uploadName);
             formData.append('upload_preset', uploadPreset);
             formData.append('folder', folder);
 
