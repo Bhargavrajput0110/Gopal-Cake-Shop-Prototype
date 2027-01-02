@@ -42,13 +42,15 @@ export class WhatsAppProvider implements NotificationProvider {
       throw new Error(`[WhatsAppProvider] Failed to fetch image for upload: ${imageUrl} (${imageResponse.status})`);
     }
     const imageBuffer = await imageResponse.arrayBuffer();
-    const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
+    const rawContentType = imageResponse.headers.get('content-type') || 'image/jpeg';
+    const contentType = rawContentType.split(';')[0].trim().toLowerCase();
+    const ext = contentType.includes('png') ? 'png' : 'jpg';
 
     // Step 2: Upload to Meta
     const url = `https://graph.facebook.com/${META_API_VERSION}/${this.phoneNumberId}/media`;
     const formData = new FormData();
     formData.append('messaging_product', 'whatsapp');
-    formData.append('file', new Blob([imageBuffer], { type: contentType }), 'image.jpg');
+    formData.append('file', new Blob([imageBuffer], { type: contentType }), `image.${ext}`);
     formData.append('type', contentType);
 
     const uploadResponse = await fetch(url, {
@@ -88,15 +90,23 @@ export class WhatsAppProvider implements NotificationProvider {
       formattedPhone = '91' + formattedPhone;
     }
 
+    const sanitizeParam = (val: unknown): string => {
+      const cleaned = String(val ?? '')
+        .replace(/[\r\n\t]+/g, ', ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      return cleaned || 'None';
+    };
+
     // Build components array — body parameters always present
     const components: object[] = [
       {
         type: 'body',
         parameters: variables.map((v: any) => {
           if (typeof v === 'object' && v !== null && 'name' in v) {
-            return { type: 'text', parameter_name: v.name, text: String(v.text).replace(/[\r\n]+/g, ', ') };
+            return { type: 'text', parameter_name: v.name, text: sanitizeParam(v.text) };
           }
-          return { type: 'text', text: String(v).replace(/[\r\n]+/g, ', ') }; // Fallback for old templates
+          return { type: 'text', text: sanitizeParam(v) }; // Fallback for old templates
         }),
       },
     ];

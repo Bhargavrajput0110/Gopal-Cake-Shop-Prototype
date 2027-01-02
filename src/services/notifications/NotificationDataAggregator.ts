@@ -167,17 +167,21 @@ export class NotificationDataAggregator {
 
     // ── Media ─────────────────────────────────────────────────────────────────
     const referenceImages: string[] = [];
+    const secondaryMediaImages: string[] = [];
     const productImages: string[] = [];
 
     for (const item of order.items) {
-      // Reference images from OrderItemMedia (type = REFERENCE)
+      // 1. Custom cake uploaded reference images first (OrderItemMedia type = REFERENCE)
       for (const m of item.media) {
         if (m.type === 'REFERENCE' && m.url) {
           referenceImages.push(m.url);
+        } else if (m.url && !secondaryMediaImages.includes(m.url)) {
+          // 2. Any other uploaded custom cake media (e.g. PRINT / photo cake image)
+          secondaryMediaImages.push(m.url);
         }
       }
-      // Product images from catalog
-      const imgUrl = item.product?.thumbnail || item.product?.mediumImage || item.image;
+      // 3. Design / custom item image or catalog product thumbnail
+      const imgUrl = item.designImageUrl || item.image || item.product?.thumbnail || item.product?.mediumImage;
       if (imgUrl && !productImages.includes(imgUrl)) {
         productImages.push(imgUrl);
       }
@@ -186,13 +190,16 @@ export class NotificationDataAggregator {
     const referenceDescription =
       referenceImages.length > 0 ? 'Design Reference Attached' : 'No Design Reference';
 
-    // Resolve selected image (reference first, then product; undefined if none so text-only template is used)
-    const selectedImageUrl = referenceImages[0] ?? productImages[0] ?? undefined;
-    const selectedImageType = referenceImages[0]
+    // Priority: custom cake uploaded reference image -> other uploaded cake media -> design/product image -> shop logo fallback
+    const rawAppUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://gopalcakeshop.com').replace(/\/+$/, '');
+    const defaultBrandImageUrl = `${rawAppUrl}/logo.png`;
+    const candidateImageUrl = referenceImages[0] ?? secondaryMediaImages[0] ?? productImages[0] ?? defaultBrandImageUrl;
+    const selectedImageUrl = candidateImageUrl.startsWith('/')
+      ? `${rawAppUrl}${candidateImageUrl}`
+      : candidateImageUrl;
+    const selectedImageType = (referenceImages[0] || secondaryMediaImages[0])
       ? 'REFERENCE'
-      : productImages[0]
-        ? 'PRODUCT'
-        : undefined;
+      : 'PRODUCT';
 
     // ── Payment ───────────────────────────────────────────────────────────────
     const summary = await FinancialService.calculateFinancialSummary(order);
